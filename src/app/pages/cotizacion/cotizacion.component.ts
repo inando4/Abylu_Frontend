@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
 import { HeaderComponent } from '../../components/header/header.component';
+import { SheetDirective } from '../../shared/ui/sheet.directive';
 import { ProductoService, CotizacionService } from '../../core/services';
 import { AuthService } from '../../core/services/auth.service';
 import { Producto, ProductoPrecioEscala, CrearCotizacionRequest, ItemCotizacionRequest, CotizacionResponse, DetalleResponse } from '../../shared/models';
@@ -38,7 +39,7 @@ interface CotizacionFormValue {
 
 @Component({
   selector: 'app-cotizacion',
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, HeaderComponent],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, HeaderComponent, SheetDirective],
   templateUrl: './cotizacion.component.html',
   styleUrl: './cotizacion.component.css'
 })

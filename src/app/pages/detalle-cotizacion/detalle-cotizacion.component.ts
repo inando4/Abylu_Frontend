@@ -2,12 +2,13 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HeaderComponent } from '../../components/header/header.component';
+import { SheetDirective } from '../../shared/ui/sheet.directive';
 import { CotizacionService } from '../../core/services';
 import { CotizacionResponse, EstadoCotizacion } from '../../shared/models';
 
 @Component({
   selector: 'app-detalle-cotizacion',
-  imports: [CommonModule, HeaderComponent],
+  imports: [CommonModule, HeaderComponent, SheetDirective],
   templateUrl: './detalle-cotizacion.component.html',
   styleUrl: './detalle-cotizacion.component.css'
 })
@@ -98,6 +99,16 @@ export class DetalleCotizacionComponent implements OnInit {
         this.confirmPdfOpen = false;
       }
     });
+  }
+
+  /** Paso de la línea de vida (Borrador → Enviada → Aceptada/Rechazada), para el indicador visual. */
+  get pasoEstado(): number {
+    switch (this.cotizacion?.estado) {
+      case 'ENVIADA': return 1;
+      case 'ACEPTADA':
+      case 'RECHAZADA': return 2;
+      default: return 0;
+    }
   }
 
   editar(): void {

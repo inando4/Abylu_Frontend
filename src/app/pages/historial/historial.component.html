@@ -1,142 +1,128 @@
-<app-header />
+<app-header titulo="Cotizaciones" />
 
-<div class="app-shell">
-
-  <div class="page-title">
-    <div class="eyebrow">Historial</div>
+<main class="screen">
+  <header class="large-title">
     <h1>Cotizaciones</h1>
-    <div class="sub">Busca, revisa y gestiona tus cotizaciones.</div>
+    <p class="large-sub">Busca, revisa y gestiona tus cotizaciones.</p>
+  </header>
+
+  <div class="search-field hist-search">
+    <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <circle cx="8.5" cy="8.5" r="6" stroke="currentColor" stroke-width="2"/>
+      <path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <span class="search-prefix" aria-hidden="true">+51</span>
+    <input type="tel" inputmode="tel"
+           placeholder="Buscar por teléfono"
+           aria-label="Buscar por teléfono del cliente"
+           [value]="telefonoBusqueda"
+           (input)="onBusquedaCambiada($event)" />
   </div>
 
-  <div class="content">
-
-    <!-- ══════════ SECCIÓN · Búsqueda ══════════ -->
-    <div class="section">
-      <div class="section-title">
-        <span class="num">1</span> Buscar por teléfono
-      </div>
-      <div class="field with-prefix">
-        <label>Teléfono del cliente</label>
-        <span class="prefix">+51</span>
-        <input class="input" type="tel"
-               placeholder="987 654 321"
-               [value]="telefonoBusqueda"
-               (input)="onBusquedaCambiada($event)" />
-      </div>
+  <section class="group-block" aria-labelledby="sec-resultados">
+    <div class="group-title">
+      <h2 id="sec-resultados">Resultados</h2>
+      @if (pagina) {
+        <span class="meta">
+          {{ pagina.totalElements }} {{ pagina.totalElements !== 1 ? 'cotizaciones' : 'cotización' }}
+        </span>
+      }
     </div>
 
-    <!-- ══════════ SECCIÓN · Resultados ══════════ -->
-    <div class="section">
-      <div class="section-title">
-        <span class="num">2</span> Resultados
-        @if (pagina) {
-          <span class="meta">
-            {{ pagina.totalElements }} cotización{{ pagina.totalElements !== 1 ? 'es' : '' }}
-          </span>
+    @if (cargando) {
+      <div class="group" aria-busy="true">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="cell cot-sk">
+            <span class="sk cot-sk-avatar"></span>
+            <span class="cot-sk-lines">
+              <span class="sk w-45"></span>
+              <span class="sk w-80"></span>
+              <span class="sk w-30"></span>
+            </span>
+          </div>
         }
       </div>
+    }
 
-      @if (cargando) {
-        <div class="skeleton-list">
-          @for (i of [1, 2, 3]; track i) {
-            <div class="skeleton-row">
-              <div class="sk-line w-40"></div>
-              <div class="sk-line w-72"></div>
-              <div class="sk-line w-56"></div>
-            </div>
-          }
-        </div>
-      }
+    @if (!cargando && pagina && pagina.content.length > 0) {
+      <div class="group cot-list">
+        @for (cotizacion of pagina.content; track cotizacion.id) {
+          <button type="button" class="cell cot-row" (click)="verDetalle(cotizacion.id)">
+            <span class="cot-avatar" [attr.data-estado]="cotizacion.estado" aria-hidden="true">
+              {{ emojiTipo(cotizacion.tipoEvento) }}
+            </span>
 
-      @if (!cargando && pagina && pagina.content.length > 0) {
-        <div class="cot-list">
-          @for (cotizacion of pagina.content; track cotizacion.id) {
-            <button type="button" class="cot-row"
-                    (click)="verDetalle(cotizacion.id)">
-
-              <div class="cot-head">
+            <span class="cot-main">
+              <span class="cot-line">
                 <span class="cot-numero">{{ cotizacion.numeroCotizacion }}</span>
-                <span class="estado-badge"
-                      [class]="'estado-' + cotizacion.estado.toLowerCase()">
-                  {{ cotizacion.estado }}
-                </span>
-              </div>
-
-              <div class="cot-meta">
-                <span class="cot-meta-item">
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
-                    <path d="M3 4.5C3 3.67 3.67 3 4.5 3h7C12.33 3 13 3.67 13 4.5v7c0 .83-.67 1.5-1.5 1.5h-7C3.67 13 3 12.33 3 11.5v-7z M5 6h6 M5 9h4"
-                          stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                  </svg>
-                  {{ cotizacion.clienteTelefono }}
-                </span>
-                @if (cotizacion.tipoEvento) {
-                  <span class="cot-meta-item">· {{ cotizacion.tipoEvento }}</span>
-                }
-                @if (cotizacion.lugarEvento) {
-                  <span class="cot-meta-item cot-meta-lugar">· {{ cotizacion.lugarEvento }}</span>
-                }
-              </div>
-
-              <div class="cot-foot">
-                <span class="cot-fecha">{{ formatearFecha(cotizacion.fechaCreacion) }}</span>
                 <span class="cot-total">S/ {{ cotizacion.total | number:'1.2-2' }}</span>
-              </div>
-            </button>
-          }
-        </div>
-      }
+              </span>
+              <span class="cot-meta">
+                {{ cotizacion.clienteTelefono }}@if (cotizacion.tipoEvento) { · {{ cotizacion.tipoEvento }}}@if (cotizacion.lugarEvento) { · {{ cotizacion.lugarEvento }}}
+              </span>
+              <span class="cot-line cot-line--foot">
+                <span class="estado-badge"
+                      [class]="'estado-' + cotizacion.estado.toLowerCase()">{{ cotizacion.estado }}</span>
+                <span class="cot-fecha">{{ formatearFecha(cotizacion.fechaCreacion) }}</span>
+              </span>
+            </span>
 
-      @if (!cargando && pagina && pagina.content.length === 0) {
-        <div class="empty-block">
-          <div class="empty-icon">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
-              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/>
-              <path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-              <path d="M8 11l6 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <svg class="chev" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+              <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-          </div>
-          <div class="empty-title">Sin cotizaciones</div>
-          <div class="empty-sub">
+          </button>
+        }
+      </div>
+    }
+
+    @if (!cargando && pagina && pagina.content.length === 0) {
+      <div class="group">
+        <div class="empty">
+          <span class="empty-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M16 16l4 4M8 11h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="empty-title">Sin cotizaciones</span>
+          <span class="empty-sub">
             @if (telefonoBusqueda) {
               No se encontraron resultados para "{{ telefonoBusqueda }}".
             } @else {
               Aún no se han creado cotizaciones.
             }
-          </div>
+          </span>
         </div>
-      }
-
-      @if (error) {
-        <div class="error-banner">{{ error }}</div>
-      }
-    </div>
-
-    <!-- ══════════ Paginación ══════════ -->
-    @if (pagina && pagina.totalPages > 1) {
-      <div class="pager">
-        <button type="button" class="pager-btn"
-                [disabled]="pagina.first"
-                (click)="paginaAnterior()">
-          <svg width="14" height="14" viewBox="0 0 16 16">
-            <path d="M10 4l-4 4 4 4" stroke="currentColor" stroke-width="2" fill="none"
-                  stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Anterior
-        </button>
-        <span class="pager-counter">
-          {{ pagina.number + 1 }} / {{ pagina.totalPages }}
-        </span>
-        <button type="button" class="pager-btn"
-                [disabled]="pagina.last"
-                (click)="paginaSiguiente()">
-          Siguiente
-          <svg width="14" height="14" viewBox="0 0 16 16">
-            <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="2" fill="none"
-                  stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
       </div>
     }
-  </div>
-</div>
+
+    @if (error) {
+      <div class="error-banner">{{ error }}</div>
+    }
+  </section>
+
+  @if (pagina && pagina.totalPages > 1) {
+    <nav class="pager" aria-label="Paginación">
+      <button type="button" class="btn btn-gray btn-sm pager-btn"
+              [disabled]="pagina.first"
+              (click)="paginaAnterior()">
+        <svg width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+          <path d="M6.5 1.5L1.5 7l5 5.5" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Anterior
+      </button>
+      <span class="pager-count">{{ pagina.number + 1 }} de {{ pagina.totalPages }}</span>
+      <button type="button" class="btn btn-gray btn-sm pager-btn"
+              [disabled]="pagina.last"
+              (click)="paginaSiguiente()">
+        Siguiente
+        <svg width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+          <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </nav>
+  }
+</main>

@@ -1,72 +1,134 @@
-<header class="abylu-topbar">
-  <div class="topbar-inner">
+<header #barra class="navbar">
+  <div class="navbar-inner">
 
-    <a routerLink="/cotizacion" class="brand" (click)="cerrarMenu()">
-      <img src="Abylu-Logo.webp" alt="Abylu" class="brand-logo"
-           fetchpriority="high" decoding="async" />
-    </a>
+    <div class="nav-lead">
+      @if (volverA) {
+        <a class="nav-back" [routerLink]="volverA"
+           [attr.aria-label]="'Volver a ' + volverLabel.toLowerCase()">
+          <svg width="13" height="22" viewBox="0 0 13 22" fill="none" aria-hidden="true">
+            <path d="M11 2L2 11l9 9" stroke="currentColor" stroke-width="2.6"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>{{ volverLabel }}</span>
+        </a>
+      } @else {
+        <a routerLink="/cotizacion" class="brand" aria-label="Abylu, nueva cotización" (click)="cerrarMenu()">
+          <img src="Abylu-Logo.webp" alt="Abylu" class="brand-logo"
+               width="851" height="381" fetchpriority="high" decoding="async" />
+        </a>
+      }
+    </div>
 
-    <nav class="nav-desktop">
-      <a routerLink="/cotizacion"
-         routerLinkActive="active"
-         class="nav-link">Nueva</a>
-      <a routerLink="/historial"
-         routerLinkActive="active"
-         class="nav-link">Historial</a>
-      <a routerLink="/productos"
-         routerLinkActive="active"
-         class="nav-link">Productos</a>
-      <a routerLink="/reportes"
-         routerLinkActive="active"
-         class="nav-link">Reportes</a>
-      @if (usuario(); as user) {
-        @if (esInvitado()) {
-          <span class="guest-chip" title="Estás explorando con datos de demostración">Modo invitado</span>
-        } @else {
-          <span class="user-chip" title="Sesión iniciada">{{ user }}</span>
-        }
-        <button type="button" class="nav-link logout-link" (click)="cerrarSesion()">Salir</button>
+    <div class="nav-title" aria-hidden="true">{{ titulo }}</div>
+
+    <nav class="nav-seg" aria-label="Secciones">
+      @for (p of pestanas; track p.ruta) {
+        <a [routerLink]="p.ruta" routerLinkActive="active" class="nav-seg-link">{{ p.label }}</a>
       }
     </nav>
 
-    <button type="button"
-            class="menu-toggle"
-            [class.open]="menuAbierto"
-            (click)="toggleMenu()"
-            aria-label="Abrir menú">
-      <span></span>
-      <span></span>
-      <span></span>
-    </button>
+    <div class="nav-trail">
+      @if (usuario(); as user) {
+        <div class="nav-session">
+          @if (esInvitado()) {
+            <span class="guest-chip" title="Estás explorando con datos de demostración">Modo invitado</span>
+          } @else {
+            <span class="user-chip" title="Sesión iniciada">
+              <span class="avatar avatar-sm" aria-hidden="true">{{ inicial }}</span>{{ user }}
+            </span>
+          }
+          <button type="button" class="nav-logout" (click)="cerrarSesion()">Salir</button>
+        </div>
+
+        <button type="button" class="avatar-btn"
+                (click)="toggleMenu()"
+                [attr.aria-expanded]="menuAbierto"
+                aria-label="Cuenta">
+          <span class="avatar" aria-hidden="true">{{ inicial }}</span>
+          @if (esInvitado()) {
+            <span class="avatar-dot" aria-hidden="true"></span>
+          }
+        </button>
+      }
+    </div>
   </div>
-
-  @if (menuAbierto) {
-    <div class="menu-backdrop" (click)="cerrarMenu()"></div>
-    <nav class="nav-mobile">
-      <a routerLink="/cotizacion"
-         routerLinkActive="active"
-         class="nav-link"
-         (click)="cerrarMenu()">Nueva</a>
-      <a routerLink="/historial"
-         routerLinkActive="active"
-         class="nav-link"
-         (click)="cerrarMenu()">Historial</a>
-      <a routerLink="/productos"
-         routerLinkActive="active"
-         class="nav-link"
-         (click)="cerrarMenu()">Productos</a>
-      <a routerLink="/reportes"
-         routerLinkActive="active"
-         class="nav-link"
-         (click)="cerrarMenu()">Reportes</a>
-      @if (usuario(); as user) {
-        @if (esInvitado()) {
-          <span class="guest-chip guest-chip-mobile">Modo invitado</span>
-        } @else {
-          <span class="user-chip user-chip-mobile">{{ user }}</span>
-        }
-        <button type="button" class="nav-link logout-link" (click)="cerrarSesion()">Cerrar sesión</button>
-      }
-    </nav>
-  }
 </header>
+
+<!-- ══════════ Tab bar flotante (móvil) ══════════ -->
+<nav class="tabbar" aria-label="Secciones principales">
+  @for (p of pestanas; track p.ruta) {
+    <a [routerLink]="p.ruta" routerLinkActive="active" #rla="routerLinkActive"
+       [attr.aria-current]="rla.isActive ? 'page' : null"
+       class="tab">
+      <span class="tab-ico" aria-hidden="true">
+        @switch (p.icono) {
+          @case ('nueva') {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"/>
+              <path d="M14 3v5h5M12 11v6M9 14h6"/>
+            </svg>
+          }
+          @case ('historial') {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="8.5"/>
+              <path d="M12 7.5V12l3 2"/>
+            </svg>
+          }
+          @case ('productos') {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5.5 8h13l-1 11.2a2 2 0 0 1-2 1.8h-7a2 2 0 0 1-2-1.8z"/>
+              <path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>
+            </svg>
+          }
+          @case ('reportes') {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 20h16M7 16.5v-5M12 16.5V6.5M17 16.5v-8"/>
+            </svg>
+          }
+        }
+      </span>
+      <span class="tab-lbl">{{ p.label }}</span>
+    </a>
+  }
+</nav>
+
+<!-- ══════════ Hoja de cuenta (móvil) ══════════ -->
+@if (menuAbierto) {
+  <div class="sheet-layer" appSheet (sheetDismiss)="cerrarMenu()">
+    <div class="sheet-scrim" (click)="cerrarMenu()"></div>
+    <section class="sheet sheet--compact" data-sheet-panel tabindex="-1"
+             role="dialog" aria-modal="true" aria-labelledby="cuenta-titulo">
+      <div class="sheet-head" data-sheet-handle>
+        <span class="grabber" aria-hidden="true"></span>
+        <div class="sheet-bar">
+          <h2 id="cuenta-titulo" class="sheet-title">Cuenta</h2>
+          <button type="button" class="sheet-close" (click)="cerrarMenu()" aria-label="Cerrar">
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <div class="group">
+          <div class="cell account-cell">
+            <span class="avatar avatar-lg" aria-hidden="true">{{ inicial }}</span>
+            <div class="account-text">
+              <div class="account-name">{{ usuario() }}</div>
+              <div class="account-sub">
+                {{ esInvitado() ? 'Modo invitado · datos de demostración' : 'Sesión iniciada' }}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="group account-actions">
+          <button type="button" class="cell logout-cell" (click)="cerrarSesion()">Cerrar sesión</button>
+        </div>
+      </div>
+    </section>
+  </div>
+}

@@ -89,6 +89,18 @@ export class HistorialComponent implements OnInit, OnDestroy {
     this.router.navigate(['/historial', id]);
   }
 
+  /** Emoji del tipo de evento para el avatar de la fila (solo presentación). */
+  emojiTipo(tipo: string | null | undefined): string {
+    const t = (tipo ?? '').toLowerCase();
+    if (t.includes('cumple')) return '🎂';
+    if (t.includes('matrimonio') || t.includes('boda')) return '💍';
+    if (t.includes('corporativo')) return '🏢';
+    if (t.includes('baby')) return '🍼';
+    if (t.includes('quince')) return '👑';
+    if (t.includes('otro')) return '✨';
+    return '🗓️';
+  }
+
   formatearFecha(fechaIso: string): string {
     if (!fechaIso) return '';
     const fecha = new Date(fechaIso);

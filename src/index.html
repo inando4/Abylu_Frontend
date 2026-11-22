@@ -15,9 +15,12 @@
 
   <!--
     theme-color: cambia el color de la barra de estado de Android/Chrome.
-    Cuando el usuario abra tu app, la barra de arriba será rosa pastel.
+    Sigue al fondo de la app (gris cálido / casi negro en modo oscuro) para que la
+    barra de estado se funda con la pantalla, como en una app nativa.
   -->
-  <meta name="theme-color" content="#fcfdfe">
+  <meta name="theme-color" content="#F6F3F2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F0D0E" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
 
   <!-- Descripción para cuando comparten el link -->
   <meta name="description" content="Generador de cotizaciones Abylu">
@@ -26,6 +29,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Abylu">
 
   <!-- Script para SPA en GitHub Pages: restaura la ruta real desde el query param -->
   <script>
@@ -46,10 +50,14 @@
   <!-- Preload del logo: se usa en splash y header, así arranca la descarga antes del bootstrap de Angular -->
   <link rel="preload" as="image" href="Abylu-Logo.webp" fetchpriority="high">
 
-  <!-- Google Fonts: Manrope -->
+  <!--
+    Tipografía: en iPhone/Mac se usa la fuente del sistema (SF Pro, vía -apple-system);
+    en el resto, Inter variable con eje óptico (opsz) para que títulos y textos chicos
+    tengan el dibujo correcto a cada tamaño.
+  -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet">
 </head>
 <body>
   <app-root></app-root>

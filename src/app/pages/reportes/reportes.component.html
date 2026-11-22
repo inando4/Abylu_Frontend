@@ -1,352 +1,391 @@
-<app-header />
+<app-header titulo="Reportes" />
 
-<div class="app-shell">
-
-  <div class="page-title">
-    <div class="eyebrow">Análisis</div>
+<main class="screen screen--wide">
+  <header class="large-title">
     <h1>Reportes</h1>
-    <div class="sub">Cotizaciones aceptadas, por fecha de evento.</div>
-  </div>
+    <p class="large-sub">Cotizaciones aceptadas, por fecha de evento.</p>
+  </header>
 
-  <div class="content">
+  <div class="rep-layout">
 
-    <!-- ══════════ SECCIÓN · Periodo ══════════ -->
-    <div class="section">
-      <div class="section-title">
-        <span class="num">1</span> Periodo
-      </div>
+    <!-- ══════════ Periodo ══════════ -->
+    <section class="group-block rep-filtros" aria-labelledby="sec-periodo">
+      <h2 class="group-title" id="sec-periodo">Periodo</h2>
+      <div class="group">
+        <div class="cell rep-presets">
+          <div class="seg" role="group" aria-label="Atajos de periodo"
+               style="--n: 4"
+               [style.--i]="['mes', 'meses6', 'anio', 'todo'].indexOf(presetActivo)"
+               [class.is-none]="presetActivo === 'custom'">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button type="button" class="seg-btn" data-testid="preset-mes"
+                    [class.on]="presetActivo === 'mes'"
+                    [attr.aria-pressed]="presetActivo === 'mes'"
+                    (click)="aplicarPreset('mes')">Este mes</button>
+            <button type="button" class="seg-btn" data-testid="preset-meses6"
+                    aria-label="Últimos 6 meses"
+                    [class.on]="presetActivo === 'meses6'"
+                    [attr.aria-pressed]="presetActivo === 'meses6'"
+                    (click)="aplicarPreset('meses6')">6 meses</button>
+            <button type="button" class="seg-btn" data-testid="preset-anio"
+                    [class.on]="presetActivo === 'anio'"
+                    [attr.aria-pressed]="presetActivo === 'anio'"
+                    (click)="aplicarPreset('anio')">Este año</button>
+            <button type="button" class="seg-btn" data-testid="preset-todo"
+                    [class.on]="presetActivo === 'todo'"
+                    [attr.aria-pressed]="presetActivo === 'todo'"
+                    (click)="aplicarPreset('todo')">Todo</button>
+          </div>
+        </div>
 
-      <div class="chips">
-        <button type="button" class="chip" data-testid="preset-mes"
-                [class.on]="presetActivo === 'mes'"
-                (click)="aplicarPreset('mes')">Este mes</button>
-        <button type="button" class="chip" data-testid="preset-meses6"
-                [class.on]="presetActivo === 'meses6'"
-                (click)="aplicarPreset('meses6')">Últimos 6 meses</button>
-        <button type="button" class="chip" data-testid="preset-anio"
-                [class.on]="presetActivo === 'anio'"
-                (click)="aplicarPreset('anio')">Este año</button>
-        <button type="button" class="chip" data-testid="preset-todo"
-                [class.on]="presetActivo === 'todo'"
-                (click)="aplicarPreset('todo')">Todo</button>
-      </div>
-
-      <div class="row-2 rango">
-        <div class="field">
-          <label for="rep-desde">Desde</label>
-          <input id="rep-desde" class="input" type="date" data-testid="rango-desde"
+        <div class="cell field field-inline">
+          <label class="field-label" for="rep-desde">Desde</label>
+          <input id="rep-desde" class="field-input rep-date" type="date" data-testid="rango-desde"
                  [value]="desde" (change)="onFechaCambiada('desde', $event)" />
         </div>
-        <div class="field">
-          <label for="rep-hasta">Hasta</label>
-          <input id="rep-hasta" class="input" type="date" data-testid="rango-hasta"
+        <div class="cell field field-inline">
+          <label class="field-label" for="rep-hasta">Hasta</label>
+          <input id="rep-hasta" class="field-input rep-date" type="date" data-testid="rango-hasta"
                  [value]="hasta" (change)="onFechaCambiada('hasta', $event)" />
         </div>
-      </div>
 
-      <div class="comparar-lbl">Comparar con</div>
-      <div class="chips">
-        <button type="button" class="chip" data-testid="comparar-anterior"
-                [class.on]="modoComparacion === 'anterior'"
-                (click)="cambiarComparacion('anterior')">Periodo anterior</button>
-        <button type="button" class="chip" data-testid="comparar-anio"
-                [class.on]="modoComparacion === 'anio'"
-                (click)="cambiarComparacion('anio')">Año pasado</button>
-      </div>
-    </div>
-
-    @if (error) {
-      <div class="error-banner" data-testid="reportes-error">{{ error }}</div>
-    }
-
-    @if (cargando) {
-      <div class="section">
-        <div class="skeleton-row">
-          <div class="sk-line w-40"></div>
-          <div class="sk-line w-full"></div>
-          <div class="sk-line w-72"></div>
-          <div class="sk-line w-56"></div>
+        <div class="cell rep-comparar">
+          <span class="rep-comparar-lbl" id="lbl-comparar">Comparar con</span>
+          <div class="seg" role="group" aria-labelledby="lbl-comparar"
+               style="--n: 2"
+               [style.--i]="modoComparacion === 'anterior' ? 0 : 1">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button type="button" class="seg-btn" data-testid="comparar-anterior"
+                    [class.on]="modoComparacion === 'anterior'"
+                    [attr.aria-pressed]="modoComparacion === 'anterior'"
+                    (click)="cambiarComparacion('anterior')">Periodo anterior</button>
+            <button type="button" class="seg-btn" data-testid="comparar-anio"
+                    [class.on]="modoComparacion === 'anio'"
+                    [attr.aria-pressed]="modoComparacion === 'anio'"
+                    (click)="cambiarComparacion('anio')">Año pasado</button>
+          </div>
         </div>
       </div>
-    }
+    </section>
 
-    @if (!cargando && resumen) {
+    <div class="rep-main">
+      @if (error) {
+        <div class="error-banner" data-testid="reportes-error">{{ error }}</div>
+      }
 
-      <!-- ══════════ SECCIÓN · Resumen ══════════ -->
-      <div class="section">
-        <div class="section-title">
-          <span class="num">2</span> Resumen
-          <span class="meta">{{ rangoCorto(resumen.desde, resumen.hasta) }}</span>
-        </div>
-
-        <div class="kpi-hero" data-testid="kpi-ingreso">
-          <div class="lbl">Ingreso aceptado</div>
-          <div class="big">S/ {{ resumen.ingresoAceptado | number:'1.2-2' }}</div>
-          <div class="hero-foot">
-            <span>{{ resumen.cotizacionesAceptadas }}
-              cotización{{ resumen.cotizacionesAceptadas !== 1 ? 'es' : '' }} aceptada{{ resumen.cotizacionesAceptadas !== 1 ? 's' : '' }}</span>
-            @if (comparado) {
-              <span class="delta" [class]="claseDelta(comparado.deltaIngreso)" data-testid="kpi-delta">
-                {{ formatearDelta(comparado.deltaIngreso) }}
-                <small>{{ etiquetaComparacion }}</small>
-              </span>
-            }
+      @if (cargando) {
+        <div class="group-block" aria-busy="true">
+          <div class="kpis">
+            <div class="group kpi kpi-hero">
+              <span class="sk w-45"></span>
+              <span class="sk sk-big"></span>
+              <span class="sk w-60"></span>
+            </div>
+            <div class="group kpi"><span class="sk w-60"></span><span class="sk sk-mid"></span></div>
+            <div class="group kpi"><span class="sk w-60"></span><span class="sk sk-mid"></span></div>
           </div>
         </div>
+      }
 
-        @if (resumen.periodoEnCurso) {
-          <div class="nota-curso">
-            Este periodo aún no termina, así que la comparación va en desventaja.
-          </div>
-        }
+      @if (!cargando && resumen) {
 
-        <div class="kpi-grid">
-          <div class="kpi" data-testid="kpi-ticket">
-            <div class="lbl">Ticket promedio</div>
-            <div class="val">
-              @if (resumen.ticketPromedio !== null) {
-                S/ {{ resumen.ticketPromedio | number:'1.0-0' }}
-              } @else { — }
-            </div>
-            @if (comparado) {
-              <div class="hint">
-                <span class="delta-sm" [class]="claseDelta(comparado.deltaTicket)">
-                  {{ formatearDelta(comparado.deltaTicket) }}
-                </span> por evento
-              </div>
-            }
+        <!-- ══════════ Resumen ══════════ -->
+        <section class="group-block" aria-labelledby="sec-resumen">
+          <div class="group-title">
+            <h2 id="sec-resumen">Resumen</h2>
+            <span class="meta">{{ rangoCorto(resumen.desde, resumen.hasta) }}</span>
           </div>
 
-          <div class="kpi" data-testid="kpi-conversion">
-            <div class="lbl">Conversión</div>
-            <div class="val">
-              @if (resumen.conversion.tasaAceptacion !== null) {
-                {{ resumen.conversion.tasaAceptacion * 100 | number:'1.0-0' }}%
-              } @else { — }
-            </div>
-            <div class="hint">
-              {{ resumen.conversion.aceptadas }} de
-              {{ resumen.conversion.aceptadas + resumen.conversion.rechazadas + resumen.conversion.enviadas }}
-              enviadas
-            </div>
-          </div>
-        </div>
-
-        @if (resumen.ingresoPotencial > 0) {
-          <div class="pendientes" data-testid="kpi-pendientes">
-            <span class="dot"></span>
-            S/ {{ resumen.ingresoPotencial | number:'1.0-0' }} esperando respuesta
-            en {{ resumen.conversion.enviadas }}
-            cotización{{ resumen.conversion.enviadas !== 1 ? 'es' : '' }}
-          </div>
-        }
-
-        @if (resumen.antelacion.promedioDias !== null) {
-          <div class="micro">
-            Cotizas con {{ resumen.antelacion.promedioDias | number:'1.0-0' }} días de media
-            antes del evento@if (resumen.antelacion.minimoDias !== null) {, el más ajustado
-            {{ resumen.antelacion.minimoDias }}}.
-            @if (resumen.antelacion.descartadas > 0) {
-              <span class="micro-aviso">
-                {{ resumen.antelacion.descartadas }}
-                @if (resumen.antelacion.descartadas === 1) { cotización quedó fuera }
-                @else { cotizaciones quedaron fuera }
-                del cálculo: se registraron después de su evento.
-              </span>
-            }
-          </div>
-        }
-      </div>
-
-      @if (!hayDatos) {
-        <!-- ══════════ Vacío ══════════ -->
-        <div class="section">
-          <div class="empty-block" data-testid="reportes-empty">
-            <div class="empty-icon">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
-                <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor"
-                      stroke-width="1.8" stroke-linecap="round"/>
-              </svg>
-            </div>
-            <div class="empty-title">Sin cotizaciones aceptadas</div>
-            <div class="empty-sub">
-              No hay eventos aceptados entre {{ formatearFecha(resumen.desde) }}
-              y {{ formatearFecha(resumen.hasta) }}. Prueba con otro periodo.
-            </div>
-          </div>
-        </div>
-      } @else {
-
-        <!-- ══════════ SECCIÓN · Ingresos por mes ══════════ -->
-        <div class="section">
-          <div class="section-title">
-            <span class="num">3</span> Ingresos por {{ porAnio ? 'año' : 'mes' }}
-            @if (porAnio) {
-              <span class="meta">rango largo</span>
-            }
-          </div>
-
-          <div class="chart-wrap" data-testid="chart-ingresos">
-            <svg class="chart" [attr.viewBox]="'0 0 ' + anchoGrafico + ' 118'"
-                 preserveAspectRatio="none" role="img"
-                 [style.min-width.px]="minAnchoGrafico"
-                 [attr.aria-label]="'Ingresos mensuales de cotizaciones aceptadas entre ' +
-                                    formatearFecha(resumen.desde) + ' y ' + formatearFecha(resumen.hasta)">
-              <title>Ingresos por mes</title>
-
-              <line x1="0" [attr.y1]="baseY + 0.5" [attr.x2]="anchoGrafico" [attr.y2]="baseY + 0.5"
-                    stroke="#E8D5CD" stroke-width="1" />
-
-              @for (b of barras; track b.clave) {
-                <rect [attr.x]="b.x" [attr.y]="b.y"
-                      [attr.width]="b.ancho" [attr.height]="b.alto"
-                      rx="2" [attr.class]="'bar bar-' + b.tipo"
-                      [class.sel]="barraSeleccionada?.clave === b.clave"
-                      (click)="seleccionarBarra(b)" />
-              }
-
-              <g class="x-labels">
-                @for (b of barras; track b.clave) {
-                  @if (b.mostrarEtiqueta) {
-                    <text [attr.x]="b.x + b.ancho / 2" y="104"
-                          text-anchor="middle" [attr.class]="'lbl-' + b.tipo">{{ b.etiqueta }}</text>
-                  }
+          <div class="kpis">
+            <div class="group kpi kpi-hero" data-testid="kpi-ingreso">
+              <span class="kpi-lbl">Ingreso aceptado</span>
+              <span class="kpi-big">S/ {{ resumen.ingresoAceptado | number:'1.2-2' }}</span>
+              <span class="kpi-foot">
+                <span>{{ resumen.cotizacionesAceptadas }}
+                  {{ resumen.cotizacionesAceptadas !== 1 ? 'cotizaciones aceptadas' : 'cotización aceptada' }}</span>
+                @if (comparado) {
+                  <span class="delta" [class]="claseDelta(comparado.deltaIngreso)" data-testid="kpi-delta">
+                    {{ formatearDelta(comparado.deltaIngreso) }}
+                    <small>{{ etiquetaComparacion }}</small>
+                  </span>
                 }
-              </g>
-            </svg>
-          </div>
-
-          @if (barraSeleccionada) {
-            <div class="chart-tip">
-              <strong>{{ barraSeleccionada.etiqueta }}</strong>
-              · S/ {{ barraSeleccionada.ingreso | number:'1.2-2' }}
-              · {{ barraSeleccionada.cantidad }}
-              evento{{ barraSeleccionada.cantidad !== 1 ? 's' : '' }}
+              </span>
             </div>
-          } @else {
-            <div class="chart-legend">
-              <span><i class="sw pasado"></i>Realizado</span>
-              <span><i class="sw actual"></i>{{ porAnio ? 'Año' : 'Mes' }} en curso</span>
-              <span><i class="sw futuro"></i>Por venir</span>
-            </div>
-          }
-        </div>
 
-        <!-- ══════════ SECCIÓN · Productos ══════════ -->
-        <div class="section">
-          <div class="section-title">
-            <span class="num">4</span> Productos más vendidos
-            <span class="meta">Top {{ resumen.topProductos.length }}</span>
-          </div>
-
-          @if (resumen.topProductos.length > 0) {
-            <div class="rank" data-testid="top-productos">
-              @for (p of resumen.topProductos; track p.productoId) {
-                <div class="rank-row">
-                  <div class="rank-top">
-                    <span class="rank-name">{{ p.nombre }}</span>
-                    <span class="rank-amt">S/ {{ p.ingreso | number:'1.0-0' }}</span>
-                  </div>
-                  <div class="track"><i [style.width.%]="anchoRanking(p.ingreso)"></i></div>
-                  <div class="rank-sub">
-                    en {{ p.vecesCotizado }} evento{{ p.vecesCotizado !== 1 ? 's' : '' }}
-                    @if (p.cantidadTotal > 0) { · {{ p.cantidadTotal | number }} porciones }
-                  </div>
-                </div>
+            <div class="group kpi" data-testid="kpi-ticket">
+              <span class="kpi-lbl">Ticket promedio</span>
+              <span class="kpi-val">
+                @if (resumen.ticketPromedio !== null) {
+                  S/ {{ resumen.ticketPromedio | number:'1.0-0' }}
+                } @else { — }
+              </span>
+              @if (comparado) {
+                <span class="kpi-hint">
+                  <span class="delta-sm" [class]="claseDelta(comparado.deltaTicket)">
+                    {{ formatearDelta(comparado.deltaTicket) }}
+                  </span> por evento
+                </span>
               }
             </div>
-          } @else {
-            <div class="vacio-inline">Ningún producto del catálogo se vendió en este periodo.</div>
-          }
 
-          @if (resumen.productosSinSalida.length > 0) {
-            <button type="button" class="toggle" data-testid="sin-salida-toggle"
-                    [attr.aria-expanded]="sinSalidaOpen"
-                    (click)="sinSalidaOpen = !sinSalidaOpen">
-              <svg class="caret" [class.open]="sinSalidaOpen"
-                   width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.6"
-                      stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              Sin ventas en este periodo
-              <span class="count">({{ resumen.productosSinSalida.length }})</span>
-            </button>
-
-            @if (sinSalidaOpen) {
-              <div class="sin-salida" data-testid="sin-salida-lista">
-                @for (p of resumen.productosSinSalida; track p.productoId) {
-                  <div class="ss-row">
-                    <span class="ss-name">{{ p.nombre }}</span>
-                    <span class="ss-cat">{{ p.categoria }}</span>
-                  </div>
-                }
-              </div>
-            }
-          }
-
-          @if (resumen.itemsFueraCatalogo.total > 0) {
-            <div class="fuera">
-              <div class="fuera-head">
-                Fuera de catálogo
-                <span class="fuera-amt">S/ {{ resumen.itemsFueraCatalogo.ingreso | number:'1.0-0' }}</span>
-              </div>
-              <div class="fuera-sub">
-                {{ resumen.itemsFueraCatalogo.total }}
-                ítem{{ resumen.itemsFueraCatalogo.total !== 1 ? 's' : '' }} escrito{{ resumen.itemsFueraCatalogo.total !== 1 ? 's' : '' }} a mano.
-                Si alguno se repite, quizá deba estar en el catálogo.
-              </div>
-              @if (resumen.itemsFueraCatalogo.top.length > 0) {
-                <div class="fuera-chips">
-                  @for (i of resumen.itemsFueraCatalogo.top; track i.descripcion) {
-                    <span class="fuera-chip">{{ i.descripcion }} <b>×{{ i.veces }}</b></span>
-                  }
-                </div>
-              }
-            </div>
-          }
-        </div>
-
-        <!-- ══════════ SECCIÓN · Tipo de evento ══════════ -->
-        @if (resumen.porTipoEvento.length > 0) {
-          <div class="section">
-            <div class="section-title">
-              <span class="num">5</span> Por tipo de evento
-            </div>
-            <div class="tipos" data-testid="por-tipo-evento">
-              @for (t of resumen.porTipoEvento; track t.tipoEvento) {
-                <div class="tipo-row">
-                  <span class="tipo-nm">{{ t.tipoEvento || 'Sin especificar' }}</span>
-                  <span class="tipo-ct">{{ t.cantidad }}</span>
-                  <span class="tipo-mn">S/ {{ t.ingreso | number:'1.0-0' }}</span>
-                  <span class="tipo-pc">{{ porcentaje(t.ingreso) | number:'1.0-0' }}%</span>
-                </div>
-              }
+            <div class="group kpi" data-testid="kpi-conversion">
+              <span class="kpi-lbl">Conversión</span>
+              <span class="kpi-val">
+                @if (resumen.conversion.tasaAceptacion !== null) {
+                  {{ resumen.conversion.tasaAceptacion * 100 | number:'1.0-0' }}%
+                } @else { — }
+              </span>
+              <span class="kpi-hint">
+                {{ resumen.conversion.aceptadas }} de
+                {{ resumen.conversion.aceptadas + resumen.conversion.rechazadas + resumen.conversion.enviadas }}
+                enviadas
+              </span>
             </div>
           </div>
-        }
 
-        <!-- ══════════ SECCIÓN · Clientes que repiten ══════════ -->
-        @if (resumen.clientesRecurrentes.length > 0) {
-          <div class="section">
-            <div class="section-title">
-              <span class="num">6</span> Clientes que repiten
+          @if (resumen.periodoEnCurso) {
+            <p class="group-note">Este periodo aún no termina, así que la comparación va en desventaja.</p>
+          }
+
+          @if (resumen.ingresoPotencial > 0) {
+            <div class="pendientes" data-testid="kpi-pendientes">
+              <span class="pend-dot" aria-hidden="true"></span>
+              <span>
+                S/ {{ resumen.ingresoPotencial | number:'1.0-0' }} esperando respuesta
+                en {{ resumen.conversion.enviadas }}
+                {{ resumen.conversion.enviadas !== 1 ? 'cotizaciones' : 'cotización' }}
+              </span>
             </div>
-            <div class="clientes" data-testid="clientes-recurrentes">
-              @for (c of resumen.clientesRecurrentes; track c.telefono) {
-                <button type="button" class="cli-row" (click)="verCliente(c.telefono)">
-                  <span class="cli-tel">{{ c.telefono }}</span>
-                  <span class="cli-ev">{{ c.eventos }} eventos</span>
-                  <span class="cli-mn">S/ {{ c.ingreso | number:'1.0-0' }}</span>
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.6"
-                          stroke-linecap="round" stroke-linejoin="round"/>
+          }
+
+          @if (resumen.antelacion.promedioDias !== null) {
+            <p class="group-note">
+              Cotizas con {{ resumen.antelacion.promedioDias | number:'1.0-0' }} días de media
+              antes del evento@if (resumen.antelacion.minimoDias !== null) {, el más ajustado
+              {{ resumen.antelacion.minimoDias }}}.
+              @if (resumen.antelacion.descartadas > 0) {
+                <span class="micro-aviso">
+                  {{ resumen.antelacion.descartadas }}
+                  @if (resumen.antelacion.descartadas === 1) { cotización quedó fuera }
+                  @else { cotizaciones quedaron fuera }
+                  del cálculo: se registraron después de su evento.
+                </span>
+              }
+            </p>
+          }
+        </section>
+
+        @if (!hayDatos) {
+          <!-- ══════════ Vacío ══════════ -->
+          <div class="group-block">
+            <div class="group">
+              <div class="empty" data-testid="reportes-empty">
+                <span class="empty-icon" aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor"
+                          stroke-width="1.8" stroke-linecap="round"/>
                   </svg>
-                </button>
+                </span>
+                <span class="empty-title">Sin cotizaciones aceptadas</span>
+                <span class="empty-sub">
+                  No hay eventos aceptados entre {{ formatearFecha(resumen.desde) }}
+                  y {{ formatearFecha(resumen.hasta) }}. Prueba con otro periodo.
+                </span>
+              </div>
+            </div>
+          </div>
+        } @else {
+
+          <!-- ══════════ Ingresos por mes ══════════ -->
+          <section class="group-block" aria-labelledby="sec-chart">
+            <div class="group-title">
+              <h2 id="sec-chart">Ingresos por {{ porAnio ? 'año' : 'mes' }}</h2>
+              @if (porAnio) {
+                <span class="meta">rango largo</span>
+              }
+            </div>
+            <div class="group chart-card">
+              <div class="chart-wrap" data-testid="chart-ingresos" [class.is-scroll]="minAnchoGrafico">
+                <div class="chart-inner" [style.min-width.px]="minAnchoGrafico">
+                  <svg class="chart" [attr.viewBox]="'0 0 ' + anchoGrafico + ' ' + (baseY + 1)"
+                       preserveAspectRatio="none" role="img"
+                       [attr.aria-label]="'Ingresos mensuales de cotizaciones aceptadas entre ' +
+                                          formatearFecha(resumen.desde) + ' y ' + formatearFecha(resumen.hasta)">
+                    <title>Ingresos por mes</title>
+                    <line class="chart-base" x1="0" [attr.y1]="baseY + 0.5" [attr.x2]="anchoGrafico" [attr.y2]="baseY + 0.5"
+                          vector-effect="non-scaling-stroke" />
+                    @for (b of barras; track b.clave; let i = $index) {
+                      <rect [attr.x]="b.x" [attr.y]="b.y"
+                            [attr.width]="b.ancho" [attr.height]="b.alto"
+                            rx="2.5" [attr.class]="'bar bar-' + b.tipo"
+                            [class.sel]="barraSeleccionada?.clave === b.clave"
+                            [style.animation-delay.ms]="i * 22"
+                            (click)="seleccionarBarra(b)" />
+                    }
+                  </svg>
+                  <div class="x-labels" aria-hidden="true">
+                    @for (b of barras; track b.clave) {
+                      @if (b.mostrarEtiqueta) {
+                        <span [class]="'xl xl-' + b.tipo"
+                              [style.left.%]="(b.x + b.ancho / 2) / anchoGrafico * 100">{{ b.etiqueta }}</span>
+                      }
+                    }
+                  </div>
+                </div>
+              </div>
+
+              @if (barraSeleccionada) {
+                <div class="chart-tip">
+                  <strong>{{ barraSeleccionada.etiqueta }}</strong>
+                  · S/ {{ barraSeleccionada.ingreso | number:'1.2-2' }}
+                  · {{ barraSeleccionada.cantidad }}
+                  evento{{ barraSeleccionada.cantidad !== 1 ? 's' : '' }}
+                </div>
+              } @else {
+                <div class="chart-legend">
+                  <span><i class="sw sw-pasado"></i>Realizado</span>
+                  <span><i class="sw sw-actual"></i>{{ porAnio ? 'Año' : 'Mes' }} en curso</span>
+                  <span><i class="sw sw-futuro"></i>Por venir</span>
+                </div>
+              }
+            </div>
+          </section>
+
+          <div class="rep-cols">
+            <!-- ══════════ Productos ══════════ -->
+            <section class="group-block" aria-labelledby="sec-top">
+              <div class="group-title">
+                <h2 id="sec-top">Más vendidos</h2>
+                <span class="meta">Top {{ resumen.topProductos.length }}</span>
+              </div>
+              <div class="group">
+                @if (resumen.topProductos.length > 0) {
+                  <div class="rank" data-testid="top-productos">
+                    @for (p of resumen.topProductos; track p.productoId; let i = $index) {
+                      <div class="cell rank-row">
+                        <span class="rank-pos" aria-hidden="true">{{ i + 1 }}</span>
+                        <span class="rank-body">
+                          <span class="rank-top">
+                            <span class="rank-name">{{ p.nombre }}</span>
+                            <span class="rank-amt">S/ {{ p.ingreso | number:'1.0-0' }}</span>
+                          </span>
+                          <span class="track"><i [style.width.%]="anchoRanking(p.ingreso)"></i></span>
+                          <span class="rank-sub">
+                            en {{ p.vecesCotizado }} evento{{ p.vecesCotizado !== 1 ? 's' : '' }}
+                            @if (p.cantidadTotal > 0) { · {{ p.cantidadTotal | number }} porciones }
+                          </span>
+                        </span>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="cell vacio-inline">Ningún producto del catálogo se vendió en este periodo.</div>
+                }
+
+                @if (resumen.productosSinSalida.length > 0) {
+                  <button type="button" class="cell toggle" data-testid="sin-salida-toggle"
+                          [attr.aria-expanded]="sinSalidaOpen"
+                          (click)="sinSalidaOpen = !sinSalidaOpen">
+                    Sin ventas en este periodo
+                    <span class="count">({{ resumen.productosSinSalida.length }})</span>
+                    <svg class="chev chev-rot" [class.open]="sinSalidaOpen"
+                         width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+                      <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                  @if (sinSalidaOpen) {
+                    <div class="sin-salida" data-testid="sin-salida-lista">
+                      @for (p of resumen.productosSinSalida; track p.productoId) {
+                        <div class="cell ss-row">
+                          <span class="ss-name">{{ p.nombre }}</span>
+                          <span class="ss-cat">{{ p.categoria }}</span>
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+
+              @if (resumen.itemsFueraCatalogo.total > 0) {
+                <div class="fuera">
+                  <div class="fuera-head">
+                    <span>Fuera de catálogo</span>
+                    <span class="fuera-amt">S/ {{ resumen.itemsFueraCatalogo.ingreso | number:'1.0-0' }}</span>
+                  </div>
+                  <p class="fuera-sub">
+                    {{ resumen.itemsFueraCatalogo.total }}
+                    ítem{{ resumen.itemsFueraCatalogo.total !== 1 ? 's' : '' }} escrito{{ resumen.itemsFueraCatalogo.total !== 1 ? 's' : '' }} a mano.
+                    Si alguno se repite, quizá deba estar en el catálogo.
+                  </p>
+                  @if (resumen.itemsFueraCatalogo.top.length > 0) {
+                    <div class="fuera-chips">
+                      @for (i of resumen.itemsFueraCatalogo.top; track i.descripcion) {
+                        <span class="fuera-chip">{{ i.descripcion }} <b>×{{ i.veces }}</b></span>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+
+            <div class="rep-side">
+              <!-- ══════════ Tipo de evento ══════════ -->
+              @if (resumen.porTipoEvento.length > 0) {
+                <section class="group-block" aria-labelledby="sec-tipos">
+                  <h2 class="group-title" id="sec-tipos">Por tipo de evento</h2>
+                  <div class="group tipos" data-testid="por-tipo-evento">
+                    @for (t of resumen.porTipoEvento; track t.tipoEvento) {
+                      <div class="cell tipo-row">
+                        <span class="tipo-body">
+                          <span class="tipo-top">
+                            <span class="tipo-nm">{{ t.tipoEvento || 'Sin especificar' }}</span>
+                            <span class="tipo-mn">S/ {{ t.ingreso | number:'1.0-0' }}</span>
+                          </span>
+                          <span class="track track--peach"><i [style.width.%]="porcentaje(t.ingreso)"></i></span>
+                          <span class="tipo-sub">
+                            <span>{{ t.cantidad }} evento{{ t.cantidad !== 1 ? 's' : '' }}</span>
+                            <span class="tipo-pc">{{ porcentaje(t.ingreso) | number:'1.0-0' }}%</span>
+                          </span>
+                        </span>
+                      </div>
+                    }
+                  </div>
+                </section>
+              }
+
+              <!-- ══════════ Clientes que repiten ══════════ -->
+              @if (resumen.clientesRecurrentes.length > 0) {
+                <section class="group-block" aria-labelledby="sec-clientes">
+                  <h2 class="group-title" id="sec-clientes">Clientes que repiten</h2>
+                  <div class="group" data-testid="clientes-recurrentes">
+                    @for (c of resumen.clientesRecurrentes; track c.telefono) {
+                      <button type="button" class="cell cli-row" (click)="verCliente(c.telefono)">
+                        <span class="cli-avatar" aria-hidden="true">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                            <circle cx="8" cy="5.5" r="2.8" stroke="currentColor" stroke-width="1.5"/>
+                            <path d="M2.8 14c.6-2.7 2.6-4.2 5.2-4.2s4.6 1.5 5.2 4.2" stroke="currentColor"
+                                  stroke-width="1.5" stroke-linecap="round"/>
+                          </svg>
+                        </span>
+                        <span class="cli-body">
+                          <span class="cli-tel">{{ c.telefono }}</span>
+                          <span class="cli-ev">{{ c.eventos }} eventos</span>
+                        </span>
+                        <span class="cli-mn">S/ {{ c.ingreso | number:'1.0-0' }}</span>
+                        <svg class="chev" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+                          <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8"
+                                stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                      </button>
+                    }
+                  </div>
+                </section>
               }
             </div>
           </div>
         }
       }
-    }
+    </div>
   </div>
-</div>
+</main>

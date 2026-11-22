@@ -2,16 +2,14 @@ import { Component, OnInit, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 /**
- * Splash Screen — Variación 2 "Cálido cinematográfico".
+ * Splash Screen — pantalla de lanzamiento estilo app nativa (Propuesta C).
  *
  * Timeline:
- *   t=0.00s  → barras letterbox se abren
- *   t=0.55s  → logo zoom-in
- *   t=0.60s  → sweep de luz
- *   t=1.00s  → burst de sparkles
- *   t=1.10s  → tagline aparece
- *   t=1.25s  → firma "By N4ND0" aparece
- *   t=3.70s  → fade-out global (1.5s extra para leer la firma)
+ *   t=0.05s  → `started`: el logo se materializa (opacidad + escala + desenfoque)
+ *   t=0.65s  → aparece la frase
+ *   t=0.90s  → cápsula de progreso (lineal hasta el final)
+ *   t=1.10s  → firma "By N4ND0"
+ *   t=3.70s  → `fadeOut`: fundido global
  *   t=4.20s  → navegación a /cotizacion
  */
 @Component({

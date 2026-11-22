@@ -10,6 +10,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { HeaderComponent } from '../../components/header/header.component';
+import { SheetDirective } from '../../shared/ui/sheet.directive';
 import { ProductoService } from '../../core/services';
 import { CrearProductoRequest, ProductoGestion } from '../../shared/models';
 
@@ -44,7 +45,7 @@ function cantidadesUnicas(control: AbstractControl): ValidationErrors | null {
  */
 @Component({
   selector: 'app-productos',
-  imports: [CommonModule, ReactiveFormsModule, HeaderComponent],
+  imports: [CommonModule, ReactiveFormsModule, HeaderComponent, SheetDirective],
   templateUrl: './productos.component.html',
   styleUrl: './productos.component.css'
 })

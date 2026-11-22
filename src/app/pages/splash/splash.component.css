@@ -1,207 +1,120 @@
 /*
-  Splash — Variación 2 "Cálido cinematográfico"
-  Letterbox bars que se abren, barrido de luz, zoom del logo y burst de sparkles.
+  Splash · pantalla de lanzamiento estilo app nativa.
+  El logo se "materializa" (opacidad + escala + desenfoque), luego la frase y la
+  firma; una cápsula de progreso lineal acompaña la espera hasta el fundido final.
+  Los tiempos siguen la línea de tiempo del componente (fade-out a los 3.7 s).
 */
 
-:host {
-  --peach:    #FAEEE7;
-  --peach-2:  #F5E1D6;
-  --peach-3:  #EFD3C4;
-  --pink:     #FFC6C7;
-  --pink-2:   #FFB0B2;
-  --cacao:    #33272A;
-  --cacao-2:  #594A4E;
-}
-
-.splash-cinema {
+.splash {
   position: fixed;
   inset: 0;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-  background: var(--peach);
-  transition: opacity 0.5s ease;
-}
-
-.splash-cinema.fade-out {
-  opacity: 0;
-}
-
-/* ===== Letterbox bars ===== */
-.bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  background: var(--cacao);
-  z-index: 5;
-}
-.bar-top    { top: 0;    height: 50%; transform: translateY(0); }
-.bar-bottom { bottom: 0; height: 50%; transform: translateY(0); }
-
-.splash-cinema.run .bar-top    { animation: barOutTop 0.8s cubic-bezier(.7,0,.3,1) forwards; }
-.splash-cinema.run .bar-bottom { animation: barOutBot 0.8s cubic-bezier(.7,0,.3,1) forwards; }
-
-@keyframes barOutTop {
-  0%   { transform: translateY(0); }
-  100% { transform: translateY(-100%); }
-}
-@keyframes barOutBot {
-  0%   { transform: translateY(0); }
-  100% { transform: translateY(100%); }
-}
-
-/* ===== Sweep light ===== */
-.sweep {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg,
-    transparent 30%,
-    rgba(255, 198, 199, 0.55) 45%,
-    rgba(255, 255, 255, 0.7) 50%,
-    rgba(255, 198, 199, 0.55) 55%,
-    transparent 70%);
-  transform: translateX(-100%);
-  z-index: 3;
-  pointer-events: none;
-}
-.splash-cinema.run .sweep {
-  animation: sweep 1.4s cubic-bezier(.4,.1,.3,1) .6s forwards;
-}
-@keyframes sweep {
-  0%   { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
-}
-
-/* ===== Logo ===== */
-.logo-wrap {
-  position: relative;
-  width: min(280px, 60vw);
-  z-index: 2;
-  opacity: 0;
-  transform: scale(1.18);
-}
-.splash-cinema.run .logo-wrap {
-  animation: cinemaIn 1.6s cubic-bezier(.2,.8,.2,1) .55s forwards;
-}
-@keyframes cinemaIn {
-  0%   { opacity: 0; transform: scale(1.18); filter: brightness(0.9); }
-  35%  { opacity: 1; }
-  100% { opacity: 1; transform: scale(1);    filter: brightness(1); }
-}
-.logo-wrap img {
-  width: 100%;
-  height: auto;
-  display: block;
-  filter: drop-shadow(0 12px 32px rgba(51, 39, 42, 0.18));
-}
-
-/* ===== Sparkles ===== */
-.sparkle {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  background: var(--pink);
-  border-radius: 50%;
-  z-index: 2;
-  opacity: 0;
-  box-shadow: 0 0 12px var(--pink);
-}
-.splash-cinema.run .sparkle {
-  animation: sparkleBurst 2.5s cubic-bezier(.2,.8,.2,1) 1.0s forwards;
-}
-@keyframes sparkleBurst {
-  0%   { opacity: 0; transform: translate(0, 0) scale(0); }
-  15%  { opacity: 1; transform: translate(var(--tx), var(--ty)) scale(1); }
-  80%  { opacity: 1; transform: translate(calc(var(--tx) * 1.25), calc(var(--ty) * 1.25)) scale(0.95); }
-  100% { opacity: 0; transform: translate(calc(var(--tx) * 1.6), calc(var(--ty) * 1.6)) scale(0.5); }
-}
-
-/* ===== Bloque inferior (tagline + firma agrupados) ===== */
-.bottom-block {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 40%;
-  z-index: 2;
+  z-index: 200;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 0 16px;
-  pointer-events: none;
+  justify-content: center;
+  background: var(--bg);
+  overflow: hidden;
+  transition: opacity 450ms ease, transform 450ms var(--ease-out);
+}
+.splash.fade-out { opacity: 0; transform: scale(1.03); }
+
+.splash-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 520px;
+  height: 520px;
+  margin: -300px 0 0 -260px;
+  background:
+    radial-gradient(closest-side at 38% 45%, rgba(242, 160, 184, 0.55), transparent),
+    radial-gradient(closest-side at 64% 55%, rgba(255, 196, 166, 0.55), transparent);
+  filter: blur(36px);
+  opacity: 0;
+  transition: opacity 1200ms ease 150ms;
+}
+.splash.run .splash-glow { opacity: 1; }
+@media (prefers-color-scheme: dark) {
+  .splash.run .splash-glow { opacity: 0.35; }
 }
 
-/* ===== Tagline ===== */
-.tag {
+.splash-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 0 32px;
   text-align: center;
+}
+.splash-logo {
+  width: min(230px, 58vw);
+  height: auto;
+  filter: var(--logo-filter) blur(8px);
   opacity: 0;
-  white-space: nowrap;
+  transform: scale(0.92);
+  transition:
+    opacity 900ms var(--ease-out) 120ms,
+    transform 1100ms var(--ease-out) 120ms,
+    filter 900ms var(--ease-out) 120ms;
 }
-.splash-cinema.run .tag {
-  animation: cinemaTagIn 0.8s cubic-bezier(.2,.8,.2,1) 1.1s forwards;
+.splash.run .splash-logo { opacity: 1; transform: none; filter: var(--logo-filter) blur(0); }
+
+.splash-tag {
+  max-width: 26ch;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--ink-2);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 700ms ease 650ms, transform 900ms var(--ease-out) 650ms;
 }
-@keyframes cinemaTagIn {
-  0%   { opacity: 0; transform: translateY(10px); letter-spacing: 0.3em; }
-  100% { opacity: 1; transform: translateY(0);    letter-spacing: 0.04em; }
+.splash-tag em { font-style: normal; font-weight: 600; color: var(--accent-ink); }
+.splash.run .splash-tag { opacity: 1; transform: none; }
+
+.splash-foot {
+  position: absolute;
+  bottom: calc(40px + var(--safe-b));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
 }
-.tag .text {
-  font-family: 'Manrope', sans-serif;
+.splash-progress {
+  position: relative;
+  width: 120px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--fill-strong);
+  opacity: 0;
+  transition: opacity 400ms ease 900ms;
+}
+.splash-progress i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent-strong);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 2800ms linear 900ms;
+}
+.splash.run .splash-progress { opacity: 1; }
+.splash.run .splash-progress i { transform: scaleX(1); }
+
+.splash-by {
+  font-size: 12px;
   font-weight: 600;
-  font-size: 15px;
-  color: var(--cacao);
-  letter-spacing: 0.04em;
-}
-.tag .text em {
-  color: var(--color-terracotta-dark);
-  font-style: normal;
-  font-weight: 700;
-}
-
-/* ===== Firma "By" (justo debajo del tagline) ===== */
-.by {
-  text-align: center;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 2.4px;
-  color: var(--color-terracotta-dark);
+  letter-spacing: 0.18em;
+  color: var(--ink-2);
   opacity: 0;
-  text-transform: uppercase;
+  transition: opacity 600ms ease 1100ms;
 }
-.splash-cinema.run .by {
-  animation: byIn 0.6s ease-out 1.25s forwards;
-}
-@keyframes byIn {
-  0%   { opacity: 0; transform: translateY(4px); }
-  100% { opacity: 0.9; transform: translateY(0); }
-}
+.splash.run .splash-by { opacity: 1; }
 
-/* En móvil el viewport es vertical, así que bajamos el bloque de texto
-   para que no quede tan arriba. Breakpoint alineado con el header (768px). */
-@media (max-width: 768px) {
-  /* padding-bottom desplaza el contenido centrado (logo) hacia arriba,
-     y subimos el bloque de texto en la misma proporción para que el
-     conjunto se vea ópticamente centrado. */
-  .splash-cinema { padding-bottom: 20vh; }
-  .bottom-block  { bottom: 45%; }
-}
-
-/* En pantallas muy angostas (<360px) permitimos wrap para que el tagline
-   no se desborde con el tamaño de letra mayor. */
-@media (max-width: 360px) {
-  .tag { white-space: normal; max-width: 92vw; }
-  .tag .text { font-size: 14px; }
-}
-
-/* Respeto a la preferencia de reducción de movimiento (Android 10+). */
 @media (prefers-reduced-motion: reduce) {
-  .splash-cinema.run .bar-top,
-  .splash-cinema.run .bar-bottom,
-  .splash-cinema.run .sweep,
-  .splash-cinema.run .logo-wrap,
-  .splash-cinema.run .sparkle,
-  .splash-cinema.run .tag,
-  .splash-cinema.run .by {
-    animation-duration: 0.01s;
-    animation-delay: 0s;
-  }
+  .splash, .splash-logo, .splash-tag { transform: none !important; }
+  .splash-logo { filter: var(--logo-filter); }
+  .splash-progress i { transition: none; transform: scaleX(1); }
 }
