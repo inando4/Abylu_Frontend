@@ -49,13 +49,13 @@
         @for (cotizacion of pagina.content; track cotizacion.id) {
           <button type="button" class="cell cot-row" (click)="verDetalle(cotizacion.id)">
             <span class="cot-avatar" [attr.data-estado]="cotizacion.estado" aria-hidden="true">
-              {{ emojiTipo(cotizacion.tipoEvento) }}
+              <app-evento-icono [tipo]="cotizacion.tipoEvento" [size]="21" />
             </span>
 
             <span class="cot-main">
               <span class="cot-line">
                 <span class="cot-numero">{{ cotizacion.numeroCotizacion }}</span>
-                <span class="cot-total">S/ {{ cotizacion.total | number:'1.2-2' }}</span>
+                <span class="cot-total"><span class="cur">S/</span>{{ cotizacion.total | number:'1.2-2' }}</span>
               </span>
               <span class="cot-meta">
                 {{ cotizacion.clienteTelefono }}@if (cotizacion.tipoEvento) { · {{ cotizacion.tipoEvento }}}@if (cotizacion.lugarEvento) { · {{ cotizacion.lugarEvento }}}

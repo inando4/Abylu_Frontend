@@ -65,7 +65,7 @@
                         [class.active]="esTipoActivo(tipo)"
                         [attr.aria-pressed]="esTipoActivo(tipo)"
                         (click)="seleccionarTipo(tipo)">
-                  <span class="tipo-emoji" aria-hidden="true">{{ tipo.emoji }}</span>
+                  <app-evento-icono class="tipo-ico" [tipo]="tipo.id" [size]="24" />
                   <span class="tipo-name">{{ tipo.name }}</span>
                 </button>
               }
@@ -94,7 +94,11 @@
               <div class="ci-head">
                 <span class="ci-avatar" [class.is-custom]="item.get('esPersonalizado')?.value" aria-hidden="true">
                   @if (item.get('esPersonalizado')?.value) {
-                    ✏️
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4z"/>
+                      <path d="M13.5 6.5l4 4"/>
+                    </svg>
                   } @else if (productoDeItem($index)) {
                     {{ emojiPara(productoDeItem($index)!) }}
                   } @else {
@@ -129,8 +133,11 @@
 
               @if (item.get('esIlimitado')?.value) {
                 <div class="ci-unlimited">
-                  <span aria-hidden="true">⚡</span>
-                  Ilimitado — S/ {{ item.get('precioUnitarioVista')?.value | number:'1.2-2' }}
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M13.2 2.5 4.6 13.4a.6.6 0 0 0 .47.97H11l-1.2 7.1c-.1.6.66.92 1.03.44l8.57-10.9a.6.6 0 0 0-.47-.97H13l1.23-7.1c.1-.6-.66-.92-1.03-.44z"/>
+                  </svg>
+                  <span class="ci-unl-lbl">Ilimitado · precio fijo</span>
+                  <span class="ci-unl-amt">S/ {{ item.get('precioUnitarioVista')?.value | number:'1.2-2' }}</span>
                 </div>
               } @else {
                 <div class="ci-fields">
@@ -142,7 +149,7 @@
                            (input)="onCantidadCambiada($index)" />
                   </label>
                   <label class="ci-field">
-                    <span class="ci-field-lbl">Precio unit.</span>
+                    <span class="ci-field-lbl">Precio <span class="lbl-wide">unitario</span><span class="lbl-narrow">unit.</span></span>
                     <span class="ci-money">
                       <span class="ci-cur" aria-hidden="true">S/</span>
                       <input type="number" inputmode="decimal" class="ci-input"
@@ -168,7 +175,14 @@
 
           @if (items.length === 0) {
             <div class="cell cart-empty">
-              <span class="cart-empty-ico" aria-hidden="true">🛒</span>
+              <span class="cart-empty-ico" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 4h2.2l2.1 10.3a1.6 1.6 0 0 0 1.57 1.28h8.1a1.6 1.6 0 0 0 1.56-1.23L20 8H6.1"/>
+                  <circle cx="9.5" cy="19.5" r="1.25"/>
+                  <circle cx="17" cy="19.5" r="1.25"/>
+                </svg>
+              </span>
               <span class="cart-empty-title">Aún no has agregado productos</span>
               <span class="cart-empty-sub">Elige un carrito del catálogo o crea un producto a medida.</span>
             </div>
@@ -256,7 +270,7 @@
           }
           <div class="cell kv kv-total">
             <span class="kv-label">Total</span>
-            <span class="kv-value">S/ {{ total | number:'1.2-2' }}</span>
+            <span class="kv-value"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</span>
           </div>
         </div>
       </section>
@@ -290,7 +304,7 @@
 
           <div class="bar-total" aria-hidden="true">
             <span class="bar-total-lbl">Total</span>
-            <span class="bar-total-val">S/ {{ total | number:'1.2-2' }}</span>
+            <span class="bar-total-val"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</span>
           </div>
 
           <button type="submit" class="btn btn-primary bar-cta" [disabled]="cargando || guardandoBorrador">
@@ -333,7 +347,7 @@
                  [(ngModel)]="pickerSearch"
                  [ngModelOptions]="{ standalone: true }"
                  aria-label="Buscar producto"
-                 placeholder="Buscar producto"
+                 placeholder="Buscar producto…"
                  autocomplete="off" />
           @if (pickerSearch) {
             <button type="button" class="search-clear"
@@ -365,7 +379,13 @@
                   }
                 </span>
                 @if (idsEnCarrito.includes(p.id)) {
-                  <span class="pr-badge">Ya agregado</span>
+                  <span class="pr-badge">
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2.2"
+                            stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Ya agregado
+                  </span>
                 } @else {
                   <svg class="pr-add" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="12" cy="12" r="12" fill="currentColor"/>
@@ -377,7 +397,13 @@
           </div>
         } @else {
           <div class="empty">
-            <span class="empty-icon" aria-hidden="true">🔍</span>
+            <span class="empty-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.7" stroke-linecap="round">
+                <circle cx="11" cy="11" r="6.5"/>
+                <path d="M16 16l4 4"/>
+              </svg>
+            </span>
             <span class="empty-title">No se encontraron productos</span>
             <span class="empty-sub">Prueba con otro nombre o agrega un producto personalizado.</span>
           </div>
@@ -470,7 +496,7 @@
           }
           <div class="cell kv kv-total">
             <span class="kv-label">Total</span>
-            <strong class="kv-value">S/ {{ total | number:'1.2-2' }}</strong>
+            <strong class="kv-value"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</strong>
           </div>
         </div>
 

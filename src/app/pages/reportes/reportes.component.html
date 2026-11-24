@@ -10,12 +10,13 @@
 
     <!-- ══════════ Periodo ══════════ -->
     <section class="group-block rep-filtros" aria-labelledby="sec-periodo">
-      <h2 class="group-title" id="sec-periodo">Periodo</h2>
+      <h2 class="group-title group-title--lg" id="sec-periodo">Periodo</h2>
       <div class="group">
         <div class="cell rep-presets">
-          <div class="seg" role="group" aria-label="Atajos de periodo"
+          <div class="seg seg--presets" role="group" aria-label="Atajos de periodo"
                style="--n: 4"
                [style.--i]="['mes', 'meses6', 'anio', 'todo'].indexOf(presetActivo)"
+               [attr.data-i]="['mes', 'meses6', 'anio', 'todo'].indexOf(presetActivo)"
                [class.is-none]="presetActivo === 'custom'">
             <span class="seg-thumb" aria-hidden="true"></span>
             <button type="button" class="seg-btn" data-testid="preset-mes"
@@ -26,7 +27,7 @@
                     aria-label="Últimos 6 meses"
                     [class.on]="presetActivo === 'meses6'"
                     [attr.aria-pressed]="presetActivo === 'meses6'"
-                    (click)="aplicarPreset('meses6')">6 meses</button>
+                    (click)="aplicarPreset('meses6')"><span class="lbl-full">Últimos 6 meses</span><span class="lbl-short">6 meses</span></button>
             <button type="button" class="seg-btn" data-testid="preset-anio"
                     [class.on]="presetActivo === 'anio'"
                     [attr.aria-pressed]="presetActivo === 'anio'"
@@ -91,7 +92,7 @@
 
         <!-- ══════════ Resumen ══════════ -->
         <section class="group-block" aria-labelledby="sec-resumen">
-          <div class="group-title">
+          <div class="group-title group-title--lg">
             <h2 id="sec-resumen">Resumen</h2>
             <span class="meta">{{ rangoCorto(resumen.desde, resumen.hasta) }}</span>
           </div>
@@ -99,7 +100,7 @@
           <div class="kpis">
             <div class="group kpi kpi-hero" data-testid="kpi-ingreso">
               <span class="kpi-lbl">Ingreso aceptado</span>
-              <span class="kpi-big">S/ {{ resumen.ingresoAceptado | number:'1.2-2' }}</span>
+              <span class="kpi-big"><span class="cur">S/</span>{{ resumen.ingresoAceptado | number:'1.2-2' }}</span>
               <span class="kpi-foot">
                 <span>{{ resumen.cotizacionesAceptadas }}
                   {{ resumen.cotizacionesAceptadas !== 1 ? 'cotizaciones aceptadas' : 'cotización aceptada' }}</span>
@@ -116,7 +117,7 @@
               <span class="kpi-lbl">Ticket promedio</span>
               <span class="kpi-val">
                 @if (resumen.ticketPromedio !== null) {
-                  S/ {{ resumen.ticketPromedio | number:'1.0-0' }}
+                  <span class="cur">S/</span>{{ resumen.ticketPromedio | number:'1.0-0' }}
                 } @else { — }
               </span>
               @if (comparado) {
@@ -198,7 +199,7 @@
 
           <!-- ══════════ Ingresos por mes ══════════ -->
           <section class="group-block" aria-labelledby="sec-chart">
-            <div class="group-title">
+            <div class="group-title group-title--lg">
               <h2 id="sec-chart">Ingresos por {{ porAnio ? 'año' : 'mes' }}</h2>
               @if (porAnio) {
                 <span class="meta">rango largo</span>
@@ -254,8 +255,8 @@
           <div class="rep-cols">
             <!-- ══════════ Productos ══════════ -->
             <section class="group-block" aria-labelledby="sec-top">
-              <div class="group-title">
-                <h2 id="sec-top">Más vendidos</h2>
+              <div class="group-title group-title--lg">
+                <h2 id="sec-top">Productos más vendidos</h2>
                 <span class="meta">Top {{ resumen.topProductos.length }}</span>
               </div>
               <div class="group">
@@ -333,7 +334,7 @@
               <!-- ══════════ Tipo de evento ══════════ -->
               @if (resumen.porTipoEvento.length > 0) {
                 <section class="group-block" aria-labelledby="sec-tipos">
-                  <h2 class="group-title" id="sec-tipos">Por tipo de evento</h2>
+                  <h2 class="group-title group-title--lg" id="sec-tipos">Por tipo de evento</h2>
                   <div class="group tipos" data-testid="por-tipo-evento">
                     @for (t of resumen.porTipoEvento; track t.tipoEvento) {
                       <div class="cell tipo-row">
@@ -357,7 +358,7 @@
               <!-- ══════════ Clientes que repiten ══════════ -->
               @if (resumen.clientesRecurrentes.length > 0) {
                 <section class="group-block" aria-labelledby="sec-clientes">
-                  <h2 class="group-title" id="sec-clientes">Clientes que repiten</h2>
+                  <h2 class="group-title group-title--lg" id="sec-clientes">Clientes que repiten</h2>
                   <div class="group" data-testid="clientes-recurrentes">
                     @for (c of resumen.clientesRecurrentes; track c.telefono) {
                       <button type="button" class="cell cli-row" (click)="verCliente(c.telefono)">

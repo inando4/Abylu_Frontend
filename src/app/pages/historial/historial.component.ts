@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HeaderComponent } from '../../components/header/header.component';
+import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
 import { CotizacionService } from '../../core/services';
 import { CotizacionSummaryResponse, PageResponse } from '../../shared/models';
 import { Subject, Subscription } from 'rxjs';
@@ -9,7 +10,7 @@ import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 
 @Component({
   selector: 'app-historial',
-  imports: [CommonModule, HeaderComponent],
+  imports: [CommonModule, HeaderComponent, EventoIconoComponent],
   templateUrl: './historial.component.html',
   styleUrl: './historial.component.css'
 })
@@ -87,18 +88,6 @@ export class HistorialComponent implements OnInit, OnDestroy {
 
   verDetalle(id: number): void {
     this.router.navigate(['/historial', id]);
-  }
-
-  /** Emoji del tipo de evento para el avatar de la fila (solo presentación). */
-  emojiTipo(tipo: string | null | undefined): string {
-    const t = (tipo ?? '').toLowerCase();
-    if (t.includes('cumple')) return '🎂';
-    if (t.includes('matrimonio') || t.includes('boda')) return '💍';
-    if (t.includes('corporativo')) return '🏢';
-    if (t.includes('baby')) return '🍼';
-    if (t.includes('quince')) return '👑';
-    if (t.includes('otro')) return '✨';
-    return '🗓️';
   }
 
   formatearFecha(fechaIso: string): string {

@@ -3,12 +3,13 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HeaderComponent } from '../../components/header/header.component';
 import { SheetDirective } from '../../shared/ui/sheet.directive';
+import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
 import { CotizacionService } from '../../core/services';
 import { CotizacionResponse, EstadoCotizacion } from '../../shared/models';
 
 @Component({
   selector: 'app-detalle-cotizacion',
-  imports: [CommonModule, HeaderComponent, SheetDirective],
+  imports: [CommonModule, HeaderComponent, SheetDirective, EventoIconoComponent],
   templateUrl: './detalle-cotizacion.component.html',
   styleUrl: './detalle-cotizacion.component.css'
 })

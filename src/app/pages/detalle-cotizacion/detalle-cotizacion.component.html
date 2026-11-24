@@ -30,7 +30,7 @@
   @if (!cargando && cotizacion) {
     <header class="large-title">
       <h1>{{ cotizacion.numeroCotizacion }}</h1>
-      <p class="large-sub">Detalle de cotización{{ cotizacion.tipoEvento ? ' · ' + cotizacion.tipoEvento : '' }}</p>
+      <p class="large-sub">Revisa los datos del evento y los productos cotizados.</p>
     </header>
 
     <div class="detail">
@@ -39,14 +39,20 @@
       <div class="detail-aside">
         <div class="group hero">
           <div class="hero-top">
+            <span class="hero-ev" [attr.data-estado]="cotizacion.estado">
+              <app-evento-icono [tipo]="cotizacion.tipoEvento" [size]="22" />
+            </span>
+            <span class="hero-meta">
+              <span class="hero-tipo">{{ cotizacion.tipoEvento || 'Evento' }}</span>
+              @if (cotizacion.fechaEvento) {
+                <span class="hero-date">{{ formatearFecha(cotizacion.fechaEvento) }}</span>
+              }
+            </span>
             <span class="estado-badge"
                   [class]="'estado-' + cotizacion.estado.toLowerCase()">{{ cotizacion.estado }}</span>
-            @if (cotizacion.fechaEvento) {
-              <span class="hero-date">{{ formatearFecha(cotizacion.fechaEvento) }}</span>
-            }
           </div>
           <div class="hero-lbl">Total</div>
-          <div class="hero-total">S/ {{ cotizacion.total | number:'1.2-2' }}</div>
+          <div class="hero-total"><span class="cur">S/</span>{{ cotizacion.total | number:'1.2-2' }}</div>
 
           <ol class="track" aria-label="Avance de la cotización">
             <li class="step" [class.done]="pasoEstado > 0" [class.current]="pasoEstado === 0">
@@ -185,7 +191,12 @@
                 <span class="det-end">
                   <span class="det-sub">S/ {{ detalle.subtotal | number:'1.2-2' }}</span>
                   @if (detalle.esIlimitado) {
-                    <span class="det-unl">⚡ Ilimitado</span>
+                    <span class="det-unl">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M13.2 2.5 4.6 13.4a.6.6 0 0 0 .47.97H11l-1.2 7.1c-.1.6.66.92 1.03.44l8.57-10.9a.6.6 0 0 0-.47-.97H13l1.23-7.1c.1-.6-.66-.92-1.03-.44z"/>
+                      </svg>
+                      Ilimitado
+                    </span>
                   }
                 </span>
               </div>
@@ -223,7 +234,7 @@
             }
             <div class="cell kv kv-total">
               <span class="kv-label">Total</span>
-              <span class="kv-value">S/ {{ cotizacion.total | number:'1.2-2' }}</span>
+              <span class="kv-value"><span class="cur">S/</span>{{ cotizacion.total | number:'1.2-2' }}</span>
             </div>
           </div>
         </section>
@@ -282,7 +293,7 @@
           </div>
           <div class="cell kv kv-total">
             <span class="kv-label">Total</span>
-            <strong class="kv-value">S/ {{ cotizacion.total | number:'1.2-2' }}</strong>
+            <strong class="kv-value"><span class="cur">S/</span>{{ cotizacion.total | number:'1.2-2' }}</strong>
           </div>
         </div>
 

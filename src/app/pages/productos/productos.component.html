@@ -12,7 +12,7 @@
           <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
             <path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           </svg>
-          Nuevo
+          Nuevo producto
         </button>
       }
     </div>
@@ -26,7 +26,7 @@
         <path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       </svg>
       <input type="search" enterkeyhint="search"
-             placeholder="Buscar producto"
+             placeholder="Buscar producto…"
              aria-label="Buscar producto por nombre"
              data-testid="buscar-producto"
              [value]="busqueda"
@@ -65,7 +65,13 @@
     <div class="group-block">
       <div class="group">
         <div class="empty">
-          <span class="empty-icon" aria-hidden="true">🛍️</span>
+          <span class="empty-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5.5 8h13l-1 11.2a2 2 0 0 1-2 1.8h-7a2 2 0 0 1-2-1.8z"/>
+              <path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>
+            </svg>
+          </span>
           <span class="empty-title">Tu catálogo está vacío</span>
           <span class="empty-sub">Crea tu primer producto para empezar a cotizar con él.</span>
         </div>
@@ -79,7 +85,13 @@
       <div class="group-block">
         <div class="group">
           <div class="empty">
-            <span class="empty-icon" aria-hidden="true">🔍</span>
+            <span class="empty-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.7" stroke-linecap="round">
+                <circle cx="11" cy="11" r="6.5"/>
+                <path d="M16 16l4 4"/>
+              </svg>
+            </span>
             <span class="empty-sub">No hay productos que coincidan con “{{ busqueda }}”.</span>
           </div>
         </div>

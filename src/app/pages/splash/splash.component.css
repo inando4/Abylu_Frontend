@@ -23,20 +23,14 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 520px;
-  height: 520px;
-  margin: -300px 0 0 -260px;
-  background:
-    radial-gradient(closest-side at 38% 45%, rgba(242, 160, 184, 0.55), transparent),
-    radial-gradient(closest-side at 64% 55%, rgba(255, 196, 166, 0.55), transparent);
-  filter: blur(36px);
+  width: 560px;
+  height: 560px;
+  margin: -320px 0 0 -280px;
+  background: radial-gradient(closest-side, rgba(242, 160, 184, 0.3), rgba(255, 214, 196, 0.16) 55%, transparent);
   opacity: 0;
   transition: opacity 1200ms ease 150ms;
 }
 .splash.run .splash-glow { opacity: 1; }
-@media (prefers-color-scheme: dark) {
-  .splash.run .splash-glow { opacity: 0.35; }
-}
 
 .splash-center {
   position: relative;
@@ -50,7 +44,7 @@
 .splash-logo {
   width: min(230px, 58vw);
   height: auto;
-  filter: var(--logo-filter) blur(8px);
+  filter: blur(8px);
   opacity: 0;
   transform: scale(0.92);
   transition:
@@ -58,7 +52,7 @@
     transform 1100ms var(--ease-out) 120ms,
     filter 900ms var(--ease-out) 120ms;
 }
-.splash.run .splash-logo { opacity: 1; transform: none; filter: var(--logo-filter) blur(0); }
+.splash.run .splash-logo { opacity: 1; transform: none; filter: blur(0); }
 
 .splash-tag {
   max-width: 26ch;
@@ -83,11 +77,11 @@
 }
 .splash-progress {
   position: relative;
-  width: 120px;
+  width: 112px;
   height: 4px;
   overflow: hidden;
   border-radius: 2px;
-  background: var(--fill-strong);
+  background: var(--fill-2);
   opacity: 0;
   transition: opacity 400ms ease 900ms;
 }
@@ -115,6 +109,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .splash, .splash-logo, .splash-tag { transform: none !important; }
-  .splash-logo { filter: var(--logo-filter); }
+  .splash-logo { filter: none; }
   .splash-progress i { transition: none; transform: scaleX(1); }
 }

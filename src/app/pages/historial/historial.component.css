@@ -1,27 +1,27 @@
 /* Historial · búsqueda estilo iOS + lista agrupada de cotizaciones. */
 
-.hist-search { margin-top: 12px; }
+.hist-search { margin-top: 16px; }
 .search-prefix {
   font-size: 17px;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
-.cot-row { gap: 12px; padding-top: 12px; padding-bottom: 12px; --sep-inset: 70px; }
+.cot-row { gap: 14px; padding-top: 14px; padding-bottom: 14px; --sep-inset: 74px; }
 
 .cot-avatar {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--accent-soft);
-  font-size: 20px;
+  color: var(--accent-ink);
 }
-.cot-avatar[data-estado="BORRADOR"]  { background: var(--neutral-soft); }
-.cot-avatar[data-estado="ACEPTADA"]  { background: var(--success-soft); }
-.cot-avatar[data-estado="RECHAZADA"] { background: var(--danger-soft); }
+.cot-avatar[data-estado="BORRADOR"]  { background: var(--neutral-soft); color: var(--ink-2); }
+.cot-avatar[data-estado="ACEPTADA"]  { background: var(--success-soft); color: var(--success-ink); }
+.cot-avatar[data-estado="RECHAZADA"] { background: var(--danger-soft);  color: var(--danger-ink); }
 
 .cot-main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 .cot-line {
@@ -32,26 +32,26 @@
 }
 .cot-numero,
 .cot-total {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.014em;
   white-space: nowrap;
 }
 .cot-total { font-variant-numeric: tabular-nums; }
 .cot-numero { overflow: hidden; text-overflow: ellipsis; }
 .cot-meta {
   overflow: hidden;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--ink-2);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.cot-line--foot { align-items: center; margin-top: 3px; }
+.cot-line--foot { align-items: center; margin-top: 4px; }
 .cot-fecha { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
 
 /* Skeleton */
-.cot-sk { gap: 12px; min-height: 84px; --sep-inset: 70px; }
-.cot-sk-avatar { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; }
+.cot-sk { gap: 14px; min-height: 92px; --sep-inset: 74px; }
+.cot-sk-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; }
 .cot-sk-lines { display: flex; flex-direction: column; gap: 9px; flex: 1; }
 
 /* Paginación */
@@ -60,7 +60,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 18px;
+  margin-top: 20px;
 }
 .pager-btn { gap: 8px; }
 .pager-count {

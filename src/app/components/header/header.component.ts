@@ -15,6 +15,9 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { SheetDirective } from '../../shared/ui/sheet.directive';
 
+/** Pestaña activa de la pantalla anterior: la lente de la tab bar se desliza desde ahí. */
+let ultimoIndice = -1;
+
 interface Pestana {
   ruta: string;
   label: string;
@@ -49,6 +52,8 @@ export class HeaderComponent implements AfterViewInit, OnDestroy {
   @Input() volverLabel = 'Atrás';
 
   @ViewChild('barra') barra?: ElementRef<HTMLElement>;
+  @ViewChild('tabs') tabs?: ElementRef<HTMLElement>;
+  @ViewChild('seg') seg?: ElementRef<HTMLElement>;
 
   /** Username en sesión (reactivo), para mostrarlo en la barra. */
   readonly usuario = this.auth.usuario;
@@ -65,6 +70,9 @@ export class HeaderComponent implements AfterViewInit, OnDestroy {
 
   /** Hoja de cuenta (móvil). */
   menuAbierto = false;
+
+  /** Índice de la sección actual (para la lente de la tab bar y el segmented de desktop). */
+  readonly indiceActivo = this.calcularIndice();
 
   private quitarScroll?: () => void;
 
@@ -98,6 +106,37 @@ export class HeaderComponent implements AfterViewInit, OnDestroy {
     this.zone.runOutsideAngular(() => window.addEventListener('scroll', alScroll, { passive: true }));
     this.quitarScroll = () => window.removeEventListener('scroll', alScroll);
     alScroll();
+
+    this.deslizarLente(reducido.matches);
+  }
+
+  /**
+   * Cada pantalla crea su propia barra: para que la lente no "salte", arranca en la
+   * pestaña anterior y se desliza con muelle hasta la actual (solo presentación).
+   */
+  private deslizarLente(reducido: boolean): void {
+    const desde = ultimoIndice;
+    ultimoIndice = this.indiceActivo;
+    if (reducido || desde < 0 || this.indiceActivo < 0 || desde === this.indiceActivo) return;
+
+    const barras = [this.tabs?.nativeElement, this.seg?.nativeElement]
+      .filter((b): b is HTMLElement => !!b);
+    barras.forEach(b => {
+      b.classList.add('lens-instant');
+      b.style.setProperty('--i', String(desde));
+    });
+    // Un frame en la pestaña anterior y luego, con transición, a la actual.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      barras.forEach(b => {
+        b.classList.remove('lens-instant');
+        b.style.setProperty('--i', String(this.indiceActivo));
+      });
+    }));
+  }
+
+  private calcularIndice(): number {
+    const url = this.router.url.split(/[?#]/)[0];
+    return this.pestanas.findIndex(p => url === p.ruta || url.startsWith(p.ruta + '/'));
   }
 
   ngOnDestroy(): void {

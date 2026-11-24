@@ -1,28 +1,30 @@
 /* Productos · catálogo agrupado por categoría, sheet de formulario estilo iOS. */
 
-.btn-nuevo { flex-shrink: 0; gap: 6px; margin-top: 4px; }
-.prod-search { margin-top: 12px; }
-.catalog-meta { margin: 10px 16px 0; font-size: 13px; color: var(--ink-2); }
+.btn-nuevo { flex-shrink: 0; gap: 6px; margin-top: 6px; }
+.prod-search { margin-top: 16px; }
+.catalog-meta { margin: 12px 16px 0; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* ── Filas ── */
-.prod-row { gap: 12px; padding-top: 12px; padding-bottom: 12px; }
-.prod-main { display: flex; flex-direction: column; gap: 7px; flex: 1; min-width: 0; }
-.prod-name { font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
-.prod-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.prod-row { gap: 12px; padding-top: 14px; padding-bottom: 14px; }
+.prod-main { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.prod-name { font-weight: 500; line-height: 1.3; letter-spacing: -0.012em; overflow-wrap: anywhere; }
+.prod-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
-  padding: 3px 8px;
-  border-radius: 7px;
-  background: var(--fill);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--fill-quiet);
+  box-shadow: inset 0 0 0 0.5px rgba(64, 44, 52, 0.12);
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.chip-precio { background: var(--peach-soft); color: var(--coral-ink); font-weight: 600; }
+.chip-precio { background: var(--peach-soft); box-shadow: inset 0 0 0 0.5px rgba(158, 66, 32, 0.14); color: var(--coral-ink); font-weight: 600; }
 .chip-cat { background: var(--neutral-soft); color: var(--ink); }
 .sin-precio { font-size: 13px; font-style: italic; color: var(--ink-2); }
 .prod-actions { display: flex; gap: 8px; }
+.prod-actions .icon-btn { width: 34px; height: 34px; background: var(--fill-quiet); box-shadow: inset 0 0 0 0.5px rgba(64, 44, 52, 0.1); }
 @media (hover: hover) and (pointer: fine) {
   .icon-btn--warn:hover { background: var(--peach-soft); color: var(--coral-ink); }
 }
@@ -35,12 +37,12 @@
   width: 30px;
   height: 30px;
   flex-shrink: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--neutral-soft);
   color: var(--ink-2);
 }
 .count { margin-left: -6px; font-weight: 400; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.chev-rot { margin-left: auto; transition: transform 240ms var(--ease-out); }
+.chev-rot { margin-left: auto; transition: transform var(--spring-dur) var(--spring); }
 .chev-rot.open { transform: rotate(90deg); }
 .prod-row.inactiva { animation: fade-in 200ms ease-out backwards; }
 .prod-row.inactiva .prod-name { color: var(--ink-2); }
@@ -55,7 +57,7 @@
   gap: 8px;
   min-height: 40px;
 }
-.form-bar .sheet-title { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; text-align: center; white-space: nowrap; }
+.form-bar .sheet-title { font-size: 17px; font-weight: 600; letter-spacing: -0.016em; text-align: center; white-space: nowrap; }
 .bar-btn {
   justify-self: start;
   min-height: 40px;
@@ -77,17 +79,23 @@
   justify-content: center;
   min-width: 76px;
   min-height: 36px;
-  padding: 0 16px;
+  padding: 0 18px;
   border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 2px rgba(150, 40, 80, 0.12);
   font-size: 16px;
   font-weight: 600;
-  transition: transform 160ms var(--ease-out), background-color 160ms ease;
+  letter-spacing: -0.012em;
+  transition: transform var(--spring-snappy-dur) var(--spring), background-color 160ms ease;
 }
-.bar-btn--primary:active:not(:disabled) { opacity: 1; transform: scale(0.95); background: var(--accent-press); }
+.bar-btn--primary:active:not(:disabled) { opacity: 1; transform: scale(0.95); background: var(--accent-press); transition-duration: 90ms, 0ms; transition-timing-function: ease-out; }
+@media (hover: hover) and (pointer: fine) {
+  .bar-btn--primary:hover:not(:disabled) { background: var(--accent-press); }
+  .bar-btn:not(.bar-btn--primary):hover:not(:disabled) { opacity: 0.7; }
+}
 
-.escala-row { gap: 10px; padding-top: 8px; padding-bottom: 8px; }
+.escala-row { gap: 12px; padding-top: 10px; padding-bottom: 10px; }
 .escala-quitar {
   display: grid;
   place-items: center;
@@ -119,10 +127,10 @@
 /* ── Desktop: catálogo a dos columnas (cada categoría no se parte) ── */
 @media (min-width: 1100px) {
   .prod-search { max-width: 560px; }
-  .catalog { columns: 2; column-gap: 28px; padding-top: 24px; }
+  .catalog { columns: 2; column-gap: 32px; padding-top: 32px; }
   .catalog > * { break-inside: avoid; }
   /* En columnas el margen superior se trunca al saltar de columna: se usa el inferior. */
-  .catalog > .group-block { margin-top: 0; margin-bottom: 24px; }
+  .catalog > .group-block { margin-top: 0; margin-bottom: 32px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

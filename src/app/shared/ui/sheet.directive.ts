@@ -11,14 +11,13 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
-/** Curva de drawer de iOS (Ionic/Vaul): arranca rápido y se posa suave. */
-const EASE_SHEET = 'cubic-bezier(0.32, 0.72, 0, 1)';
-const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
-/** Ease-out cuya pendiente inicial (~3.5× la media) permite heredar la velocidad del dedo. */
-const EASE_LANZAMIENTO = 'cubic-bezier(0.2, 0.7, 0.3, 1)';
+/** Sheets abiertos, del más antiguo al más reciente: Escape y Tab solo afectan al de arriba. */
+const pila: SheetDirective[] = [];
 
-/** Cuántos sheets hay abiertos: el scroll de la página se bloquea mientras haya alguno. */
-let abiertos = 0;
+const FOCUSABLES = [
+  'a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])', 'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])',
+].join(',');
 
 /** Resistencia progresiva al pasarse del límite (rubber-band de iOS). */
 function rubber(exceso: number, dimension: number, c = 0.55): number {
@@ -26,8 +25,38 @@ function rubber(exceso: number, dimension: number, c = 0.55): number {
 }
 
 /**
+ * Muelle de Apple (amortiguación ζ + respuesta en s) convertido a una curva CSS
+ * `linear()` para WAAPI. `v0` es la velocidad inicial normalizada (distancia/s ÷
+ * distancia total): así la animación arranca exactamente a la velocidad del dedo.
+ * `tolerancia` corta la cola cuando el resto ya no se ve (salidas fuera de pantalla).
+ */
+function muelle(z: number, respuesta: number, v0 = 0, tolerancia = 0.002): { easing: string; duration: number } {
+  const w = (2 * Math.PI) / respuesta;
+  const pos = (t: number): number => {
+    if (z < 1) {
+      const wd = w * Math.sqrt(1 - z * z);
+      const b = (v0 - z * w) / wd;
+      return 1 + Math.exp(-z * w * t) * (-Math.cos(wd * t) + b * Math.sin(wd * t));
+    }
+    return 1 + (-1 + (v0 - w) * t) * Math.exp(-w * t);
+  };
+  let fin = 0.016;
+  for (let t = 0; t < 2; t += 0.004) {
+    if (Math.abs(1 - pos(t)) > tolerancia) fin = t + 0.004;
+  }
+  const n = 40;
+  const escala = tolerancia > 0.002 ? (pos(fin) || 1) : 1;
+  const puntos: string[] = [];
+  for (let i = 0; i <= n; i++) {
+    const p = i === n ? 1 : pos((fin * i) / n) / escala;
+    puntos.push(p.toFixed(4));
+  }
+  return { easing: `linear(${puntos.join(', ')})`, duration: Math.round(fin * 1000) };
+}
+
+/**
  * Comportamiento de bottom sheet para una capa `.sheet-layer`. Solo presentación:
- * NO decide si el sheet se cierra — eso lo siguen decidiendo el `@if` y las guardas
+ * NO decide si el sheet se cierra; eso lo siguen decidiendo el `@if` y las guardas
  * del componente (p. ej. no cerrar mientras se guarda).
  *
  * Estructura esperada:
@@ -36,13 +65,16 @@ function rubber(exceso: number, dimension: number, c = 0.55): number {
  *     <section class="sheet" data-sheet-panel tabindex="-1">
  *       <div class="sheet-head" data-sheet-handle>…</div> …
  *
- * - Entrada: sube desde abajo en móvil; en ≥640px aparece centrado con un leve scale.
+ * - Entrada: sube con un muelle críticamente amortiguado en móvil; en ≥640px
+ *   aparece centrado con un leve scale.
  * - Arrastre (móvil): desde `[data-sheet-handle]` sigue al dedo 1:1, con rubber-band
  *   hacia arriba. Al soltar, si se lanzó o se bajó lo suficiente, termina de bajar
- *   con la velocidad del dedo y emite `sheetDismiss`; si no, vuelve a su sitio.
- * - Escape emite `sheetDismiss` (sin animación: es una acción de teclado).
+ *   heredando la velocidad del dedo y emite `sheetDismiss`; si no, vuelve con un
+ *   muelle (apenas rebota, porque el gesto traía inercia).
+ * - Teclado: Escape emite `sheetDismiss`; Tab queda atrapado dentro del sheet;
+ *   al cerrar, el foco vuelve al control que lo abrió.
  * - Salida: cuando el `@if` del componente lo quita, anima una copia inerte del
- *   sheet ("fantasma") para que baje en vez de desaparecer de golpe.
+ *   sheet ("fantasma") para que salga en vez de desaparecer de golpe.
  */
 @Directive({
   selector: '[appSheet]',
@@ -60,7 +92,7 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
   private panel: HTMLElement | null = null;
   private scrim: HTMLElement | null = null;
   private host: Node | null = null;
-  private focoPrevio: HTMLElement | null = null;
+  private disparador: HTMLElement | null = null;
   private quitar: (() => void)[] = [];
 
   private offset = 0;
@@ -80,10 +112,11 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     this.scrim = this.el.querySelector<HTMLElement>('.sheet-scrim');
     this.host = this.el.parentNode;
 
-    abiertos++;
+    pila.push(this);
     document.documentElement.classList.add('sheet-open');
 
-    this.focoPrevio = document.activeElement as HTMLElement | null;
+    const activo = document.activeElement as HTMLElement | null;
+    this.disparador = activo && activo !== document.body && !this.el.contains(activo) ? activo : null;
     this.panel?.focus({ preventScroll: true });
 
     this.zone.runOutsideAngular(() => {
@@ -95,6 +128,7 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
         this.on(h, 'pointercancel', this.alSoltar);
       });
       this.on(document, 'keydown', this.alTeclado);
+      this.on(document, 'focusin', this.alEnfocar);
     });
   }
 
@@ -102,18 +136,24 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     this.quitar.forEach(fn => fn());
     if (!this.browser) return;
 
-    abiertos = Math.max(0, abiertos - 1);
-    if (abiertos === 0) document.documentElement.classList.remove('sheet-open');
+    const i = pila.indexOf(this);
+    if (i >= 0) pila.splice(i, 1);
+    if (pila.length === 0) document.documentElement.classList.remove('sheet-open');
 
-    // Devuelve el foco a quien abrió el sheet (si el foco quedó huérfano).
+    // Devuelve el foco al control que abrió el sheet si el foco quedó huérfano o dentro de él.
     const activo = document.activeElement;
-    if (this.focoPrevio?.isConnected && (!activo || activo === document.body || !activo.isConnected)) {
-      this.focoPrevio.focus({ preventScroll: true });
+    const huerfano = !activo || activo === document.body || !activo.isConnected || this.el.contains(activo);
+    if (huerfano && this.disparador?.isConnected) {
+      this.disparador.focus({ preventScroll: true });
     }
 
     if (!this.sinFantasma && this.host?.isConnected) {
       this.animarFantasma();
     }
+  }
+
+  private get esElDeArriba(): boolean {
+    return pila[pila.length - 1] === this;
   }
 
   // ══════════ Entrada ══════════
@@ -124,17 +164,21 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     const reducido = this.movimientoReducido();
 
     this.scrim?.animate([{ opacity: 0 }, { opacity: 1 }],
-      { duration: reducido ? 160 : 320, easing: 'ease-out' });
+      { duration: reducido ? 160 : 340, easing: 'ease-out' });
 
     if (reducido) {
       panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
     } else if (this.esMovil()) {
-      panel.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }],
-        { duration: 440, easing: EASE_SHEET });
-    } else {
+      const m = muelle(1, 0.42);
       panel.animate(
-        [{ opacity: 0, transform: 'translateY(10px) scale(0.97)' }, { opacity: 1, transform: 'none' }],
-        { duration: 260, easing: EASE_OUT });
+        [{ transform: `translateY(${this.distanciaFuera(panel)}px)` }, { transform: 'translateY(0)' }],
+        { duration: m.duration, easing: m.easing });
+    } else {
+      const m = muelle(1, 0.32);
+      panel.animate(
+        [{ transform: 'translateY(8px) scale(0.96)' }, { transform: 'none' }],
+        { duration: m.duration, easing: m.easing });
+      panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
     }
   }
 
@@ -184,16 +228,58 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     if (this.offset > alto * 0.28 || (v > 0.5 && this.offset > 8)) {
       this.cerrarConGesto(v);
     } else {
-      this.volver();
+      this.volver(v);
     }
   };
 
   private alTeclado = (e: Event): void => {
-    if ((e as KeyboardEvent).key !== 'Escape') return;
-    this.sinFantasma = true;
-    this.zone.run(() => this.sheetDismiss.emit());
-    // Si el componente no lo cerró (guardando…), las salidas siguientes sí se animan.
-    setTimeout(() => { if (this.el.isConnected) this.sinFantasma = false; });
+    const ev = e as KeyboardEvent;
+    if (!this.esElDeArriba) return;
+
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      this.sinFantasma = true;
+      this.zone.run(() => this.sheetDismiss.emit());
+      // Si el componente no lo cerró (guardando…), las salidas siguientes sí se animan.
+      setTimeout(() => { if (this.el.isConnected) this.sinFantasma = false; });
+      return;
+    }
+
+    if (ev.key === 'Tab') this.atraparTab(ev);
+  };
+
+  /** Mantiene el foco dentro del sheet: del último vuelve al primero y viceversa. */
+  private atraparTab(ev: KeyboardEvent): void {
+    const panel = this.panel;
+    if (!panel) return;
+    const lista = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLES))
+      .filter(n => n.getClientRects().length > 0 && !n.closest('[inert]'));
+    if (lista.length === 0) {
+      ev.preventDefault();
+      panel.focus({ preventScroll: true });
+      return;
+    }
+    const primero = lista[0];
+    const ultimo = lista[lista.length - 1];
+    const activo = document.activeElement as HTMLElement | null;
+    const fuera = !activo || !panel.contains(activo) || activo === panel;
+
+    if (ev.shiftKey && (fuera || activo === primero)) {
+      ev.preventDefault();
+      ultimo.focus();
+    } else if (!ev.shiftKey && (fuera || activo === ultimo)) {
+      ev.preventDefault();
+      primero.focus();
+    }
+  }
+
+  /** Si el foco escapa del sheet de arriba (clic fuera, lector de pantalla), vuelve a él. */
+  private alEnfocar = (e: Event): void => {
+    if (!this.esElDeArriba || !this.panel) return;
+    const destino = e.target as Node | null;
+    if (destino && destino !== document.body && !this.el.contains(destino)) {
+      this.panel.focus({ preventScroll: true });
+    }
   };
 
   private aplicar(y: number): void {
@@ -219,18 +305,18 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
 
   private cerrarConGesto(v: number): void {
     const panel = this.panel!;
-    const alto = panel.offsetHeight;
     const desde = this.offset;
-    const resto = Math.max(alto - desde, 1);
-    // Duración tal que la pendiente inicial de la curva iguale la velocidad del dedo.
-    const duracion = Math.min(340, Math.max(180, (3.5 * resto) / Math.max(v, 0.9)));
+    const hasta = this.distanciaFuera(panel, desde);
+    const resto = Math.max(hasta - desde, 1);
+    // Velocidad del dedo normalizada por lo que falta: sin costura entre gesto y animación.
+    const m = muelle(1, 0.36, (Math.max(v, 0) * 1000) / resto, 0.03);
     const opacidad = this.scrim ? Number(this.scrim.style.opacity || 1) : 1;
 
     const anim = panel.animate(
-      [{ transform: `translateY(${desde}px)` }, { transform: 'translateY(100%)' }],
-      { duration: duracion, easing: EASE_LANZAMIENTO, fill: 'forwards' });
+      [{ transform: `translateY(${desde}px)` }, { transform: `translateY(${hasta}px)` }],
+      { duration: m.duration, easing: m.easing, fill: 'forwards' });
     const animScrim = this.scrim?.animate([{ opacity: opacidad }, { opacity: 0 }],
-      { duration: duracion, easing: 'ease-out', fill: 'forwards' });
+      { duration: m.duration, easing: 'ease-out', fill: 'forwards' });
 
     anim.finished.then(() => {
       this.sinFantasma = true;
@@ -249,14 +335,17 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     }).catch(() => { /* cancelada: un nuevo gesto tomó el control */ });
   }
 
-  private volver(): void {
+  /** Vuelve a su sitio. El gesto traía inercia, así que el muelle rebota apenas (ζ 0.82). */
+  private volver(v: number): void {
     const panel = this.panel!;
     const desde = this.offset;
     const opacidad = this.scrim ? Number(this.scrim.style.opacity || 1) : 1;
     panel.style.transform = '';
     this.offset = 0;
+    const v0 = Math.abs(desde) > 1 ? (-v * 1000) / desde : 0;
+    const m = muelle(0.82, 0.38, Math.max(-8, Math.min(8, v0)));
     panel.animate([{ transform: `translateY(${desde}px)` }, { transform: 'translateY(0)' }],
-      { duration: 380, easing: EASE_SHEET });
+      { duration: m.duration, easing: m.easing });
     if (this.scrim) {
       this.scrim.style.opacity = '';
       this.scrim.animate([{ opacity: opacidad }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
@@ -267,8 +356,8 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
 
   /**
    * El `@if` ya quitó el sheet del DOM: se inserta una copia inerte (sin ids,
-   * test ids ni eventos) y se anima su salida. Así cualquier cierre — Cancelar,
-   * el scrim, elegir un producto, guardar — se ve igual de continuo.
+   * test ids ni eventos) y se anima su salida. Así cualquier cierre (Cancelar,
+   * el scrim, elegir un producto, guardar) se ve igual de continuo.
    */
   private animarFantasma(): void {
     const host = this.host!;
@@ -294,22 +383,30 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     const scrim = fantasma.querySelector<HTMLElement>('.sheet-scrim');
     const reducido = this.movimientoReducido();
     const movil = this.esMovil();
-    const duracion = reducido ? 140 : movil ? 300 : 170;
 
     let anim: Animation | undefined;
+    let duracion = reducido ? 140 : 170;
     if (panel) {
-      const frames: Keyframe[] = reducido
-        ? [{ opacity: 1 }, { opacity: 0 }]
-        : movil
-          ? [{ transform: `translateY(${Math.max(0, this.offset)}px)` }, { transform: 'translateY(100%)' }]
-          : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.98)' }];
-      anim = panel.animate(frames, {
-        duration: duracion,
-        easing: movil && !reducido ? EASE_SHEET : 'ease-out',
-        fill: 'forwards',
-      });
+      if (reducido) {
+        anim = panel.animate([{ opacity: 1 }, { opacity: 0 }],
+          { duration: duracion, easing: 'ease-out', fill: 'forwards' });
+      } else if (movil) {
+        const desde = Math.max(0, this.offset);
+        const hasta = this.distanciaFuera(panel, desde);
+        const m = muelle(1, 0.34, 0, 0.03);
+        duracion = m.duration;
+        anim = panel.animate(
+          [{ transform: `translateY(${desde}px)` }, { transform: `translateY(${hasta}px)` }],
+          { duration: m.duration, easing: m.easing, fill: 'forwards' });
+      } else {
+        // Las salidas son más rápidas que las entradas: el sistema responde, no decide.
+        anim = panel.animate(
+          [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }],
+          { duration: duracion, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' });
+      }
     }
-    scrim?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duracion, easing: 'ease-out', fill: 'forwards' });
+    scrim?.animate([{ opacity: 1 }, { opacity: 0 }],
+      { duration: Math.min(duracion, 280), easing: 'ease-out', fill: 'forwards' });
 
     const retirar = () => fantasma.remove();
     if (anim) anim.finished.then(retirar, retirar);
@@ -317,6 +414,12 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
   }
 
   // ══════════ Utilidades ══════════
+
+  /** Cuánto hay que bajar el panel (desde su reposo) para que salga entero de la pantalla. */
+  private distanciaFuera(panel: HTMLElement, offsetActual = 0): number {
+    const topReposo = panel.getBoundingClientRect().top - offsetActual;
+    return Math.max(window.innerHeight - topReposo, panel.offsetHeight) + 24;
+  }
 
   private offsetEnPantalla(): number {
     if (!this.panel) return 0;
