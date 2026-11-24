@@ -1,327 +1,527 @@
 <app-header [titulo]="modoEdicion ? ('Editar ' + numeroCotizacion) : 'Nuevo pedido'"
-            [volverA]="modoEdicion ? '/historial/' + cotizacionId : null"
-            volverLabel="Detalle" />
+            [volverA]="modoEdicion ? '/historial/' + cotizacionId : '/historial'"
+            [volverLabel]="modoEdicion ? 'Detalle' : 'Agenda'"
+            [soloMovil]="!modoEdicion">
+  @if (!esDesktop) {
+    <button navTrail type="button" class="nav-btn" (click)="previewAbierta = true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"/>
+        <path d="M14 3v5h5M9 13h6M9 17h4"/>
+      </svg>
+      Vista previa
+    </button>
+  }
+</app-header>
 
-<main class="screen screen--wide">
-  <form class="compose" [formGroup]="cotizacionForm" (ngSubmit)="generarPdf()">
+<!-- ══════════════ Documento (vista previa en vivo) ══════════════ -->
+<ng-template #documento>
+  <article class="doc" aria-label="Vista previa de la cotización">
+    <header class="doc-head">
+      <img src="Abylu-Logo.webp" alt="" class="doc-logo" width="851" height="381" decoding="async" />
+      <div class="doc-id">
+        <span class="doc-kind">Cotización</span>
+        <span class="doc-num">{{ modoEdicion ? numeroCotizacion : 'Nueva' }}</span>
+      </div>
+    </header>
 
-    <div class="compose-main">
-      <header class="large-title">
-        <h1>{{ modoEdicion ? ('Editar ' + numeroCotizacion) : 'Nuevo pedido' }}</h1>
-        <p class="large-sub">
-          {{ modoEdicion
-              ? 'Modifica los datos y guarda los cambios sobre la misma cotización.'
-              : 'Completa los datos para generar la cotización.' }}
-        </p>
-      </header>
+    <dl class="doc-meta">
+      <div><dt>Cliente</dt><dd>{{ cotizacionForm.get('clienteTelefono')?.value ? '+51 ' + tel(cotizacionForm.get('clienteTelefono')?.value) : '—' }}</dd></div>
+      <div><dt>Evento</dt><dd>{{ cotizacionForm.get('tipoEvento')?.value || '—' }}</dd></div>
+      <div class="doc-wide"><dt>Fecha</dt><dd>{{ fechaElegida ? larga(fechaElegida) : '—' }}</dd></div>
+      <div class="doc-wide"><dt>Lugar</dt><dd>{{ cotizacionForm.get('lugarEvento')?.value || '—' }}</dd></div>
+      <div><dt>Servicio</dt><dd>{{ cotizacionForm.get('horasServicio')?.value ? cotizacionForm.get('horasServicio')?.value + ' h' : '—' }}</dd></div>
+    </dl>
 
-      <!-- ══════════ Cliente y evento ══════════ -->
-      <section class="group-block" aria-labelledby="sec-cliente">
-        <h2 class="group-title" id="sec-cliente">Cliente y evento</h2>
-        <div class="group">
+    <div class="doc-table" role="table" aria-label="Productos">
+      <div class="doc-tr doc-th" role="row">
+        <span role="columnheader">Producto</span>
+        <span role="columnheader" class="r">Cant.</span>
+        <span role="columnheader" class="r">Importe</span>
+      </div>
+      @for (item of items.controls; track item) {
+        <div class="doc-tr" role="row">
+          <span role="cell" class="doc-name">{{ nombreItem(item) }}</span>
+          <span role="cell" class="r num">{{ item.get('esIlimitado')?.value ? 'Ilim.' : (item.get('cantidad')?.value || 0) }}</span>
+          <span role="cell" class="r num">{{ (+item.get('subtotalItem')?.value || 0) | number:'1.2-2' }}</span>
+        </div>
+      }
+      @if (movilidadEnTabla) {
+        <div class="doc-tr" role="row">
+          <span role="cell" class="doc-name">Movilidad</span>
+          <span role="cell" class="r">—</span>
+          <span role="cell" class="r num">{{ movilidad | number:'1.2-2' }}</span>
+        </div>
+      }
+      @if (items.length === 0) {
+        <div class="doc-tr doc-empty" role="row"><span role="cell">Los carritos que agregues aparecen aquí.</span></div>
+      }
+    </div>
 
-          <div class="cell field">
-            <label class="field-label" for="cot-telefono">Teléfono del cliente <span class="req">*</span></label>
+    <div class="doc-totals">
+      <div><span>Subtotal</span><span class="num">S/ {{ subtotalPdf | number:'1.2-2' }}</span></div>
+      @if (movilidad > 0 && !movilidadEnTabla) {
+        <div><span>Movilidad</span><span class="num">S/ {{ movilidad | number:'1.2-2' }}</span></div>
+      }
+      @if (descuento > 0) {
+        <div class="doc-disc"><span>Descuento</span><span class="num">− S/ {{ descuento | number:'1.2-2' }}</span></div>
+      }
+      <div class="doc-total"><span>Total</span><span class="num"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</span></div>
+    </div>
+
+    @if (cotizacionForm.get('notas')?.value) {
+      <p class="doc-notes">{{ cotizacionForm.get('notas')?.value }}</p>
+    }
+
+    <footer class="doc-foot" [class.is-full]="filasPdf >= maxFilasPdf" [class.is-over]="filasPdf > maxFilasPdf">
+      <span class="meter" aria-hidden="true"><i [style.width.%]="(filasPdf / maxFilasPdf) * 100"></i></span>
+      {{ filasPdf }} de {{ maxFilasPdf }} filas del PDF
+    </footer>
+  </article>
+</ng-template>
+
+<main class="composer-page" [class.con-barra]="modoEdicion">
+  <form class="composer" [formGroup]="cotizacionForm" (ngSubmit)="generarPdf()" novalidate>
+
+    <header class="large-title cmp-title">
+      <h1>{{ modoEdicion ? ('Editar ' + numeroCotizacion) : 'Nuevo pedido' }}</h1>
+      <p class="large-sub">
+        {{ modoEdicion
+            ? 'Cambia lo que necesites y guarda sobre la misma cotización.'
+            : 'Arma la cotización mientras conversas con tu cliente.' }}
+      </p>
+    </header>
+
+    @if (borradorRecuperado) {
+      <div class="restore" role="status">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+        </svg>
+        <span class="restore-txt">Seguimos con la cotización que dejaste a medias.</span>
+        <button type="button" class="restore-btn" (click)="empezarDeCero()">Empezar de cero</button>
+      </div>
+    }
+
+    <!-- ══════════ Cliente ══════════ -->
+    <section class="group-block" aria-labelledby="sec-cliente">
+      <h2 class="group-title" id="sec-cliente">Cliente y lugar</h2>
+      <div class="group">
+        <div class="cell crow" [class.is-invalid]="invalido('clienteTelefono')">
+          <span class="crow-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6.6 3.5h2.6l1.4 4.2-2 1.4a12 12 0 0 0 6.3 6.3l1.4-2 4.2 1.4v2.6a2 2 0 0 1-2.2 2A16.6 16.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>
+            </svg>
+          </span>
+          <div class="crow-main">
+            <label class="crow-label" for="cot-telefono">Teléfono del cliente <span class="req">*</span></label>
             <div class="field-row">
               <span class="field-prefix">+51</span>
               <input id="cot-telefono" class="field-input" type="tel" inputmode="tel"
-                     autocomplete="tel-national"
+                     autocomplete="tel-national" enterkeyhint="next"
                      data-testid="cliente-telefono"
                      formControlName="clienteTelefono"
-                     placeholder="987 654 321" />
+                     (paste)="onPegarTelefono($event)"
+                     placeholder="987 654 321"
+                     [attr.aria-invalid]="invalido('clienteTelefono')"
+                     [attr.aria-describedby]="invalido('clienteTelefono') ? 'err-tel' : null" />
             </div>
+            @if (invalido('clienteTelefono')) {
+              <span class="crow-err" id="err-tel">Falta el teléfono del cliente</span>
+            }
           </div>
+        </div>
 
-          <div class="cell field">
-            <label class="field-label" for="cot-lugar">Lugar del evento <span class="req">*</span></label>
-            <input id="cot-lugar" class="field-input" type="text"
+        <div class="cell crow" [class.is-invalid]="invalido('lugarEvento')">
+          <span class="crow-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/>
+              <circle cx="12" cy="10" r="2.4"/>
+            </svg>
+          </span>
+          <div class="crow-main">
+            <label class="crow-label" for="cot-lugar">Lugar del evento <span class="req">*</span></label>
+            <input id="cot-lugar" class="field-input" type="text" enterkeyhint="next"
                    data-testid="lugar-evento"
                    formControlName="lugarEvento"
-                   placeholder="Av. / Urb. / Distrito" />
+                   placeholder="Av. / Urb. / Distrito"
+                   [attr.aria-invalid]="invalido('lugarEvento')"
+                   [attr.aria-describedby]="invalido('lugarEvento') ? 'err-lugar' : null" />
+            @if (invalido('lugarEvento')) {
+              <span class="crow-err" id="err-lugar">Indica dónde será el evento</span>
+            }
           </div>
+        </div>
+      </div>
+    </section>
 
-          <div class="cell split">
-            <div class="field split-half">
-              <label class="field-label" for="cot-fecha">Fecha del evento <span class="req">*</span></label>
-              <input id="cot-fecha" type="date" class="field-input"
-                     data-testid="fecha-evento" formControlName="fechaEvento" />
+    <!-- ══════════ Cuándo ══════════ -->
+    <section class="group-block" aria-labelledby="sec-cuando">
+      <h2 class="group-title" id="sec-cuando">Evento</h2>
+      <div class="group">
+        <div class="cell crow crow--top" [class.is-invalid]="invalido('fechaEvento')">
+          <span class="crow-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="5" width="17" height="15.5" rx="3.2"/>
+              <path d="M3.5 10h17M8 3v4M16 3v4"/>
+            </svg>
+          </span>
+          <div class="crow-main">
+            <div class="crow-line">
+              <span class="crow-label" id="lbl-fecha">Fecha del evento <span class="req">*</span></span>
+              <span class="crow-value" [class.is-empty]="!fechaElegida">{{ fechaElegida ? fechaLegible : 'Sin elegir' }}</span>
             </div>
-            <div class="field split-half">
-              <label class="field-label" for="cot-horas">Horas de servicio</label>
-              <div class="field-row">
-                <input id="cot-horas" type="number" inputmode="numeric" class="field-input fit"
-                       data-testid="horas-servicio" formControlName="horasServicio"
-                       min="1" placeholder="4" />
-                <span class="field-suffix" aria-hidden="true">h</span>
-              </div>
+            <div class="chip-row date-chips" role="group" aria-labelledby="lbl-fecha">
+              @for (a of atajosFecha; track a.iso) {
+                <button type="button" class="dchip"
+                        [class.on]="fechaElegida === a.iso"
+                        [attr.aria-pressed]="fechaElegida === a.iso"
+                        (click)="elegirFecha(a.iso)">{{ a.label }}</button>
+              }
+              <label class="dchip dchip--picker" [class.on]="fechaEsOtra" (click)="abrirSelectorFecha($event)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3.5" y="5" width="17" height="15.5" rx="3.2"/>
+                  <path d="M3.5 10h17M8 3v4M16 3v4"/>
+                </svg>
+                <span class="sr-only">Otra fecha</span>
+                <input id="cot-fecha" type="date" class="date-input"
+                       data-testid="fecha-evento" formControlName="fechaEvento"
+                       [attr.aria-invalid]="invalido('fechaEvento')"
+                       [attr.aria-describedby]="invalido('fechaEvento') ? 'err-fecha' : null" />
+              </label>
+            </div>
+            @if (invalido('fechaEvento')) {
+              <span class="crow-err" id="err-fecha">Elige la fecha del evento</span>
+            }
+          </div>
+        </div>
+
+        <div class="cell crow">
+          <span class="crow-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>
+            </svg>
+          </span>
+          <div class="crow-main crow-main--inline">
+            <label class="crow-label crow-label--lg" for="cot-horas">Horas de servicio</label>
+            <div class="stepper">
+              <button type="button" aria-label="Menos horas" (click)="pasoHoras(-1)"
+                      [disabled]="(+cotizacionForm.get('horasServicio')?.value || 0) <= 1">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+              <input id="cot-horas" type="number" inputmode="numeric"
+                     data-testid="horas-servicio" formControlName="horasServicio"
+                     min="1" placeholder="4" />
+              <span class="unit" aria-hidden="true">h</span>
+              <button type="button" aria-label="Más horas" (click)="pasoHoras(1)">
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
             </div>
           </div>
+        </div>
 
-          <div class="cell field">
-            <span class="field-label" id="lbl-tipo">Tipo de evento</span>
-            <div class="tipos" role="group" aria-labelledby="lbl-tipo">
+        <div class="cell crow crow--top">
+          <span class="crow-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 3.5c.42 3.75 2 5.33 5.75 5.75C13 9.67 11.42 11.25 11 15c-.42-3.75-2-5.33-5.75-5.75C9 8.83 10.58 7.25 11 3.5z"/>
+              <path d="M17.75 14c.22 1.7.95 2.43 2.65 2.65-1.7.22-2.43.95-2.65 2.65-.22-1.7-.95-2.43-2.65-2.65 1.7-.22 2.43-.95 2.65-2.65z"/>
+            </svg>
+          </span>
+          <div class="crow-main">
+            <span class="crow-label" id="lbl-tipo">Tipo de evento</span>
+            <div class="chip-row tipo-chips" role="group" aria-labelledby="lbl-tipo">
               @for (tipo of tiposEvento; track tipo.id) {
-                <button type="button" class="tipo"
-                        [class.active]="esTipoActivo(tipo)"
+                <button type="button" class="dchip"
+                        [class.on]="esTipoActivo(tipo)"
                         [attr.aria-pressed]="esTipoActivo(tipo)"
                         (click)="seleccionarTipo(tipo)">
-                  <app-evento-icono class="tipo-ico" [tipo]="tipo.id" [size]="24" />
-                  <span class="tipo-name">{{ tipo.name }}</span>
+                  <app-evento-icono [tipo]="tipo.id" [size]="17" [trazo]="1.8" />
+                  {{ tipo.name }}
                 </button>
               }
             </div>
           </div>
-
-          <div class="cell field">
-            <label class="field-label" for="cot-notas">Notas adicionales</label>
-            <textarea id="cot-notas" class="field-input" rows="2"
-                      formControlName="notas"
-                      placeholder="Observaciones, alergias, requerimientos..."></textarea>
-          </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- ══════════ Carrito ══════════ -->
-      <section class="group-block" aria-labelledby="sec-carrito">
-        <div class="group-title">
-          <h2 id="sec-carrito">Productos y servicios <span class="req">*</span></h2>
-          <span class="meta">{{ items.length }} en carrito</span>
-        </div>
+    <!-- ══════════ Carritos ══════════ -->
+    <section class="group-block" aria-labelledby="sec-carrito">
+      <div class="group-title">
+        <h2 id="sec-carrito">Carritos <span class="req">*</span></h2>
+        <span class="meta">{{ items.length }} en carrito</span>
+      </div>
 
-        <div class="group cart" formArrayName="items">
-          @for (item of items.controls; track $index) {
-            <div class="cell cart-item" [formGroupName]="$index">
-              <div class="ci-head">
-                <span class="ci-avatar" [class.is-custom]="item.get('esPersonalizado')?.value" aria-hidden="true">
-                  @if (item.get('esPersonalizado')?.value) {
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4z"/>
-                      <path d="M13.5 6.5l4 4"/>
-                    </svg>
-                  } @else if (productoDeItem($index)) {
-                    {{ emojiPara(productoDeItem($index)!) }}
-                  } @else {
-                    🍽️
-                  }
-                </span>
+      <div class="group cart" formArrayName="items">
+        @for (item of items.controls; track item; let i = $index) {
+          <div class="cell it" [class.is-custom]="item.get('esPersonalizado')?.value" [formGroupName]="i">
+            <span class="it-ava" aria-hidden="true">
+              @if (item.get('esPersonalizado')?.value) {
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>
+                </svg>
+              } @else if (productoDeItem(i)) {
+                {{ emojiPara(productoDeItem(i)!) }}
+              } @else {
+                🍽️
+              }
+            </span>
 
-                <div class="ci-title">
-                  @if (item.get('esPersonalizado')?.value) {
-                    <input type="text" class="ci-name-input"
-                           formControlName="descripcionManual"
-                           aria-label="Descripción del producto personalizado"
-                           placeholder="Descripción del producto" />
-                    <span class="ci-cat">Personalizado</span>
-                  } @else {
-                    <span class="ci-name">{{ item.get('nombreProducto')?.value }}</span>
-                    @if (productoDeItem($index); as p) {
-                      <span class="ci-cat">{{ formatCategoria(p.categoria) }}</span>
-                    }
-                  }
-                </div>
-
-                <button type="button" class="icon-btn ci-remove"
-                        (click)="eliminarItem($index)"
-                        aria-label="Eliminar">
-                  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                    <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor"
-                          stroke-width="1.9" stroke-linecap="round"/>
+            <div class="it-body">
+              <div class="it-top">
+                @if (item.get('esPersonalizado')?.value) {
+                  <input type="text" class="it-name-input"
+                         formControlName="descripcionManual"
+                         aria-label="Descripción del producto personalizado"
+                         placeholder="¿Qué incluye?" />
+                } @else {
+                  <span class="it-name">{{ item.get('nombreProducto')?.value }}</span>
+                }
+                <span class="it-sub num"><span class="cur">S/</span>{{ (+item.get('subtotalItem')?.value || 0) | number:'1.2-2' }}</span>
+                <button type="button" class="it-del"
+                        (click)="eliminarItem(i)"
+                        [attr.aria-label]="'Eliminar ' + nombreItem(item)">
+                  <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
+                    <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
                   </svg>
                 </button>
               </div>
 
               @if (item.get('esIlimitado')?.value) {
-                <div class="ci-unlimited">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <div class="it-unl">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M13.2 2.5 4.6 13.4a.6.6 0 0 0 .47.97H11l-1.2 7.1c-.1.6.66.92 1.03.44l8.57-10.9a.6.6 0 0 0-.47-.97H13l1.23-7.1c.1-.6-.66-.92-1.03-.44z"/>
                   </svg>
-                  <span class="ci-unl-lbl">Ilimitado · precio fijo</span>
-                  <span class="ci-unl-amt">S/ {{ item.get('precioUnitarioVista')?.value | number:'1.2-2' }}</span>
+                  Ilimitado · precio fijo
                 </div>
               } @else {
-                <div class="ci-fields">
-                  <label class="ci-field">
-                    <span class="ci-field-lbl">Cantidad</span>
-                    <input type="number" inputmode="numeric" class="ci-input"
-                           formControlName="cantidad"
-                           min="0" placeholder="0"
-                           (input)="onCantidadCambiada($index)" />
-                  </label>
-                  <label class="ci-field">
-                    <span class="ci-field-lbl">Precio <span class="lbl-wide">unitario</span><span class="lbl-narrow">unit.</span></span>
-                    <span class="ci-money">
-                      <span class="ci-cur" aria-hidden="true">S/</span>
-                      <input type="number" inputmode="decimal" class="ci-input"
-                             formControlName="precioUnitarioManual"
+                <div class="it-ctrl">
+                  <div class="stepper">
+                    <button type="button" [attr.aria-label]="'Menos cantidad de ' + nombreItem(item)" (click)="pasoCantidad(i, -1)"
+                            [disabled]="(+item.get('cantidad')?.value || 0) <= 1">
+                      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    </button>
+                    <input type="number" inputmode="numeric" formControlName="cantidad" min="0"
+                           [attr.aria-label]="'Cantidad de ' + nombreItem(item)"
+                           (input)="onCantidadCambiada(i)" />
+                    <button type="button" [attr.aria-label]="'Más cantidad de ' + nombreItem(item)" (click)="pasoCantidad(i, 1)">
+                      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    </button>
+                  </div>
+
+                  @if (item.get('esPersonalizado')?.value) {
+                    <label class="it-money">
+                      <span class="cur" aria-hidden="true">S/</span>
+                      <input type="number" inputmode="decimal" formControlName="precioUnitarioManual"
                              step="0.10" min="0" placeholder="0.00"
-                             (input)="onPrecioManualCambiado($index)" />
-                    </span>
-                  </label>
-                  <label class="ci-field ci-field--total">
-                    <span class="ci-field-lbl">Subtotal</span>
-                    <span class="ci-money">
-                      <span class="ci-cur" aria-hidden="true">S/</span>
-                      <input type="number" inputmode="decimal" class="ci-input"
-                             formControlName="subtotalItem"
-                             step="0.10" min="0" placeholder="0.00"
-                             (input)="onSubtotalCambiado($index)" />
-                    </span>
-                  </label>
+                             aria-label="Precio unitario"
+                             (input)="onPrecioManualCambiado(i)" />
+                      <span class="it-cu" aria-hidden="true">c/u</span>
+                    </label>
+                  } @else {
+                    <button type="button" class="it-price"
+                            [attr.aria-expanded]="estaAbierto(item)"
+                            [attr.aria-label]="'Ajustar precio de ' + nombreItem(item)"
+                            (click)="toggleAbierto(item)">
+                      S/ {{ (+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2' }} c/u
+                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M11 2.5l2.5 2.5M2.5 13.5l1-3.5 7-7 2.5 2.5-7 7-3.5 1z" stroke="currentColor"
+                              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
+                  }
                 </div>
+
+                @if (estaAbierto(item) && !item.get('esPersonalizado')?.value) {
+                  <div class="it-edit">
+                    @if (escalasDe(item.get('productoId')?.value).length > 0) {
+                      <div class="it-escalas" role="group" aria-label="Escalas de precio">
+                        @for (e of escalasDe(item.get('productoId')?.value); track e.id) {
+                          <button type="button" class="esc"
+                                  [class.on]="+item.get('cantidad')?.value === e.cantidad"
+                                  (click)="elegirEscala(i, e.cantidad)">{{ e.cantidad }} → S/ {{ e.precioTotal | number:'1.0-2' }}</button>
+                        }
+                      </div>
+                    }
+                    <div class="it-edit-fields">
+                      <label class="it-ef">
+                        <span>Precio unitario</span>
+                        <span class="it-money">
+                          <span class="cur" aria-hidden="true">S/</span>
+                          <input type="number" inputmode="decimal" formControlName="precioUnitarioManual"
+                                 step="0.10" min="0" placeholder="0.00"
+                                 (input)="onPrecioManualCambiado(i)" />
+                        </span>
+                      </label>
+                      <label class="it-ef">
+                        <span>Subtotal</span>
+                        <span class="it-money">
+                          <span class="cur" aria-hidden="true">S/</span>
+                          <input type="number" inputmode="decimal" formControlName="subtotalItem"
+                                 step="0.10" min="0" placeholder="0.00"
+                                 (input)="onSubtotalCambiado(i)" />
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                }
               }
             </div>
-          }
 
-          @if (items.length === 0) {
-            <div class="cell cart-empty">
-              <span class="cart-empty-ico" aria-hidden="true">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 4h2.2l2.1 10.3a1.6 1.6 0 0 0 1.57 1.28h8.1a1.6 1.6 0 0 0 1.56-1.23L20 8H6.1"/>
-                  <circle cx="9.5" cy="19.5" r="1.25"/>
-                  <circle cx="17" cy="19.5" r="1.25"/>
-                </svg>
-              </span>
-              <span class="cart-empty-title">Aún no has agregado productos</span>
-              <span class="cart-empty-sub">Elige un carrito del catálogo o crea un producto a medida.</span>
-            </div>
-          }
-
-          <button type="button" class="cell add-row" (click)="abrirPicker()">
-            <svg class="add-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="12" fill="currentColor"/>
-              <path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
-            Agregar carrito
-            <svg class="chev" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
-              <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8"
-                    stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
-          <button type="button" class="cell add-row add-row--custom"
-                  (click)="agregarItemPersonalizado()"
-                  title="Agregar producto personalizado"
-                  aria-label="Agregar producto personalizado">
-            <span class="add-pencil" aria-hidden="true">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-                <path d="M3 17.25V21h3.75l11.06-11.06-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
-                      fill="currentColor"/>
-              </svg>
-            </span>
-            Producto personalizado
-          </button>
-        </div>
-
-        @if (mensajeExcesoFilas; as aviso) {
-          <div class="warn-banner" data-testid="aviso-filas-pdf" role="alert">{{ aviso }}</div>
-        }
-      </section>
-
-      <!-- ══════════ Ajustes de costo ══════════ -->
-      <section class="group-block" aria-labelledby="sec-ajustes">
-        <h2 class="group-title" id="sec-ajustes">Ajustes de costo</h2>
-        <div class="group">
-          <div class="cell field field-inline">
-            <label class="field-label" for="cot-movilidad">Movilidad <span class="req">*</span></label>
-            <div class="field-row">
-              <span class="field-prefix">S/</span>
-              <input id="cot-movilidad" type="number" inputmode="decimal" class="field-input"
-                     formControlName="movilidad"
-                     min="0" step="0.10" />
-            </div>
           </div>
-          <div class="cell field field-inline">
-            <label class="field-label" for="cot-descuento">Descuento <span class="req">*</span></label>
-            <div class="field-row">
-              <span class="field-prefix">S/</span>
-              <input id="cot-descuento" type="number" inputmode="decimal" class="field-input"
-                     formControlName="descuento"
-                     min="0" step="0.10" />
-            </div>
-          </div>
-        </div>
-        <p class="group-note">Con descuento, la movilidad ocupa una fila más en la tabla del PDF.</p>
-      </section>
-    </div>
-
-    <!-- ══════════ Resumen + acciones ══════════ -->
-    <aside class="compose-aside">
-      <section class="group-block summary" aria-labelledby="sec-resumen">
-        <h2 class="group-title" id="sec-resumen">Resumen</h2>
-        <div class="group">
-          <div class="cell kv">
-            <span class="kv-label">Productos ({{ items.length }})</span>
-            <span class="kv-value">S/ {{ subtotal | number:'1.2-2' }}</span>
-          </div>
-          <div class="cell kv">
-            <span class="kv-label">Horas de servicio</span>
-            <span class="kv-value">{{ cotizacionForm.get('horasServicio')?.value || 0 }} h</span>
-          </div>
-          <div class="cell kv">
-            <span class="kv-label">Movilidad</span>
-            <span class="kv-value">S/ {{ +cotizacionForm.get('movilidad')?.value || 0 | number:'1.2-2' }}</span>
-          </div>
-          @if ((+cotizacionForm.get('descuento')?.value || 0) > 0) {
-            <div class="cell kv kv-discount">
-              <span class="kv-label">Descuento</span>
-              <span class="kv-value">− S/ {{ +cotizacionForm.get('descuento')?.value || 0 | number:'1.2-2' }}</span>
-            </div>
-          }
-          <div class="cell kv kv-total">
-            <span class="kv-label">Total</span>
-            <span class="kv-value"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</span>
-          </div>
-        </div>
-      </section>
-
-      <div class="compose-bar">
-        @if (error) {
-          <div class="error-banner" data-testid="error-banner">{{ error }}</div>
-        } @else if (avisarExcesoFilas && mensajeExcesoFilas) {
-          <div class="error-banner" data-testid="error-banner">{{ mensajeExcesoFilas }}</div>
         }
 
-        <div class="bar-inner">
-          <button type="button" class="bar-draft"
-                  data-testid="guardar-borrador"
-                  [attr.aria-label]="modoEdicion ? 'Guardar cambios sin descargar' : 'Guardar borrador'"
-                  [title]="modoEdicion ? 'Guardar cambios (sin descargar PDF)' : 'Guardar borrador (sin descargar PDF)'"
-                  [disabled]="cargando || guardandoBorrador"
-                  (click)="guardarBorrador()">
-            @if (guardandoBorrador) {
-              <span class="spinner"></span>
-            } @else {
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M5 2.75h7.4L16 6.3V16a1.25 1.25 0 0 1-1.25 1.25h-9.5A1.25 1.25 0 0 1 4 16V4a1.25 1.25 0 0 1 1-1.25z"
-                      stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-                <path d="M7 2.75V6.5h5V2.75M7 12.5h6" stroke="currentColor"
-                      stroke-width="1.6" stroke-linecap="round"/>
-              </svg>
-            }
-            <span class="bar-draft-lbl">{{ modoEdicion ? 'Guardar cambios' : 'Guardar borrador' }}</span>
-          </button>
+        <button type="button" class="cell add-row" (click)="abrirPicker()">
+          <svg class="add-svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="12" fill="currentColor"/>
+            <path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          Agregar carrito
+          <span class="add-hint">Catálogo</span>
+        </button>
+        <button type="button" class="cell add-row add-row--custom"
+                (click)="agregarItemPersonalizado()"
+                aria-label="Agregar producto personalizado">
+          <span class="add-pencil" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+              <path d="M3 17.25V21h3.75l11.06-11.06-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/>
+            </svg>
+          </span>
+          Producto a medida
+        </button>
+      </div>
 
-          <div class="bar-total" aria-hidden="true">
+      @if (mensajeExcesoFilas; as aviso) {
+        <div class="warn-banner" data-testid="aviso-filas-pdf" role="alert">{{ aviso }}</div>
+      } @else if (items.length > 0) {
+        <p class="group-note filas-note" [class.is-full]="filasPdf === maxFilasPdf">
+          <span class="meter" aria-hidden="true"><i [style.width.%]="(filasPdf / maxFilasPdf) * 100"></i></span>
+          {{ filasPdf }} de {{ maxFilasPdf }} filas del PDF@if (filasPdf === maxFilasPdf) { · ya no caben más}
+        </p>
+      }
+    </section>
+
+    <!-- ══════════ Ajustes ══════════ -->
+    <section class="group-block" aria-labelledby="sec-ajustes">
+      <h2 class="group-title" id="sec-ajustes">Ajustes de costo</h2>
+      <div class="group">
+        <div class="cell field field-inline">
+          <label class="field-label" for="cot-movilidad">Movilidad</label>
+          <div class="field-row">
+            <span class="field-prefix">S/</span>
+            <input id="cot-movilidad" type="number" inputmode="decimal" class="field-input"
+                   formControlName="movilidad" min="0" step="0.10" />
+          </div>
+        </div>
+        <div class="cell field field-inline">
+          <label class="field-label" for="cot-descuento">Descuento</label>
+          <div class="field-row">
+            <span class="field-prefix">− S/</span>
+            <input id="cot-descuento" type="number" inputmode="decimal" class="field-input"
+                   formControlName="descuento" min="0" step="0.10" />
+          </div>
+        </div>
+      </div>
+      <p class="group-note">Con descuento, la movilidad ocupa una fila más en la tabla del PDF.</p>
+    </section>
+
+    <!-- ══════════ Notas ══════════ -->
+    <section class="group-block" aria-labelledby="sec-notas">
+      <h2 class="group-title" id="sec-notas">Notas</h2>
+      <div class="group">
+        <div class="cell field">
+          <label class="sr-only" for="cot-notas">Notas adicionales</label>
+          <textarea id="cot-notas" class="field-input" rows="2"
+                    formControlName="notas"
+                    placeholder="Observaciones, alergias, requerimientos..."></textarea>
+        </div>
+      </div>
+    </section>
+  </form>
+
+  <!-- ══════════ Vista previa (desktop) + barra de acción ══════════ -->
+  <aside class="cmp-side">
+    @if (esDesktop) {
+      <div class="doc-scroll">
+        <p class="doc-caption">Vista previa</p>
+        <ng-container *ngTemplateOutlet="documento" />
+      </div>
+    }
+
+    <div class="compose-bar">
+      @if (error) {
+        <div class="error-banner" data-testid="error-banner">{{ error }}</div>
+      } @else if (avisarExcesoFilas && mensajeExcesoFilas) {
+        <div class="error-banner" data-testid="error-banner">{{ mensajeExcesoFilas }}</div>
+      }
+
+      <div class="bar-inner">
+        <button type="button" class="bar-draft"
+                data-testid="guardar-borrador"
+                [attr.aria-label]="modoEdicion ? 'Guardar cambios sin descargar' : 'Guardar borrador'"
+                [title]="modoEdicion ? 'Guardar cambios (sin descargar PDF)' : 'Guardar borrador (sin descargar PDF)'"
+                [disabled]="cargando || guardandoBorrador"
+                (click)="guardarBorrador()">
+          @if (guardandoBorrador) {
+            <span class="spinner"></span>
+          } @else {
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M5 2.75h7.4L16 6.3V16a1.25 1.25 0 0 1-1.25 1.25h-9.5A1.25 1.25 0 0 1 4 16V4a1.25 1.25 0 0 1 1-1.25z"
+                    stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M7 2.75V6.5h5V2.75M7 12.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          }
+          <span class="bar-draft-lbl">{{ modoEdicion ? 'Guardar' : 'Borrador' }}</span>
+        </button>
+
+        <div class="bar-total">
+          @if (cotizacionForm.dirty && faltantes.length > 0) {
+            <span class="bar-total-lbl is-hint">Falta: {{ faltantes.join(', ') }}</span>
+          } @else {
             <span class="bar-total-lbl">Total</span>
-            <span class="bar-total-val"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</span>
-          </div>
+          }
+          <span class="bar-total-val num" aria-live="polite"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</span>
+        </div>
 
-          <button type="submit" class="btn btn-primary bar-cta" [disabled]="cargando || guardandoBorrador">
-            @if (cargando) {
-              <span class="spinner"></span> {{ modoEdicion ? 'Guardando...' : 'Generando PDF...' }}
-            } @else {
-              {{ modoEdicion ? 'Guardar y descargar' : 'Generar cotización' }}
-            }
+        <button type="button" class="btn btn-primary bar-cta" [disabled]="cargando || guardandoBorrador" (click)="generarPdf()">
+          @if (cargando) {
+            <span class="spinner"></span> {{ modoEdicion ? 'Guardando...' : 'Generando PDF...' }}
+          } @else {
+            {{ modoEdicion ? 'Guardar y descargar' : 'Generar cotización' }}
+          }
+        </button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<!-- ══════════════ Vista previa (sheet, móvil) ══════════════ -->
+@if (previewAbierta) {
+  <div class="sheet-layer" appSheet (sheetDismiss)="previewAbierta = false">
+    <div class="sheet-scrim" (click)="previewAbierta = false"></div>
+    <section class="sheet sheet--tall" data-sheet-panel tabindex="-1"
+             role="dialog" aria-modal="true" aria-labelledby="preview-title">
+      <div class="sheet-head" data-sheet-handle>
+        <span class="grabber" aria-hidden="true"></span>
+        <div class="sheet-bar">
+          <h2 id="preview-title" class="sheet-title">Vista previa</h2>
+          <button type="button" class="sheet-close" (click)="previewAbierta = false" aria-label="Cerrar">
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
           </button>
         </div>
       </div>
-    </aside>
+      <div class="sheet-body">
+        <ng-container *ngTemplateOutlet="documento" />
+      </div>
+    </section>
+  </div>
+}
 
-  </form>
-</main>
-
-<!-- ══════════════ Picker de carritos (bottom sheet) ══════════════ -->
+<!-- ══════════════ Catálogo (bottom sheet) ══════════════ -->
 @if (pickerOpen) {
   <div class="sheet-layer" appSheet (sheetDismiss)="cerrarPicker()">
     <div class="sheet-scrim" (click)="cerrarPicker()"></div>
@@ -359,42 +559,54 @@
 
       <div class="sheet-body">
         @if (productosVisibles.length > 0) {
-          <div class="group picker-list">
-            @for (p of productosVisibles; track p.id) {
-              <button type="button" class="cell picker-row"
-                      data-testid="product-tile"
-                      [disabled]="idsEnCarrito.includes(p.id)"
-                      (click)="seleccionarProducto(p)">
-                <span class="pr-avatar" aria-hidden="true">{{ emojiPara(p) }}</span>
-                <span class="pr-text">
-                  <span class="pr-name">{{ nombreCorto(p.nombre) }}</span>
-                  @if (!idsEnCarrito.includes(p.id) && p.precioUnitario > 0) {
-                    <span class="pr-price">
-                      @if (p.categoria === 'ilimitado') {
-                        Ilimitado · S/ {{ p.precioUnitario | number:'1.2-2' }}
-                      } @else {
-                        S/ {{ p.precioUnitario | number:'1.2-2' }}
+          @for (g of gruposPicker; track g.categoria) {
+            @if (g.categoria) {
+              <h3 class="group-title pk-cat">{{ formatCategoria(g.categoria) }}</h3>
+            }
+            <div class="group picker-list">
+              @for (p of g.productos; track p.id) {
+                <div class="pk" [class.is-in]="idsEnCarrito.includes(p.id)">
+                  <button type="button" class="cell picker-row"
+                          data-testid="product-tile"
+                          [disabled]="idsEnCarrito.includes(p.id)"
+                          (click)="seleccionarProducto(p)">
+                    <span class="pr-avatar" aria-hidden="true">{{ emojiPara(p) }}</span>
+                    <span class="pr-text">
+                      <span class="pr-name">{{ nombreCorto(p.nombre) }}</span>
+                      @if (!idsEnCarrito.includes(p.id)) {
+                        <span class="pr-price">{{ precioPicker(p) }}</span>
                       }
                     </span>
+                    @if (idsEnCarrito.includes(p.id)) {
+                      <span class="pr-badge">
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                          <path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2.2"
+                                stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        Ya agregado
+                      </span>
+                    } @else {
+                      <svg class="pr-add" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="12" fill="currentColor"/>
+                        <path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+                      </svg>
+                    }
+                  </button>
+                  @if (!idsEnCarrito.includes(p.id) && escalasDe(p.id).length > 0) {
+                    <div class="pk-escalas" role="group" [attr.aria-label]="'Agregar ' + nombreCorto(p.nombre) + ' con una escala'">
+                      @for (e of escalasDe(p.id); track e.id) {
+                        <button type="button" class="esc"
+                                [attr.aria-label]="'Agregar ' + nombreCorto(p.nombre) + ': ' + e.cantidad + ' por S/ ' + e.precioTotal"
+                                (click)="seleccionarProducto(p, e.cantidad)">
+                          <b>{{ e.cantidad }}</b> → S/ {{ e.precioTotal | number:'1.0-2' }}
+                        </button>
+                      }
+                    </div>
                   }
-                </span>
-                @if (idsEnCarrito.includes(p.id)) {
-                  <span class="pr-badge">
-                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                      <path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2.2"
-                            stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    Ya agregado
-                  </span>
-                } @else {
-                  <svg class="pr-add" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="12" cy="12" r="12" fill="currentColor"/>
-                    <path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
-                  </svg>
-                }
-              </button>
-            }
-          </div>
+                </div>
+              }
+            </div>
+          }
         } @else {
           <div class="empty">
             <span class="empty-icon" aria-hidden="true">
@@ -472,26 +684,29 @@
           </div>
           <div class="cell kv">
             <span class="kv-label">Fecha</span>
-            <strong class="kv-value">{{ cotizacionForm.get('fechaEvento')?.value }}</strong>
+            <strong class="kv-value kv-date">
+              <span>{{ corta(cotizacionForm.get('fechaEvento')?.value) }}</span>
+              <small>{{ cotizacionForm.get('fechaEvento')?.value }}</small>
+            </strong>
           </div>
           <div class="cell kv">
-            <span class="kv-label">Productos</span>
+            <span class="kv-label">Carritos</span>
             <strong class="kv-value">{{ items.length }}</strong>
           </div>
           <div class="cell kv">
             <span class="kv-label">Subtotal</span>
             <strong class="kv-value">S/ {{ subtotal | number:'1.2-2' }}</strong>
           </div>
-          @if ((+cotizacionForm.get('movilidad')?.value || 0) > 0) {
+          @if (movilidad > 0) {
             <div class="cell kv">
               <span class="kv-label">Movilidad</span>
-              <strong class="kv-value">S/ {{ +cotizacionForm.get('movilidad')?.value || 0 | number:'1.2-2' }}</strong>
+              <strong class="kv-value">S/ {{ movilidad | number:'1.2-2' }}</strong>
             </div>
           }
-          @if ((+cotizacionForm.get('descuento')?.value || 0) > 0) {
+          @if (descuento > 0) {
             <div class="cell kv kv-discount">
               <span class="kv-label">Descuento</span>
-              <strong class="kv-value">− S/ {{ +cotizacionForm.get('descuento')?.value || 0 | number:'1.2-2' }}</strong>
+              <strong class="kv-value">− S/ {{ descuento | number:'1.2-2' }}</strong>
             </div>
           }
           <div class="cell kv kv-total">

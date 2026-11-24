@@ -1,13 +1,18 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, ElementRef, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup, FormArray, Validators, AbstractControl } from '@angular/forms';
 import { HeaderComponent } from '../../components/header/header.component';
 import { SheetDirective } from '../../shared/ui/sheet.directive';
 import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
+import { emojiProducto } from '../../shared/ui/emoji';
+import { guardarBlob } from '../../shared/ui/descarga';
+import { ToastService } from '../../shared/ui/toast.service';
+import { atajoDia, fechaCorta, fechaLarga, hoy, isoLocal, sumarDias, telefonoLegible } from '../../shared/ui/fechas';
 import { ProductoService, CotizacionService } from '../../core/services';
 import { AuthService } from '../../core/services/auth.service';
+import { debounceTime } from 'rxjs/operators';
 import { Producto, ProductoPrecioEscala, CrearCotizacionRequest, ItemCotizacionRequest, CotizacionResponse, DetalleResponse } from '../../shared/models';
 
 interface TipoEvento {
@@ -52,7 +57,18 @@ export class CotizacionComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private auth = inject(AuthService);
+  private host: HTMLElement = inject(ElementRef).nativeElement;
+  private toast = inject(ToastService);
+  private destroyRef = inject(DestroyRef);
+  private browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly cantidadDefault = 50;
+
+  /** Desktop (≥1024 px): vista previa en vivo a la derecha. */
+  esDesktop = false;
+  /** Vista previa en sheet (móvil). */
+  previewAbierta = false;
+  /** Ítems con el editor de precio desplegado. */
+  private abiertos = new WeakSet<AbstractControl>();
 
   productos: Producto[] = [];
   escalas: ProductoPrecioEscala[] = [];
@@ -86,39 +102,7 @@ export class CotizacionComponent implements OnInit {
     { id: 'otros',       name: 'Otros',       emoji: '✨' },
   ];
 
-  private readonly emojisPorProducto: Record<string, string> = {
-    'algodón de azúcar en domo': '🍭',
-    'helados': '🍦',
-    'salchipapa': '🍟',
-    'nuggets': '🍗',
-    'café': '☕',
-    'emoliente frutado': '🍵',
-    'pizzetas': '🍕',
-    'bebidas personalizadas': '🥤',
-    'mini churros rellenos': '🥖',
-    'chocolate caliente': '☕',
-    'fresas con chocolate': '🍓',
-    'fuente de chocolate': '🍫',
-    'pan c/ hot dog': '🌭',
-    'salchicono': '🍟',
-    'popcorn salado': '🍿',
-    'manzanas acarameladas': '🍎',
-    'yoguis de hot dog': '🌭',
-    'candy bar': '🍬',
-    'algodón de azúcar': '🍭',
-    'mini donas': '🍩',
-    'brochetas de pollo': '🍢',
-    'mini pancakes': '🥞',
-    'waffles': '🧇',
-    'dispensador de bebidas': '🥤',
-    'fresas con crema': '🍓',
-    'hamburguesa + papitas fritas': '🍔',
-    'hamburguesa de carne': '🍔',
-    'mini hamburguesas': '🍔',
-    'fruti bar': '🥭',
-    'churro relleno': '🥖',
-    'choripan': '🍔',
-  };
+
 
   cotizacionForm!: FormGroup;
 
@@ -208,6 +192,34 @@ export class CotizacionComponent implements OnInit {
     this.initForm();
     this.cargarProductos();
     this.cargarEscalas();
+
+    if (this.browser) {
+      const mq = window.matchMedia('(min-width: 1024px)');
+      this.esDesktop = mq.matches;
+      const alCambiar = () => { this.esDesktop = mq.matches; if (this.esDesktop) this.previewAbierta = false; };
+      mq.addEventListener('change', alCambiar);
+      this.destroyRef.onDestroy(() => mq.removeEventListener('change', alCambiar));
+    }
+
+    // Los avisos de «faltan datos» se van solos cuando ya no aplican.
+    const sub = this.cotizacionForm.valueChanges.subscribe(() => {
+      if (this.error === 'Completa los campos obligatorios' && this.cotizacionForm.valid) this.error = '';
+      if (this.error === 'Agrega al menos un producto al carrito' && this.items.length > 0) this.error = '';
+    });
+    this.destroyRef.onDestroy(() => sub.unsubscribe());
+
+    // Atajos desde la agenda («Cotizar para este día») o desde un cliente.
+    const q = this.route.snapshot.queryParamMap;
+    const fecha = q.get('fecha');
+    const telefono = q.get('telefono');
+
+    // Lo que quedó a medias (p. ej. se cortó la conversación) se recupera al volver.
+    if (!this.route.snapshot.paramMap.get('id') && !fecha && !telefono) this.restaurarBorradorLocal();
+    const auto = this.cotizacionForm.valueChanges.pipe(debounceTime(400))
+      .subscribe(() => this.guardarBorradorLocal());
+    this.destroyRef.onDestroy(() => auto.unsubscribe());
+    if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) this.cotizacionForm.patchValue({ fechaEvento: fecha });
+    if (telefono) this.cotizacionForm.patchValue({ clienteTelefono: telefono });
 
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
@@ -319,24 +331,8 @@ export class CotizacionComponent implements OnInit {
   }
 
   /** Mapa de emojis por palabra clave del nombre del producto. */
-  emojiPara(producto: Producto): string {
-    const n = producto.nombre.toLowerCase();
-    const emojiExacto = this.emojisPorProducto[n];
-    if (emojiExacto) return emojiExacto;
-
-    if (n.includes('hot dog') || n.includes('hotdog')) return '🌭';
-    if (n.includes('hamburg')) return '🍔';
-    if (n.includes('anticucho')) return '🍢';
-    if (n.includes('canchita') || n.includes('popcorn') || n.includes('pop corn')) return '🍿';
-    if (n.includes('algod')) return '🍭';
-    if (n.includes('postre') || n.includes('waffle') || n.includes('helado')) return '🧇';
-    if (n.includes('café') || n.includes('cafe')) return '☕';
-    if (n.includes('cóctel') || n.includes('coctel') || n.includes('barra')) return '🍹';
-    if (n.includes('piqueo') || n.includes('queso')) return '🧀';
-    if (n.includes('bebida') || n.includes('jugo') || n.includes('refresco') || n.includes('dispens')) return '🥤';
-    if (n.includes('pizza')) return '🍕';
-    if (producto.categoria === 'ilimitado') return '⚡';
-    return '🍽️';
+  emojiPara(producto: { nombre: string; categoria: string }): string {
+    return emojiProducto(producto);
   }
 
   formatCategoria(categoria: string): string {
@@ -388,14 +384,14 @@ export class CotizacionComponent implements OnInit {
     }
   }
 
-  seleccionarProducto(producto: Producto): void {
+  seleccionarProducto(producto: Producto, cantidad?: number): void {
     if (this.idsEnCarrito.includes(producto.id)) return;
 
-    this.items.push(this.crearGrupoProducto(producto));
+    this.items.push(this.crearGrupoProducto(producto, cantidad));
     this.cerrarPicker();
   }
 
-  private crearGrupoProducto(producto: Producto): FormGroup {
+  private crearGrupoProducto(producto: Producto, cantidadElegida?: number): FormGroup {
     if (producto.categoria === 'ilimitado') {
       return this.fb.group({
         productoId:           [producto.id, Validators.required],
@@ -410,13 +406,14 @@ export class CotizacionComponent implements OnInit {
       });
     }
 
-    const escala = this.buscarEscala(producto.id, this.cantidadDefault);
-    const subtotal = escala ? escala.precioTotal : this.cantidadDefault * producto.precioUnitario;
-    const precioUnit = escala ? escala.precioTotal / this.cantidadDefault : producto.precioUnitario;
+    const cantidad = cantidadElegida ?? this.cantidadDefault;
+    const escala = this.buscarEscala(producto.id, cantidad);
+    const subtotal = escala ? escala.precioTotal : cantidad * producto.precioUnitario;
+    const precioUnit = escala ? escala.precioTotal / cantidad : producto.precioUnitario;
 
     return this.fb.group({
       productoId:           [producto.id, Validators.required],
-      cantidad:             [this.cantidadDefault],
+      cantidad:             [cantidad],
       esIlimitado:          [false],
       precioUnitarioManual: [precioUnit],
       descripcionManual:    [null],
@@ -524,6 +521,7 @@ export class CotizacionComponent implements OnInit {
     if (this.cotizacionForm.invalid) {
       this.cotizacionForm.markAllAsTouched();
       this.error = 'Completa los campos obligatorios';
+      this.enfocarPrimerError();
       return false;
     }
 
@@ -576,6 +574,7 @@ export class CotizacionComponent implements OnInit {
     peticion$.subscribe({
       next: (cotizacion) => {
         this.guardandoBorrador = false;
+        this.olvidarBorradorLocal();
         this.router.navigate(['/historial', cotizacion.id]);
       },
       error: (err) => {
@@ -586,6 +585,12 @@ export class CotizacionComponent implements OnInit {
     });
   }
 
+  /**
+   * Guarda (POST o PUT), descarga el PDF y lleva al detalle de la cotización,
+   * donde está WhatsApp para enviarla. Se hace en dos pasos (en vez de
+   * crearYDescargarPdf) para conocer el id: si el PDF falla, la cotización ya
+   * existe y se abre su detalle en lugar de invitar a crearla otra vez.
+   */
   private guardarYDescargarPdf(): void {
     this.cargando = true;
     this.error = '';
@@ -594,27 +599,31 @@ export class CotizacionComponent implements OnInit {
     const request = this.crearCotizacionRequest(formValue);
 
     const peticion$ = this.modoEdicion
-      ? this.cotizacionService.actualizarYDescargarPdf(this.cotizacionId!, request)
-      : this.cotizacionService.crearYDescargarPdf(request);
+      ? this.cotizacionService.actualizar(this.cotizacionId!, request)
+      : this.cotizacionService.crear(request);
 
     peticion$.subscribe({
-      next: (pdfBlob) => {
-        const url = window.URL.createObjectURL(pdfBlob);
-        const a = document.createElement('a');
-        a.href = url;
+      next: (cotizacion) => {
+        this.olvidarBorradorLocal();
         const itemsDesc = formValue.items
           .map(item => this.descripcionParaArchivo(item))
           .join(', ');
         // En modo invitado el archivo no debe llevar la marca real del negocio.
         const prefijo = this.auth.esInvitado() ? 'Cotizacion' : 'Cotizacion ABYLU';
-        a.download = `${prefijo} - ${itemsDesc}.pdf`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-        this.cargando = false;
 
-        if (this.modoEdicion) {
-          this.router.navigate(['/historial', this.cotizacionId]);
-        }
+        this.cotizacionService.descargarPdf(cotizacion.id).subscribe({
+          next: (pdfBlob) => {
+            guardarBlob(pdfBlob, `${prefijo} - ${itemsDesc}.pdf`);
+            this.cargando = false;
+            this.toast.mostrar(`${cotizacion.numeroCotizacion} · PDF descargado`);
+            this.router.navigate(['/historial', cotizacion.id]);
+          },
+          error: () => {
+            this.cargando = false;
+            this.toast.mostrar('No se pudo descargar el PDF.', 'error', 3600);
+            this.router.navigate(['/historial', cotizacion.id]);
+          }
+        });
       },
       error: (err) => {
         this.error = this.mensajeDeError(err, this.modoEdicion
@@ -671,5 +680,243 @@ export class CotizacionComponent implements OnInit {
       precioUnitarioManual: item.precioUnitarioManual != null ? +item.precioUnitarioManual : null,
       descripcionManual: null,
     };
+  }
+
+  // ══════════ Compositor: entrada rápida ══════════
+
+  /** Lleva la vista (y el foco) a la primera fila que hay que corregir. */
+  private enfocarPrimerError(): void {
+    if (!this.browser) return;
+    setTimeout(() => {
+      const campo = this.host.querySelector<HTMLElement>('.composer .ng-invalid[formcontrolname]');
+      if (!campo) return;
+      campo.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      // La fecha abre su selector al enfocarla en móvil: solo se lleva la vista.
+      if ((campo as HTMLInputElement).type !== 'date') campo.focus({ preventScroll: true });
+    });
+  }
+
+  /** Fila con error visible (tras intentar generar o al salir del campo). */
+  invalido(nombre: string): boolean {
+    const c = this.cotizacionForm.get(nombre);
+    return !!c && c.invalid && c.touched;
+  }
+
+  /** Datos obligatorios que faltan, en palabras (para la barra). */
+  get faltantes(): string[] {
+    const f: string[] = [];
+    if (this.cotizacionForm.get('clienteTelefono')?.invalid) f.push('teléfono');
+    if (this.cotizacionForm.get('lugarEvento')?.invalid) f.push('lugar');
+    if (this.cotizacionForm.get('fechaEvento')?.invalid) f.push('fecha');
+    if (this.items.length === 0) f.push('carritos');
+    return f;
+  }
+
+  /** Pegar «+51 987 654 321» desde WhatsApp deja solo los 9 dígitos. */
+  onPegarTelefono(event: ClipboardEvent): void {
+    const texto = event.clipboardData?.getData('text') ?? '';
+    let digitos = texto.replace(/\D/g, '');
+    if (digitos.length === 11 && digitos.startsWith('51')) digitos = digitos.slice(2);
+    if (digitos.length === 9) {
+      event.preventDefault();
+      this.cotizacionForm.patchValue({ clienteTelefono: digitos });
+    }
+  }
+
+  /** Atajos de fecha: hoy, mañana y el próximo fin de semana. */
+  get atajosFecha(): { iso: string; label: string }[] {
+    const h = hoy();
+    const lista = [
+      { iso: isoLocal(h), label: 'Hoy' },
+      { iso: isoLocal(sumarDias(h, 1)), label: 'Mañana' },
+    ];
+    for (let i = 2; i <= 8 && lista.length < 4; i++) {
+      const d = sumarDias(h, i);
+      if (d.getDay() === 6 || d.getDay() === 0) lista.push({ iso: isoLocal(d), label: atajoDia(d) });
+    }
+    return lista;
+  }
+
+  /** Tocar el chip «otra fecha» abre el calendario del sistema (si el navegador lo permite). */
+  abrirSelectorFecha(event: Event): void {
+    const input = (event.currentTarget as HTMLElement).querySelector('input');
+    try { (input as HTMLInputElement & { showPicker?: () => void })?.showPicker?.(); } catch { /* sin gesto válido */ }
+  }
+
+  elegirFecha(iso: string): void {
+    const c = this.cotizacionForm.get('fechaEvento')!;
+    c.setValue(iso);
+    c.markAsTouched();
+  }
+
+  get fechaElegida(): string {
+    return this.cotizacionForm.get('fechaEvento')?.value || '';
+  }
+
+  /** La fecha elegida no es ninguno de los atajos: se resalta el selector. */
+  get fechaEsOtra(): boolean {
+    const f = this.fechaElegida;
+    return !!f && !this.atajosFecha.some(a => a.iso === f);
+  }
+
+  get fechaLegible(): string {
+    return fechaCorta(this.fechaElegida);
+  }
+
+  pasoHoras(delta: number): void {
+    const c = this.cotizacionForm.get('horasServicio')!;
+    const actual = Number(c.value) || 0;
+    const sig = Math.min(24, Math.max(1, (actual || (delta > 0 ? 0 : 2)) + delta));
+    c.setValue(sig);
+  }
+
+  /** Escalas de un producto, de menor a mayor cantidad. */
+  escalasDe(productoId: number | null | undefined): ProductoPrecioEscala[] {
+    if (productoId == null) return [];
+    return this.escalas
+      .filter(e => e.productoId === +productoId)
+      .sort((a, b) => a.cantidad - b.cantidad);
+  }
+
+  /**
+   * Stepper de cantidad: con escalas salta a la escala anterior/siguiente (lo que
+   * se cotiza casi siempre); sin escalas, de 10 en 10 (de 1 en 1 los personalizados).
+   */
+  pasoCantidad(index: number, delta: number): void {
+    const g = this.items.at(index) as FormGroup;
+    const actual = Number(g.get('cantidad')?.value) || 0;
+    const escalas = this.escalasDe(g.get('productoId')?.value).map(e => e.cantidad);
+    let sig: number;
+    const sigEscala = delta > 0 ? escalas.find(q => q > actual) : [...escalas].reverse().find(q => q < actual);
+    if (sigEscala != null) {
+      sig = sigEscala;
+    } else {
+      const paso = g.get('esPersonalizado')?.value ? 1 : 10;
+      sig = Math.max(1, actual + delta * paso);
+    }
+    g.patchValue({ cantidad: sig });
+    this.onCantidadCambiada(index);
+  }
+
+  elegirEscala(index: number, cantidad: number): void {
+    (this.items.at(index) as FormGroup).patchValue({ cantidad });
+    this.onCantidadCambiada(index);
+  }
+
+  estaAbierto(item: AbstractControl): boolean {
+    return this.abiertos.has(item);
+  }
+
+  toggleAbierto(item: AbstractControl): void {
+    if (this.abiertos.has(item)) this.abiertos.delete(item);
+    else this.abiertos.add(item);
+  }
+
+  /** Filas que ocupará la tabla del PDF (ítems + la movilidad cuando hay descuento). */
+  get filasPdf(): number {
+    return this.items.length + (this.movilidadEnTabla ? 1 : 0);
+  }
+
+  get movilidad(): number {
+    return +this.cotizacionForm.get('movilidad')?.value || 0;
+  }
+
+  get descuento(): number {
+    return +this.cotizacionForm.get('descuento')?.value || 0;
+  }
+
+  /** Productos del picker agrupados por categoría (con búsqueda, una sola lista). */
+  get gruposPicker(): { categoria: string; productos: Producto[] }[] {
+    const visibles = this.productosVisibles;
+    if (this.pickerSearch.trim()) return [{ categoria: '', productos: visibles }];
+    const mapa = new Map<string, Producto[]>();
+    visibles.forEach(p => mapa.set(p.categoria, [...(mapa.get(p.categoria) ?? []), p]));
+    return [...mapa.entries()]
+      .sort(([a], [b]) => this.formatCategoria(a).localeCompare(this.formatCategoria(b), 'es'))
+      .map(([categoria, productos]) => ({ categoria, productos }));
+  }
+
+  /** Precio de referencia en el picker: la escala más chica o el precio fijo. */
+  precioPicker(p: Producto): string {
+    if (p.categoria === 'ilimitado') return `Ilimitado · S/ ${p.precioUnitario.toFixed(2)}`;
+    const esc = this.escalasDe(p.id);
+    if (esc.length) {
+      const minimo = Math.min(...esc.map(e => e.precioTotal / e.cantidad));
+      return `Desde S/ ${minimo.toFixed(2)} c/u · toca una escala`;
+    }
+    return p.precioUnitario > 0 ? `S/ ${p.precioUnitario.toFixed(2)} c/u` : 'Sin precio: lo pones tú';
+  }
+
+  // ══════════ Vista previa ══════════
+
+  tel(t: string): string { return telefonoLegible(t); }
+  corta(iso: string): string { return fechaCorta(iso); }
+  larga(iso: string): string { return fechaLarga(iso); }
+
+  nombreItem(item: AbstractControl): string {
+    if (item.get('esPersonalizado')?.value) return item.get('descripcionManual')?.value || 'Producto personalizado';
+    return item.get('nombreProducto')?.value || 'Producto';
+  }
+
+  /** Subtotal tal como lo imprime el PDF: con descuento, la movilidad va dentro de la tabla. */
+  get subtotalPdf(): number {
+    return this.subtotal + (this.movilidadEnTabla ? this.movilidad : 0);
+  }
+
+  // ══════════ Borrador local (solo en este dispositivo) ══════════
+
+  /** Se recuperó una cotización a medias: se muestra el aviso con «Empezar de cero». */
+  borradorRecuperado = false;
+
+  private get claveLocal(): string {
+    return `abylu_compositor_${this.auth.usuario() ?? 'anon'}`;
+  }
+
+  private guardarBorradorLocal(): void {
+    if (!this.browser || this.modoEdicion) return;
+    const v = this.cotizacionForm.getRawValue();
+    const vacio = !v.clienteTelefono && !v.lugarEvento && !v.fechaEvento && this.items.length === 0;
+    try {
+      if (vacio) localStorage.removeItem(this.claveLocal);
+      else localStorage.setItem(this.claveLocal, JSON.stringify({ t: Date.now(), v }));
+    } catch { /* almacenamiento lleno o bloqueado: no es crítico */ }
+  }
+
+  private restaurarBorradorLocal(): void {
+    if (!this.browser) return;
+    try {
+      const raw = localStorage.getItem(this.claveLocal);
+      if (!raw) return;
+      const { t, v } = JSON.parse(raw) as { t: number; v: CotizacionFormValue & { items: Record<string, unknown>[] } };
+      // Más de 3 días: ya no es «lo que estaba haciendo».
+      if (!v || Date.now() - t > 3 * 86_400_000) { localStorage.removeItem(this.claveLocal); return; }
+      const { items, ...campos } = v;
+      this.cotizacionForm.patchValue(campos);
+      (items ?? []).forEach(item => this.items.push(this.fb.group({
+        ...Object.fromEntries(Object.entries(item).map(([k, val]) => [k, [val]])),
+        productoId: [item['productoId'], item['esPersonalizado'] ? [] : Validators.required],
+      })));
+      this.borradorRecuperado = true;
+    } catch {
+      /* JSON corrupto: se ignora */
+    }
+  }
+
+  private olvidarBorradorLocal(): void {
+    this.borradorRecuperado = false;
+    if (!this.browser) return;
+    try { localStorage.removeItem(this.claveLocal); } catch { /* sin almacenamiento */ }
+  }
+
+  /** «Empezar de cero»: limpia el formulario y olvida lo guardado. */
+  empezarDeCero(): void {
+    this.items.clear();
+    this.cotizacionForm.reset({
+      clienteTelefono: '', lugarEvento: '', tipoEvento: '', fechaEvento: '',
+      notas: '', descuento: 0, movilidad: 0, horasServicio: '',
+    });
+    this.error = '';
+    this.avisarExcesoFilas = false;
+    this.olvidarBorradorLocal();
   }
 }

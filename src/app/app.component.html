@@ -1,8 +1,12 @@
 <!--
-  router-outlet es el "hueco" donde Angular renderiza el componente
-  de la ruta activa. Es como un ViewResolver en Spring MVC.
-
-  URL /           → muestra SplashComponent aquí
-  URL /cotizacion → muestra CotizacionComponent aquí
+  Estructura de app nativa: la barra lateral (desktop) o la tab bar (móvil) viven
+  aquí, fuera de las pantallas, para que no se vuelvan a montar al navegar.
+  Splash y login no la llevan.
 -->
-<router-outlet />
+@if (conShell) {
+  <app-shell [url]="url()" />
+}
+<div class="app-main" [class.has-shell]="conShell">
+  <router-outlet />
+</div>
+<app-toast-host />

@@ -1,16 +1,58 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
-import { HeaderComponent } from '../../components/header/header.component';
-import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
-import { CotizacionService } from '../../core/services';
-import { CotizacionSummaryResponse, PageResponse } from '../../shared/models';
+import { Component, ElementRef, OnDestroy, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { HeaderComponent } from '../../components/header/header.component';
+import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
+import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
+import { ToastService } from '../../shared/ui/toast.service';
+import { guardarBlob } from '../../shared/ui/descarga';
+import { ACCION_ESTADO, ETIQUETA_ESTADO, SIGUIENTES, esEditable } from '../../shared/ui/estado';
+import {
+  DIAS_INICIAL, MESES_LARGOS, diasEntre, enlaceWhatsapp, etiquetaDia, fechaCorta, fechaLarga,
+  hoy, inicioSemana, isoLocal, parseFecha, relativo, sumarDias, telefonoLegible,
+} from '../../shared/ui/fechas';
+import { CotizacionService } from '../../core/services';
+import { CotizacionResponse, CotizacionSummaryResponse, EstadoCotizacion } from '../../shared/models';
 
+type Filtro = 'TODAS' | EstadoCotizacion;
+
+interface GrupoDia {
+  iso: string;
+  etiqueta: string;
+  /** Texto secundario: fecha completa cuando la etiqueta es «Hoy»/«Mañana»/«Ayer». */
+  detalle: string;
+  items: CotizacionSummaryResponse[];
+  esHoy: boolean;
+}
+
+interface DiaSemana {
+  iso: string;
+  inicial: string;
+  numero: number;
+  esHoy: boolean;
+  cantidad: number;
+  /** Tono del punto: pendiente manda sobre aceptada. */
+  tono: 'pend' | 'ok' | 'neutro' | null;
+}
+
+const TAM_PAGINA = 100;
+
+/**
+ * Agenda (/historial): las cotizaciones vistas como eventos.
+ *
+ * - Arriba, lo que pide acción: las ENVIADA esperando respuesta.
+ * - Tira de semana con los días que tienen eventos; tocar un día filtra la lista.
+ * - Lista agrupada por día del evento: Próximos (más cercano primero) y Pasados.
+ * - Móvil: swipe en las filas (o «⋯») para marcar la respuesta o bajar el PDF.
+ * - Desktop: split view, la lista a la izquierda y la cotización a la derecha.
+ *
+ * Se piden páginas grandes (100) y se agrupa en el cliente, con «Cargar más».
+ */
 @Component({
   selector: 'app-historial',
-  imports: [CommonModule, HeaderComponent, EventoIconoComponent],
+  imports: [CommonModule, RouterLink, HeaderComponent, EventoIconoComponent, SwipeRowDirective],
   templateUrl: './historial.component.html',
   styleUrl: './historial.component.css'
 })
@@ -19,53 +61,110 @@ export class HistorialComponent implements OnInit, OnDestroy {
   private cotizacionService = inject(CotizacionService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private toast = inject(ToastService);
+  private host: HTMLElement = inject(ElementRef).nativeElement;
+  private browser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  pagina: PageResponse<CotizacionSummaryResponse> | null = null;
-  telefonoBusqueda = '';
+  readonly ETIQUETA = ETIQUETA_ESTADO;
+  readonly ACCION = ACCION_ESTADO;
+
+  cotizaciones: CotizacionSummaryResponse[] = [];
+  totalElementos = 0;
+  private pagina = 0;
+  ultima = true;
   cargando = false;
+  cargandoMas = false;
   error = '';
 
+  telefonoBusqueda = '';
+  filtro: Filtro = 'TODAS';
+  diaSeleccionado: string | null = null;
+  semanaInicio = inicioSemana(hoy());
+  pasadosAbiertos = false;
+
+  /** Cotización con una acción en curso (estado o PDF). */
+  ocupadoId: number | null = null;
+
+  // ── Derivados (se recalculan al cambiar datos o filtros) ──
+  pendientes: CotizacionSummaryResponse[] = [];
+  proximos: GrupoDia[] = [];
+  pasados: GrupoDia[] = [];
+  cantidadPasados = 0;
+  semana: DiaSemana[] = [];
+  conteo: Record<Filtro, number> = { TODAS: 0, BORRADOR: 0, ENVIADA: 0, ACEPTADA: 0, RECHAZADA: 0 };
+  eventosSemana = 0;
+
+  readonly filtros: { id: Filtro; label: string }[] = [
+    { id: 'TODAS', label: 'Todas' },
+    { id: 'ENVIADA', label: 'Pendientes' },
+    { id: 'ACEPTADA', label: 'Aceptadas' },
+    { id: 'BORRADOR', label: 'Borradores' },
+    { id: 'RECHAZADA', label: 'Rechazadas' },
+  ];
+
+  // ── Split view (desktop) ──
+  esDesktop = false;
+  seleccionadaId: number | null = null;
+  preview: CotizacionResponse | null = null;
+  cargandoPreview = false;
+  errorPreview = '';
+
   private busqueda$ = new Subject<string>();
-  private busquedaSub!: Subscription;
+  private subs: Subscription[] = [];
+  private quitarMedia?: () => void;
+  private previewSub?: Subscription;
 
   ngOnInit(): void {
-    this.busquedaSub = this.busqueda$.pipe(
-      debounceTime(300),
-      distinctUntilChanged()
-    ).subscribe(telefono => {
+    this.subs.push(this.busqueda$.pipe(debounceTime(300), distinctUntilChanged()).subscribe(telefono => {
       this.telefonoBusqueda = telefono;
-      this.cargarCotizaciones(0);
-    });
+      this.cargar();
+    }));
 
-    // ?telefono=987654321 → llega desde "Clientes que repiten" en /reportes.
+    // ?telefono=987654321 → llega desde «Clientes que repiten» en /reportes.
     // Se siembra la búsqueda antes de la primera carga para no pedir dos veces.
     const telefono = this.route.snapshot.queryParamMap.get('telefono');
-    if (telefono) {
-      this.telefonoBusqueda = telefono;
+    if (telefono) this.telefonoBusqueda = telefono;
+
+    if (this.browser) {
+      const mq = window.matchMedia('(min-width: 1024px)');
+      this.esDesktop = mq.matches;
+      const alCambiar = () => {
+        this.esDesktop = mq.matches;
+        if (this.esDesktop && this.seleccionadaId == null) this.seleccionarPorDefecto();
+      };
+      mq.addEventListener('change', alCambiar);
+      this.quitarMedia = () => mq.removeEventListener('change', alCambiar);
     }
 
-    this.cargarCotizaciones(0);
+    this.cargar();
   }
 
   ngOnDestroy(): void {
-    this.busquedaSub?.unsubscribe();
+    this.subs.forEach(s => s.unsubscribe());
+    this.previewSub?.unsubscribe();
+    this.quitarMedia?.();
   }
+
+  // ══════════ Datos ══════════
 
   onBusquedaCambiada(event: Event): void {
-    const valor = (event.target as HTMLInputElement).value;
-    this.busqueda$.next(valor);
+    this.busqueda$.next((event.target as HTMLInputElement).value);
   }
 
-  cargarCotizaciones(page: number): void {
+  cargar(): void {
     this.cargando = true;
     this.error = '';
-
     const telefono = this.telefonoBusqueda.trim() || undefined;
 
-    this.cotizacionService.listar(telefono, page).subscribe({
+    this.cotizacionService.listar(telefono, 0, TAM_PAGINA).subscribe({
       next: (data) => {
-        this.pagina = data;
+        this.cotizaciones = data.content;
+        this.totalElementos = data.totalElements;
+        this.pagina = data.number;
+        this.ultima = data.last;
         this.cargando = false;
+        this.recalcular();
+        if (this.esDesktop) this.seleccionarPorDefecto(true);
       },
       error: () => {
         this.error = 'No se pudieron cargar las cotizaciones. ¿Está corriendo el backend?';
@@ -74,29 +173,274 @@ export class HistorialComponent implements OnInit, OnDestroy {
     });
   }
 
-  paginaAnterior(): void {
-    if (this.pagina && !this.pagina.first) {
-      this.cargarCotizaciones(this.pagina.number - 1);
-    }
-  }
-
-  paginaSiguiente(): void {
-    if (this.pagina && !this.pagina.last) {
-      this.cargarCotizaciones(this.pagina.number + 1);
-    }
-  }
-
-  verDetalle(id: number): void {
-    this.router.navigate(['/historial', id]);
-  }
-
-  formatearFecha(fechaIso: string): string {
-    if (!fechaIso) return '';
-    const fecha = new Date(fechaIso);
-    return fecha.toLocaleDateString('es-PE', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
+  cargarMas(): void {
+    if (this.ultima || this.cargandoMas) return;
+    this.cargandoMas = true;
+    const telefono = this.telefonoBusqueda.trim() || undefined;
+    this.cotizacionService.listar(telefono, this.pagina + 1, TAM_PAGINA).subscribe({
+      next: (data) => {
+        const ids = new Set(this.cotizaciones.map(c => c.id));
+        this.cotizaciones = [...this.cotizaciones, ...data.content.filter(c => !ids.has(c.id))];
+        this.pagina = data.number;
+        this.ultima = data.last;
+        this.cargandoMas = false;
+        this.recalcular();
+      },
+      error: () => {
+        this.error = 'No se pudieron cargar las cotizaciones. ¿Está corriendo el backend?';
+        this.cargandoMas = false;
+      }
     });
+  }
+
+  // ══════════ Filtros ══════════
+
+  elegirFiltro(f: Filtro): void {
+    this.filtro = f;
+    this.recalcular();
+  }
+
+  /** Tocar un día filtra la agenda a ese día; volver a tocarlo lo quita. */
+  elegirDia(iso: string): void {
+    this.diaSeleccionado = this.diaSeleccionado === iso ? null : iso;
+    this.recalcular();
+  }
+
+  moverSemana(delta: number): void {
+    this.semanaInicio = sumarDias(this.semanaInicio, delta * 7);
+    this.recalcular();
+  }
+
+  irAHoy(): void {
+    this.semanaInicio = inicioSemana(hoy());
+    this.diaSeleccionado = null;
+    this.recalcular();
+  }
+
+  get semanaEsActual(): boolean {
+    return isoLocal(this.semanaInicio) === isoLocal(inicioSemana(hoy()));
+  }
+
+  get tituloSemana(): string {
+    const fin = sumarDias(this.semanaInicio, 6);
+    const a = this.semanaInicio;
+    const mes = MESES_LARGOS[a.getMonth()];
+    if (a.getMonth() === fin.getMonth()) return `${mes.charAt(0).toUpperCase()}${mes.slice(1)} ${a.getFullYear()}`;
+    const mesFin = MESES_LARGOS[fin.getMonth()];
+    return `${mes.charAt(0).toUpperCase()}${mes.slice(1, 3)} – ${mesFin.slice(0, 3)} ${fin.getFullYear()}`;
+  }
+
+  /** Hay un filtro que acota la lista. */
+  get filtrando(): boolean {
+    return this.filtro !== 'TODAS' || !!this.diaSeleccionado || !!this.telefonoBusqueda.trim();
+  }
+
+  get resumen(): string {
+    if (this.cargando && this.cotizaciones.length === 0) return 'Cargando tu agenda…';
+    const partes: string[] = [];
+    const p = this.conteo.ENVIADA;
+    partes.push(p === 0 ? 'Nada pendiente de respuesta'
+      : `${p} ${p === 1 ? 'pendiente' : 'pendientes'} de respuesta`);
+    if (this.eventosSemana > 0) {
+      partes.push(`${this.eventosSemana} ${this.eventosSemana === 1 ? 'evento' : 'eventos'} esta semana`);
+    }
+    return partes.join(' · ');
+  }
+
+  private recalcular(): void {
+    const hoyD = hoy();
+    const todas = this.cotizaciones;
+
+    const conteo: Record<Filtro, number> = { TODAS: todas.length, BORRADOR: 0, ENVIADA: 0, ACEPTADA: 0, RECHAZADA: 0 };
+    todas.forEach(c => conteo[c.estado]++);
+    this.conteo = conteo;
+
+    // Pendientes: el evento más cercano primero (los vencidos también piden respuesta).
+    this.pendientes = todas
+      .filter(c => c.estado === 'ENVIADA')
+      .sort((a, b) => (a.fechaEvento || '').localeCompare(b.fechaEvento || ''));
+
+    // Semana: cuántos eventos (no rechazados) cae cada día.
+    const porDia = new Map<string, CotizacionSummaryResponse[]>();
+    todas.forEach(c => {
+      if (!c.fechaEvento) return;
+      const k = c.fechaEvento.slice(0, 10);
+      porDia.set(k, [...(porDia.get(k) ?? []), c]);
+    });
+    this.semana = Array.from({ length: 7 }, (_, i) => {
+      const d = sumarDias(this.semanaInicio, i);
+      const iso = isoLocal(d);
+      const lista = (porDia.get(iso) ?? []).filter(c => c.estado !== 'RECHAZADA');
+      const tono: DiaSemana['tono'] = lista.length === 0 ? null
+        : lista.some(c => c.estado === 'ENVIADA') ? 'pend'
+        : lista.some(c => c.estado === 'ACEPTADA') ? 'ok' : 'neutro';
+      return { iso, inicial: DIAS_INICIAL[d.getDay()], numero: d.getDate(), esHoy: diasEntre(hoyD, d) === 0, cantidad: lista.length, tono };
+    });
+    const inicioHoy = inicioSemana(hoyD);
+    this.eventosSemana = todas.filter(c => {
+      const d = parseFecha(c.fechaEvento);
+      if (!d || c.estado === 'RECHAZADA') return false;
+      const n = diasEntre(inicioHoy, d);
+      return n >= 0 && n < 7;
+    }).length;
+
+    // Lista principal.
+    let lista = this.filtro === 'TODAS' ? todas : todas.filter(c => c.estado === this.filtro);
+    if (this.diaSeleccionado) lista = lista.filter(c => (c.fechaEvento || '').startsWith(this.diaSeleccionado!));
+
+    const futuras = lista.filter(c => { const d = parseFecha(c.fechaEvento); return !d || diasEntre(hoyD, d) >= 0; });
+    const viejas = lista.filter(c => { const d = parseFecha(c.fechaEvento); return !!d && diasEntre(hoyD, d) < 0; });
+
+    this.proximos = this.agrupar(futuras, 1);
+    this.pasados = this.agrupar(viejas, -1);
+    this.cantidadPasados = viejas.length;
+  }
+
+  /** Pasados abiertos si se pidió, si se está filtrando o si no hay nada por delante. */
+  get verPasados(): boolean {
+    return this.pasadosAbiertos || this.filtrando || this.proximos.length === 0;
+  }
+
+  private agrupar(lista: CotizacionSummaryResponse[], orden: 1 | -1): GrupoDia[] {
+    const mapa = new Map<string, CotizacionSummaryResponse[]>();
+    lista.forEach(c => {
+      const k = (c.fechaEvento || '').slice(0, 10);
+      mapa.set(k, [...(mapa.get(k) ?? []), c]);
+    });
+    return [...mapa.entries()]
+      .sort(([a], [b]) => orden * a.localeCompare(b))
+      .map(([iso, items]) => {
+        const etiqueta = etiquetaDia(iso);
+        const especial = ['Hoy', 'Mañana', 'Ayer'].includes(etiqueta);
+        return {
+          iso,
+          etiqueta,
+          detalle: especial ? fechaCorta(iso) : relativo(iso),
+          items: items.sort((a, b) => b.id - a.id),
+          esHoy: etiqueta === 'Hoy',
+        };
+      });
+  }
+
+  // ══════════ Selección (desktop) y navegación ══════════
+
+  abrir(c: CotizacionSummaryResponse): void {
+    if (this.esDesktop) {
+      this.seleccionar(c.id);
+    } else {
+      this.router.navigate(['/historial', c.id]);
+    }
+  }
+
+  private seleccionarPorDefecto(conservar = false): void {
+    if (conservar && this.seleccionadaId != null && this.cotizaciones.some(c => c.id === this.seleccionadaId)) return;
+    const primera = this.pendientes[0] ?? this.proximos[0]?.items[0] ?? this.pasados[0]?.items[0];
+    if (primera) this.seleccionar(primera.id);
+    else { this.seleccionadaId = null; this.preview = null; }
+  }
+
+  seleccionar(id: number): void {
+    if (this.seleccionadaId === id && this.preview?.id === id) return;
+    this.seleccionadaId = id;
+    this.cargandoPreview = true;
+    this.errorPreview = '';
+    this.previewSub?.unsubscribe();
+    this.previewSub = this.cotizacionService.buscarPorId(id).subscribe({
+      next: (data) => {
+        this.preview = data;
+        this.cargandoPreview = false;
+      },
+      error: () => {
+        this.errorPreview = 'No se pudo cargar la cotización.';
+        this.cargandoPreview = false;
+      }
+    });
+  }
+
+  /** ↑/↓ recorren la lista (desktop): mueven el foco y la selección. */
+  onListaKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const filas = Array.from(this.host.querySelectorAll<HTMLButtonElement>('[data-row-id]'));
+    const i = filas.indexOf(document.activeElement as HTMLButtonElement);
+    if (i < 0) return;
+    event.preventDefault();
+    const sig = filas[event.key === 'ArrowDown' ? Math.min(filas.length - 1, i + 1) : Math.max(0, i - 1)];
+    sig.focus();
+    if (this.esDesktop) this.seleccionar(Number(sig.dataset['rowId']));
+  }
+
+  nuevaParaDia(iso: string): void {
+    this.router.navigate(['/cotizacion'], { queryParams: { fecha: iso } });
+  }
+
+  // ══════════ Acciones rápidas ══════════
+
+  siguientes(estado: EstadoCotizacion): EstadoCotizacion[] {
+    return SIGUIENTES[estado];
+  }
+
+  editable(estado: EstadoCotizacion): boolean {
+    return esEditable(estado);
+  }
+
+  cambiarEstado(c: { id: number }, estado: EstadoCotizacion, fila?: SwipeRowDirective): void {
+    if (this.ocupadoId != null) return;
+    this.ocupadoId = c.id;
+    this.cotizacionService.cambiarEstado(c.id, estado).subscribe({
+      next: (res) => {
+        this.ocupadoId = null;
+        fila?.cerrar();
+        this.cotizaciones = this.cotizaciones.map(x => x.id === res.id ? { ...x, estado: res.estado, total: res.total } : x);
+        if (this.preview?.id === res.id) this.preview = res;
+        this.recalcular();
+        this.toast.mostrar(`${res.numeroCotizacion} · ${ETIQUETA_ESTADO[res.estado].toLowerCase()}`);
+      },
+      error: () => {
+        this.ocupadoId = null;
+        fila?.cerrar();
+        this.toast.mostrar('No se pudo cambiar el estado.', 'error', 3600);
+      }
+    });
+  }
+
+  descargarPdf(c: { id: number; numeroCotizacion: string }, fila?: SwipeRowDirective): void {
+    if (this.ocupadoId != null) return;
+    this.ocupadoId = c.id;
+    fila?.cerrar();
+    const aviso = this.toast.enCurso(`Generando PDF de ${c.numeroCotizacion}…`);
+    this.cotizacionService.descargarPdf(c.id).subscribe({
+      next: (blob) => {
+        guardarBlob(blob, `Cotizacion-${c.numeroCotizacion}.pdf`);
+        this.ocupadoId = null;
+        this.toast.actualizar(aviso, 'PDF descargado');
+      },
+      error: () => {
+        this.ocupadoId = null;
+        this.toast.actualizar(aviso, 'No se pudo descargar el PDF.', 'error', 3600);
+      }
+    });
+  }
+
+  editar(id: number): void {
+    this.router.navigate(['/cotizacion', id]);
+  }
+
+  // ══════════ Formato ══════════
+
+  etiqueta(e: EstadoCotizacion): string { return ETIQUETA_ESTADO[e]; }
+  tel(t: string): string { return telefonoLegible(t); }
+  wa(t: string): string | null { return enlaceWhatsapp(t); }
+  corta(iso: string): string { return fechaCorta(iso); }
+  larga(iso: string): string { return fechaLarga(iso, 'auto'); }
+  rel(iso: string): string { return relativo(iso); }
+
+  /** Días al evento (negativo si ya pasó), para el tono de las tarjetas pendientes. */
+  dias(iso: string): number {
+    const d = parseFecha(iso);
+    return d ? diasEntre(hoy(), d) : 0;
+  }
+
+  get etiquetaDiaSel(): string {
+    return this.diaSeleccionado ? fechaLarga(this.diaSeleccionado, false) : '';
   }
 }

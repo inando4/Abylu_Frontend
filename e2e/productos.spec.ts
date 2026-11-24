@@ -127,6 +127,8 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await entrarComoInvitado(page);
 
     const fila = page.locator('.prod-row', { hasText: 'Nachos con Queso Demo' });
+    // Desactivar vive en las acciones de la fila (swipe en móvil, o el botón «⋯»).
+    await fila.getByRole('button', { name: 'Acciones de Nachos con Queso Demo' }).click();
     await fila.getByRole('button', { name: 'Desactivar Nachos con Queso Demo' }).click();
 
     // Confirmación (soft delete, reversible).

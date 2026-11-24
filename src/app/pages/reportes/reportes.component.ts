@@ -1,5 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
 import { HeaderComponent } from '../../components/header/header.component';
 import { AnaliticaService } from '../../core/services';
@@ -47,12 +47,21 @@ export class ReportesComponent implements OnInit {
 
   private analiticaService = inject(AnaliticaService);
   private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
+  private browser = isPlatformBrowser(inject(PLATFORM_ID));
+
+  /** Desktop: hay sitio para mostrar el detalle de cada tarjeta sin desplegarla. */
+  esDesktop = false;
 
   resumen: AnaliticaResumen | null = null;
   cargando = false;
   error = '';
 
   presetActivo: PresetPeriodo = 'anio';
+  /** Tarjeta resumen desplegada (una a la vez, como en Salud). */
+  abierta: 'ticket' | 'conversion' | 'potencial' | 'antelacion' | null = null;
+  /** Top de productos completo o solo los tres primeros. */
+  topCompleto = false;
   modoComparacion: ModoComparacion = 'anio';
   sinSalidaOpen = false;
 
@@ -68,6 +77,13 @@ export class ReportesComponent implements OnInit {
   porAnio = false;
 
   ngOnInit(): void {
+    if (this.browser) {
+      const mq = window.matchMedia('(min-width: 1024px)');
+      this.esDesktop = mq.matches;
+      const alCambiar = () => this.esDesktop = mq.matches;
+      mq.addEventListener('change', alCambiar);
+      this.destroyRef.onDestroy(() => mq.removeEventListener('change', alCambiar));
+    }
     this.aplicarPreset('anio');
   }
 
@@ -248,6 +264,57 @@ export class ReportesComponent implements OnInit {
   }
 
   get baseY(): number { return BASE_Y; }
+
+  toggle(k: 'ticket' | 'conversion' | 'potencial' | 'antelacion'): void {
+    if (this.esDesktop) return;
+    this.abierta = this.abierta === k ? null : k;
+  }
+
+  mostrar(k: 'ticket' | 'conversion' | 'potencial' | 'antelacion'): boolean {
+    return this.esDesktop || this.abierta === k;
+  }
+
+  /** Diferencia de conversión en puntos porcentuales frente al periodo comparado. */
+  get deltaConversionPts(): number | null {
+    const actual = this.resumen?.conversion.tasaAceptacion;
+    const antes = this.comparado?.tasaAceptacion;
+    if (actual == null || antes == null) return null;
+    return Math.round((actual - antes) * 100);
+  }
+
+  formatearPts(pts: number | null): string {
+    if (pts == null) return '—';
+    if (pts === 0) return '0 pts';
+    return pts > 0 ? `+${pts} pts` : `−${Math.abs(pts)} pts`;
+  }
+
+  claseNum(n: number | null): string {
+    if (n == null) return 'flat';
+    return n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
+  }
+
+  /** Arco del anillo de conversión (circunferencia de r=15.9 ≈ 100). */
+  get arcoConversion(): string {
+    const t = this.resumen?.conversion.tasaAceptacion ?? 0;
+    return `${Math.round(t * 100)} 100`;
+  }
+
+  /** Porcentaje de cada estado en la barra apilada de conversión. */
+  pctEstado(n: number): number {
+    const c = this.resumen?.conversion;
+    if (!c) return 0;
+    const total = c.aceptadas + c.rechazadas + c.enviadas + c.borradores;
+    return total > 0 ? (n / total) * 100 : 0;
+  }
+
+  get topVisible() {
+    const top = this.resumen?.topProductos ?? [];
+    return this.topCompleto ? top : top.slice(0, 3);
+  }
+
+  irPendientes(): void {
+    this.router.navigate(['/historial']);
+  }
 
   // ══════════ Navegación ══════════
 

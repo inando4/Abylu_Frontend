@@ -1,14 +1,82 @@
 /* Productos · catálogo agrupado por categoría, sheet de formulario estilo iOS. */
 
-.btn-nuevo { flex-shrink: 0; gap: 6px; margin-top: 6px; }
+.nav-new-lbl { display: none; }
 .prod-search { margin-top: 16px; }
 .catalog-meta { margin: 12px 16px 0; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* ── Filas ── */
-.prod-row { gap: 12px; padding-top: 14px; padding-bottom: 14px; }
-.prod-main { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
-.prod-name { font-weight: 500; line-height: 1.3; letter-spacing: -0.012em; overflow-wrap: anywhere; }
-.prod-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Fila estilo Ajustes: tocar edita; deslizar (o ⋯) revela «Desactivar». */
+.prod-row + .prod-row::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 70px;
+  right: 0;
+  height: var(--hairline);
+  background: var(--separator);
+  pointer-events: none;
+}
+.swipe-fg { display: flex; align-items: stretch; }
+.prod-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  min-height: 64px;
+  padding: 12px 4px 12px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.prod-main:active { background: var(--fill); }
+.prod-main:focus-visible { outline-offset: -3px; border-radius: 14px; }
+.prod-main .chev { margin-left: 4px; }
+.prod-ava {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--fill-quiet);
+  box-shadow: inset 0 0 0 0.5px rgba(64, 44, 52, 0.08);
+  font-size: 21px;
+  line-height: 1;
+}
+.prod-ava.is-off { filter: grayscale(0.8); opacity: 0.6; }
+.prod-text { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.prod-name { font-size: 16px; font-weight: 500; line-height: 1.3; letter-spacing: -0.012em; overflow-wrap: anywhere; }
+.prod-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.prod-more {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  margin-right: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.prod-more:active { background: var(--fill); }
+.swipe-row.is-open .prod-more { background: transparent; }
+.prod-more[aria-expanded="true"] { color: var(--accent-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .prod-main:hover { background: color-mix(in srgb, var(--fill) 40%, transparent); }
+  .prod-more:hover { background: var(--fill-quiet); color: var(--ink); }
+  /* Con ratón, «⋯» aparece al pasar por la fila o al llegar con el teclado. */
+  .prod-more { opacity: 0; transition: opacity 120ms ease, background-color 120ms ease; }
+  .prod-row:hover .prod-more, .prod-row:focus-within .prod-more, .prod-more[aria-expanded="true"] { opacity: 1; }
+}
+.prod-row.inactiva { gap: 12px; padding-top: 12px; padding-bottom: 12px; }
+
 .chip {
   padding: 3px 9px;
   border-radius: 999px;
@@ -23,13 +91,6 @@
 .chip-precio { background: var(--peach-soft); box-shadow: inset 0 0 0 0.5px rgba(158, 66, 32, 0.14); color: var(--coral-ink); font-weight: 600; }
 .chip-cat { background: var(--neutral-soft); color: var(--ink); }
 .sin-precio { font-size: 13px; font-style: italic; color: var(--ink-2); }
-.prod-actions { display: flex; gap: 8px; }
-.prod-actions .icon-btn { width: 34px; height: 34px; background: var(--fill-quiet); box-shadow: inset 0 0 0 0.5px rgba(64, 44, 52, 0.1); }
-@media (hover: hover) and (pointer: fine) {
-  .icon-btn--warn:hover { background: var(--peach-soft); color: var(--coral-ink); }
-}
-
-/* ── Desactivados ── */
 .toggle-desactivados { gap: 12px; font-weight: 500; }
 .td-ico {
   display: grid;
@@ -125,12 +186,16 @@
 .escala-arrow { padding-top: 14px; color: var(--ink-3); }
 
 /* ── Desktop: catálogo a dos columnas (cada categoría no se parte) ── */
-@media (min-width: 1100px) {
-  .prod-search { max-width: 560px; }
-  .catalog { columns: 2; column-gap: 32px; padding-top: 32px; }
-  .catalog > * { break-inside: avoid; }
-  /* En columnas el margen superior se trunca al saltar de columna: se usa el inferior. */
-  .catalog > .group-block { margin-top: 0; margin-bottom: 32px; }
+@media (min-width: 1024px) {
+  .prod-screen { max-width: 1120px; }
+  .nav-new { padding: 0 16px; background: var(--accent-soft); font-size: 15px; font-weight: 600; min-height: 38px; }
+  .nav-new-lbl { display: inline; }
+  .prod-tools { display: flex; align-items: center; gap: 20px; margin-top: 16px; }
+  .prod-search { flex: 0 1 420px; margin-top: 0; }
+  .catalog-meta { margin: 0; }
+  .catalog { columns: 2 400px; column-gap: 28px; padding-top: 28px; }
+  .catalog > .cat { break-inside: avoid; margin-top: 0; margin-bottom: 28px; }
+  .off-block { max-width: calc(50% - 14px); margin-top: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

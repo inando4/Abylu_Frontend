@@ -11,6 +11,8 @@ import {
 } from '@angular/forms';
 import { HeaderComponent } from '../../components/header/header.component';
 import { SheetDirective } from '../../shared/ui/sheet.directive';
+import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
+import { emojiProducto } from '../../shared/ui/emoji';
 import { ProductoService } from '../../core/services';
 import { CrearProductoRequest, ProductoGestion } from '../../shared/models';
 
@@ -45,7 +47,7 @@ function cantidadesUnicas(control: AbstractControl): ValidationErrors | null {
  */
 @Component({
   selector: 'app-productos',
-  imports: [CommonModule, ReactiveFormsModule, HeaderComponent, SheetDirective],
+  imports: [CommonModule, ReactiveFormsModule, HeaderComponent, SheetDirective, SwipeRowDirective],
   templateUrl: './productos.component.html',
   styleUrl: './productos.component.css'
 })
@@ -156,6 +158,10 @@ export class ProductosComponent implements OnInit {
 
   limpiarBusqueda(): void {
     this.busqueda = '';
+  }
+
+  emoji(p: ProductoGestion): string {
+    return emojiProducto(p);
   }
 
   /** Mismo formato de categoría que usa el picker de cotización. */
