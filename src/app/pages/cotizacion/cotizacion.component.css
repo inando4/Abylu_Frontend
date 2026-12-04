@@ -590,3 +590,16 @@
   .dchip:active, .esc:active, .it-del:active, .bar-draft:active:not(:disabled) { transform: none; }
   .meter i { transition: none; }
 }
+
+/* De dónde sale el precio de un ítem del catálogo. */
+.it-origen { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 13px; color: var(--ink-2); }
+.it-origen.is-manual { color: var(--coral-ink); }
+.it-origen-btn {
+  min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-ink);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+/* Descripción del ítem a medida: varias líneas en vez de cortarse. */
+textarea.it-name-input { resize: none; overflow: hidden; field-sizing: content; min-height: 0; line-height: 1.3; }
+.add-row:disabled { opacity: 0.45; cursor: not-allowed; }
+.esc:disabled { opacity: 0.45; }

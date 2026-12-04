@@ -102,7 +102,7 @@
              (input)="onBusquedaCambiada($event)" />
     </div>
 
-    <div class="chip-row ag-filtros" role="group" aria-label="Filtrar por estado">
+    <div class="chip-row chip-row--fade ag-filtros" role="group" aria-label="Filtrar por estado">
       @for (f of filtros; track f.id) {
         <button type="button" class="fchip"
                 [class.on]="filtro === f.id"
@@ -297,7 +297,7 @@
               </button>
             } @else if (telefonoBusqueda) {
               <span class="empty-title">Sin cotizaciones</span>
-              <span class="empty-sub">Nadie con el teléfono «{{ textoBusqueda }}». Prueba solo con los últimos dígitos.</span>
+              <span class="empty-sub">Ningún teléfono contiene «{{ textoBusqueda }}». Revisa los dígitos o busca solo una parte del número.</span>
             } @else if (filtro !== 'TODAS') {
               <span class="empty-title">Nada por aquí</span>
               <span class="empty-sub">No hay cotizaciones con ese estado.</span>

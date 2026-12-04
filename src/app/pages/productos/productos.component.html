@@ -245,7 +245,7 @@
           <div class="group">
             <div class="cell field">
               <label class="field-label" for="prod-nombre">Nombre <span class="req">*</span></label>
-              <input id="prod-nombre" class="field-input" type="text"
+              <input id="prod-nombre" class="field-input" type="text" maxlength="255"
                      placeholder="Ej. Estación de nachos"
                      formControlName="nombre" />
             </div>
@@ -273,8 +273,8 @@
             }
           </div>
 
-          @if (form.get('nombre')?.touched && form.get('nombre')?.invalid) {
-            <div class="form-error">El nombre es obligatorio.</div>
+          @if (errorNombre; as e) {
+            <div class="form-error" role="alert">{{ e }}</div>
           }
           @if (esIlimitado && form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid) {
             <div class="form-error">El precio fijo debe ser mayor a 0.</div>

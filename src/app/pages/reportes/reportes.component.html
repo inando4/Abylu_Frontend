@@ -81,6 +81,23 @@
   @if (!cargando && resumen) {
     <div class="rep-body">
 
+      <!-- ══════════ En corto (móvil): las tres respuestas que más se buscan ══════════ -->
+      @if (hayDatos) {
+        <section class="group rep-corto" aria-label="En corto">
+          <a class="cell corto-row" href="#sec-top" (click)="irA($event, 'sec-top')">
+            <span class="corto-lbl">Lo más vendido</span>
+            <span class="corto-val">{{ masVendido }}</span>
+          </a>
+          <a class="cell corto-row" href="#sec-clientes" (click)="irA($event, 'sec-clientes')">
+            <span class="corto-lbl">Clientes que repiten</span>
+            <span class="corto-val">
+              @if (resumen.clientesRecurrentes.length === 0) { Ninguno aún }
+              @else { {{ resumen.clientesRecurrentes.length }} {{ resumen.clientesRecurrentes.length === 1 ? 'cliente' : 'clientes' }} }
+            </span>
+          </a>
+        </section>
+      }
+
       <!-- ══════════ Resumen (tarjetas tipo Salud) ══════════ -->
       <section class="hgrid" aria-label="Resumen del periodo">
 
@@ -149,7 +166,7 @@
               </div>
             }
           }
-          @if (resumen.periodoEnCurso) {
+          @if (resumen.periodoEnCurso && hayDatos && comparado) {
             <p class="hcard-note">Este periodo aún no termina, así que la comparación va en desventaja.</p>
           }
         </article>

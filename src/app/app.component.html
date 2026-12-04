@@ -4,9 +4,10 @@
   Splash y login no la llevan.
 -->
 @if (conShell) {
+  <a class="skip-link" href="#contenido" (click)="saltarAlContenido($event)">Saltar al contenido</a>
   <app-shell [url]="url()" />
 }
-<div class="app-main" [class.has-shell]="conShell">
+<div class="app-main" id="contenido" tabindex="-1" [class.has-shell]="conShell">
   <router-outlet />
 </div>
 <app-toast-host />

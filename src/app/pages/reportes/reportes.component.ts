@@ -322,6 +322,23 @@ export class ReportesComponent implements OnInit {
   /** Salta al historial ya filtrado por ese cliente. */
   tel(t: string): string { return telefonoLegible(t); }
 
+  /** Nombre del producto con más ingreso en el periodo (o «—»). */
+  get masVendido(): string {
+    const top = this.resumen?.topProductos ?? [];
+    return top.length > 0 ? top[0].nombre : '—';
+  }
+
+  /** Atajo de «En corto»: baja a la sección (con el foco en su título). */
+  irA(event: Event, id: string): void {
+    event.preventDefault();
+    const titulo = document.getElementById(id);
+    if (!titulo) return;
+    const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    titulo.closest('section')?.scrollIntoView({ block: 'start', behavior: reducido ? 'auto' : 'smooth' });
+    titulo.setAttribute('tabindex', '-1');
+    titulo.focus({ preventScroll: true });
+  }
+
   verCliente(telefono: string): void {
     this.router.navigate(['/historial'], { queryParams: { telefono } });
   }

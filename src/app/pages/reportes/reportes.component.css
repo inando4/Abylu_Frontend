@@ -321,3 +321,10 @@
   .chev-rot, .hcard-chev, .ring-fg { transition: none; }
 }
 .cli-vacio { margin: 0; font-size: 15px; color: var(--ink-2); }
+
+/* «En corto»: lo más vendido y los clientes que repiten, arriba (solo móvil). */
+.rep-corto { display: flex; flex-direction: column; margin-bottom: 16px; }
+.corto-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; }
+.corto-lbl { flex-shrink: 0; color: var(--ink-2); }
+.corto-val { min-width: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+@media (min-width: 1024px) { .rep-corto { display: none; } }

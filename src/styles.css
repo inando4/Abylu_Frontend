@@ -66,8 +66,8 @@
   --neutral-soft: #F0ECEB;
 
   /* Materiales (solo barras y hojas) */
-  --material: rgba(244, 241, 240, 0.8);
-  --material-thick: rgba(255, 255, 255, 0.84);
+  --material: rgba(244, 241, 240, 0.92);
+  --material-thick: rgba(255, 255, 255, 0.92);
   --glass-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 0.5px rgba(64, 44, 52, 0.09);
   --scrim: rgba(32, 16, 24, 0.26);
 
@@ -1027,6 +1027,31 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
   scroll-padding-inline: var(--gutter);
 }
 .chip-row::-webkit-scrollbar { display: none; }
+/* Filas que se deslizan: el borde derecho se desvanece para insinuar que hay más. */
+.chip-row--fade {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+@media (min-width: 1024px) {
+  .chip-row--fade { -webkit-mask-image: none; mask-image: none; }
+}
+
+/* Saltar al contenido: visible solo al llegar con el teclado. */
+.skip-link {
+  position: fixed;
+  z-index: 300;
+  top: 8px;
+  left: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-160%);
+}
+.skip-link:focus-visible { transform: none; outline-color: #fff; }
 .fchip {
   display: inline-flex;
   align-items: center;
@@ -1185,6 +1210,9 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
 .toast-spin { width: 16px; height: 16px; color: #fff; }
 .toast-txt { min-width: 0; overflow-wrap: anywhere; }
 .toast.has-action { pointer-events: auto; padding-right: 6px; }
+/* Con un diálogo abierto los avisos se apartan: no tapan lo que se está confirmando. */
+.toast-stack { transition: opacity 160ms ease; }
+html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
 .toast-act {
   flex: none;
   min-height: 36px;
@@ -1244,3 +1272,4 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
   .picker-row:active:not(:disabled) .pr-add { transform: none; }
   .sk { animation: none; }
 }
+#contenido:focus { outline: none; }

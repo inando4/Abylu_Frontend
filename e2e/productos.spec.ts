@@ -143,7 +143,7 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
 
     // Ya no aparece en el picker de cotización.
     await page.goto('/cotizacion');
-    await page.getByRole('button', { name: 'Agregar carrito' }).click();
+    await page.getByRole('button', { name: 'Agregar del catálogo' }).click();
     await expect(page.getByText('Nachos con Queso Demo')).toBeHidden();
 
     // Reactivar lo devuelve al catálogo con sus escalas.

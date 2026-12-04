@@ -3,6 +3,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import {
   AbstractControl,
   FormArray,
+  FormControl,
   FormBuilder,
   FormGroup,
   ReactiveFormsModule,
@@ -14,6 +15,7 @@ import { SheetDirective } from '../../shared/ui/sheet.directive';
 import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
 import { emojiProducto } from '../../shared/ui/emoji';
 import { ToastService } from '../../shared/ui/toast.service';
+import { ConfirmService } from '../../shared/ui/confirm.service';
 import { formatCategoria } from '../../shared/ui/texto';
 import { ProductoService } from '../../core/services';
 import { CrearProductoRequest, ProductoGestion } from '../../shared/models';
@@ -58,6 +60,7 @@ export class ProductosComponent implements OnInit {
   private productoService = inject(ProductoService);
   private fb = inject(FormBuilder);
   private toast = inject(ToastService);
+  private confirm = inject(ConfirmService);
   private host: HTMLElement = inject(ElementRef).nativeElement;
   private browser = isPlatformBrowser(inject(PLATFORM_ID));
 
@@ -79,7 +82,7 @@ export class ProductosComponent implements OnInit {
   errorGuardar = '';
 
   form: FormGroup = this.fb.group({
-    nombre: ['', Validators.required],
+    nombre: ['', [Validators.required, Validators.maxLength(255), (c: AbstractControl) => this.nombreUnico(c)]],
     precioUnitario: [0, [Validators.required, Validators.min(0)]],
     categoria: ['', Validators.required],
     escalas: this.fb.array([], cantidadesUnicas),
@@ -230,10 +233,36 @@ export class ProductosComponent implements OnInit {
     this.sheetOpen = true;
   }
 
-  cerrarSheet(): void {
-    if (!this.guardando) {
-      this.sheetOpen = false;
+  /** Ya hay otro producto (activo o desactivado) con ese nombre: se confundirían en la lista. */
+  private nombreUnico(c: AbstractControl): ValidationErrors | null {
+    const nombre = String((c as FormControl<string>).value ?? '').trim().toLowerCase();
+    if (!nombre) return null;
+    const choca = this.productos.some(p => p.id !== this.editando?.id && p.nombre.trim().toLowerCase() === nombre);
+    return choca ? { duplicado: true } : null;
+  }
+
+  get errorNombre(): string | null {
+    const c = this.form.get('nombre')!;
+    if (!c.invalid || !(c.touched || c.dirty)) return null;
+    if (c.hasError('duplicado')) return 'Ya hay un producto con ese nombre (revisa también los desactivados).';
+    if (c.hasError('maxlength')) return 'El nombre admite como máximo 255 caracteres.';
+    return 'El nombre es obligatorio.';
+  }
+
+  /** Con datos escritos, cerrar (Cancelar, Atrás, Esc o el gesto) pregunta antes de descartar. */
+  async cerrarSheet(): Promise<void> {
+    if (this.guardando) return;
+    if (this.form.dirty) {
+      const descartar = await this.confirm.pedir({
+        titulo: '¿Descartar los cambios?',
+        texto: this.editando ? 'Lo que cambiaste en este producto no se guardará.' : 'El producto no se creará.',
+        confirmar: 'Descartar',
+        cancelar: 'Seguir editando',
+        tono: 'peligro',
+      });
+      if (!descartar || this.guardando) return;
     }
+    this.sheetOpen = false;
   }
 
   private crearGrupoEscala(cantidad: number | null = null, precioTotal: number | null = null): FormGroup {
@@ -245,10 +274,12 @@ export class ProductosComponent implements OnInit {
 
   agregarEscala(): void {
     this.escalas.push(this.crearGrupoEscala());
+    this.form.markAsDirty();
   }
 
   quitarEscala(index: number): void {
     this.escalas.removeAt(index);
+    this.form.markAsDirty();
   }
 
   guardar(): void {

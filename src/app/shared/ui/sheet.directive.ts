@@ -154,18 +154,31 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     if (actual >= this.entrada) return;
     this.entrada = 0;
     this.zone.run(() => this.sheetDismiss.emit());
-    // El componente no lo cerró (p. ej. guardando): recupera su entrada para el próximo Atrás.
-    setTimeout(() => { if (this.el.isConnected && !this.entrada) this.ocuparEntrada(); });
+    // El componente no lo cerró (p. ej. guardando, o pidió confirmar con otro sheet encima):
+    // si sigue arriba recupera su entrada; si no, la recupera cuando se cierre el de encima.
+    setTimeout(() => { if (this.el.isConnected && !this.entrada && this.esElDeArriba) this.ocuparEntrada(); });
   };
 
-  /** Cerrado desde la app: quita su entrada para que Atrás no quede «en vacío». */
+  /**
+   * Cerrado desde la app: quita su entrada para que Atrás no quede «en vacío». Después,
+   * el sheet que queda arriba (si lo hay y perdió la suya) vuelve a tener una.
+   */
   private liberarEntrada(): void {
     const marca = this.entrada;
     this.entrada = 0;
-    if (!marca) return;
+    const reocupar = () => {
+      const arriba = pila[pila.length - 1];
+      if (arriba && !arriba.entrada && arriba.el.isConnected) arriba.ocuparEntrada();
+    };
+    if (!marca) { setTimeout(reocupar); return; }
     setTimeout(() => {
       // Si ya se navegó a otra pantalla, la entrada quedó debajo: no se toca.
-      if (history.state?.abyluSheet === marca && !this.router.getCurrentNavigation()) history.back();
+      if (history.state?.abyluSheet === marca && !this.router.getCurrentNavigation()) {
+        window.addEventListener('popstate', () => setTimeout(reocupar), { once: true });
+        history.back();
+      } else {
+        reocupar();
+      }
     });
   }
 

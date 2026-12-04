@@ -73,6 +73,9 @@
                 Marcar como enviada
               }
             </button>
+            <button type="button" class="btn btn-plain btn-block ask-alt" [disabled]="cambiandoEstado" (click)="aceptarDesdeBorrador()">
+              El cliente ya aceptó
+            </button>
           </section>
         }
 

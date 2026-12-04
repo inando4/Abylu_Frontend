@@ -170,3 +170,4 @@
   .tile { transition-property: background-color; }
   .tile:active:not(:disabled) { transform: none; }
 }
+.ask-alt { margin-top: 4px; }

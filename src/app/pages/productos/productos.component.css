@@ -72,8 +72,6 @@
   .prod-main:hover { background: color-mix(in srgb, var(--fill) 40%, transparent); }
   .prod-more:hover { background: var(--fill-quiet); color: var(--ink); }
   /* Con ratón, «⋯» aparece al pasar por la fila o al llegar con el teclado. */
-  .prod-more { opacity: 0; transition: opacity 120ms ease, background-color 120ms ease; }
-  .prod-row:hover .prod-more, .prod-row:focus-within .prod-more, .prod-more[aria-expanded="true"] { opacity: 1; }
 }
 .prod-row.inactiva { gap: 12px; padding-top: 12px; padding-bottom: 12px; }
 

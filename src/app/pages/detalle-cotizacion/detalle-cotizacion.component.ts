@@ -9,6 +9,7 @@ import { guardarBlob } from '../../shared/ui/descarga';
 import { ETIQUETA_ESTADO, confirmarRespuesta, esEditable } from '../../shared/ui/estado';
 import { diasEntre, enlaceWhatsapp, fechaLarga, hoy, parseFecha, relativo, telefonoLegible } from '../../shared/ui/fechas';
 import { CotizacionService } from '../../core/services';
+import { concatMap } from 'rxjs/operators';
 import { CotizacionResponse, EstadoCotizacion } from '../../shared/models';
 
 /** Paso de la línea de tiempo del estado. */
@@ -89,6 +90,33 @@ export class DetalleCotizacionComponent implements OnInit {
       error: () => {
         this.error = 'No se pudo cambiar el estado.';
         this.cambiandoEstado = false;
+      }
+    });
+  }
+
+  /**
+   * El cliente aceptó una cotización que seguía en borrador (se la mandaron por otro lado):
+   * se registra en un paso, pasando por «enviada» como exige el flujo de estados.
+   */
+  async aceptarDesdeBorrador(): Promise<void> {
+    const c = this.cotizacion;
+    if (!c || c.estado !== 'BORRADOR' || this.cambiandoEstado) return;
+    if (!(await confirmarRespuesta(this.confirm, c, 'ACEPTADA'))) return;
+
+    this.cambiandoEstado = true;
+    this.error = '';
+    this.cotizacionService.cambiarEstado(c.id, 'ENVIADA').pipe(
+      concatMap(() => this.cotizacionService.cambiarEstado(c.id, 'ACEPTADA')),
+    ).subscribe({
+      next: (data) => {
+        this.cotizacion = data;
+        this.cambiandoEstado = false;
+        this.toast.mostrar(`${data.numeroCotizacion} · aceptada`);
+      },
+      error: () => {
+        this.cambiandoEstado = false;
+        this.error = 'No se pudo registrar la respuesta. Revisa el estado e inténtalo de nuevo.';
+        this.cargarCotizacion(c.id);
       }
     });
   }

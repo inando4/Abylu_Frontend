@@ -376,7 +376,7 @@
   .pend-card { flex-basis: auto; flex-direction: row; align-items: center; border-radius: 18px; }
   .pend-open {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "when total" "tel total";
+    grid-template-areas: "when total" "date total" "tel total";
     align-items: center;
     column-gap: 12px;
     flex: 1;
@@ -384,7 +384,7 @@
     padding: 10px 8px 10px 16px;
   }
   .pend-when { grid-area: when; font-size: 11px; }
-  .pend-date { display: none; }
+  .pend-date { grid-area: date; font-size: 13px; }
   .pend-tel { grid-area: tel; margin-top: 2px; font-size: 15px; }
   .pend-total { grid-area: total; font-size: 18px; letter-spacing: -0.016em; }
   .pend-actions { display: flex; gap: 6px; padding-right: 10px; border: 0; }

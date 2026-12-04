@@ -1,4 +1,4 @@
-<app-header [titulo]="modoEdicion ? ('Editar ' + numeroCotizacion) : 'Nuevo pedido'"
+<app-header [titulo]="modoEdicion ? ('Editar ' + numeroCotizacion) : 'Nueva cotización'"
             [volverA]="modoEdicion ? '/historial/' + cotizacionId : '/historial'"
             [volverLabel]="modoEdicion ? 'Detalle' : 'Agenda'"
             [soloMovil]="!modoEdicion">
@@ -47,7 +47,7 @@
         </div>
       }
       @if (items.length === 0) {
-        <div class="doc-tr doc-empty" role="row"><span role="cell">Los carritos que agregues aparecen aquí.</span></div>
+        <div class="doc-tr doc-empty" role="row"><span role="cell">Los productos que agregues aparecen aquí.</span></div>
       }
     </div>
 
@@ -68,7 +68,7 @@
 
     <footer class="doc-foot" [class.is-full]="filasPdf >= maxFilasPdf" [class.is-over]="filasPdf > maxFilasPdf">
       <span class="meter" aria-hidden="true"><i [style.width.%]="(filasPdf / maxFilasPdf) * 100"></i></span>
-      {{ filasPdf }} de {{ maxFilasPdf }} filas del PDF
+      {{ filasPdf }} de {{ maxFilasPdf }} líneas
     </footer>
   </article>
 </ng-template>
@@ -77,7 +77,7 @@
   <form class="composer" [formGroup]="cotizacionForm" (ngSubmit)="generarPdf()" novalidate>
 
     <header class="large-title cmp-title">
-      <h1>{{ modoEdicion ? ('Editar ' + numeroCotizacion) : 'Nuevo pedido' }}</h1>
+      <h1>{{ modoEdicion ? ('Editar ' + numeroCotizacion) : 'Nueva cotización' }}</h1>
       <p class="large-sub">
         {{ modoEdicion
             ? 'Cambia lo que necesites y guarda sobre la misma cotización.'
@@ -235,7 +235,7 @@
           </span>
           <div class="crow-main">
             <span class="crow-label" id="lbl-tipo">Tipo de evento</span>
-            <div class="chip-row tipo-chips" role="group" aria-labelledby="lbl-tipo">
+            <div class="chip-row chip-row--fade tipo-chips" role="group" aria-labelledby="lbl-tipo">
               @for (tipo of tiposEvento; track tipo.id) {
                 <button type="button" class="dchip"
                         [class.on]="esTipoActivo(tipo)"
@@ -251,11 +251,11 @@
       </div>
     </section>
 
-    <!-- ══════════ Carritos ══════════ -->
+    <!-- ══════════ Productos ══════════ -->
     <section class="group-block" aria-labelledby="sec-carrito">
       <div class="group-title">
-        <h2 id="sec-carrito">Carritos <span class="req">*</span></h2>
-        <span class="meta">{{ items.length }} en carrito</span>
+        <h2 id="sec-carrito">Productos <span class="req">*</span></h2>
+        <span class="meta">{{ items.length }} {{ items.length === 1 ? 'producto' : 'productos' }}</span>
       </div>
 
       <div class="group cart" formArrayName="items">
@@ -277,11 +277,12 @@
             <div class="it-body">
               <div class="it-top">
                 @if (item.get('esPersonalizado')?.value) {
-                  <input type="text" class="it-name-input"
-                         formControlName="descripcionManual"
-                         [attr.maxlength]="maxTexto"
-                         aria-label="Descripción del producto personalizado"
-                         placeholder="¿Qué incluye?" />
+                  <textarea class="it-name-input" rows="1"
+                            formControlName="descripcionManual"
+                            [attr.maxlength]="maxTexto"
+                            (input)="autoAltura($event)"
+                            aria-label="Descripción del producto a medida"
+                            placeholder="¿Qué incluye?"></textarea>
                 } @else {
                   <span class="it-name">{{ item.get('nombreProducto')?.value }}</span>
                 }
@@ -340,6 +341,15 @@
                   }
                 </div>
 
+                @if (origenPrecio(item); as origen) {
+                  <p class="it-origen" [class.is-manual]="origen.manual">
+                    {{ origen.texto }}
+                    @if (origen.manual) {
+                      <button type="button" class="it-origen-btn" (click)="usarPrecioEscala(i)">Usar escala</button>
+                    }
+                  </p>
+                }
+
                 @if (estaAbierto(item) && !item.get('esPersonalizado')?.value) {
                   <div class="it-edit">
                     @if (escalasDe(item.get('productoId')?.value).length > 0) {
@@ -383,17 +393,16 @@
           </div>
         }
 
-        <button type="button" class="cell add-row" (click)="abrirPicker()">
+        <button type="button" class="cell add-row" (click)="abrirPicker()" [disabled]="lleno">
           <svg class="add-svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="12" fill="currentColor"/>
             <path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
           </svg>
-          Agregar carrito
-          <span class="add-hint">Catálogo</span>
+          Agregar del catálogo
         </button>
         <button type="button" class="cell add-row add-row--custom"
-                (click)="agregarItemPersonalizado()"
-                aria-label="Agregar producto personalizado">
+                (click)="agregarItemPersonalizado()" [disabled]="lleno"
+                aria-label="Agregar producto a medida">
           <span class="add-pencil" aria-hidden="true">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
               <path d="M3 17.25V21h3.75l11.06-11.06-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/>
@@ -406,9 +415,14 @@
       @if (mensajeExcesoFilas; as aviso) {
         <div class="warn-banner" data-testid="aviso-filas-pdf" role="alert">{{ aviso }}</div>
       } @else if (items.length > 0) {
-        <p class="group-note filas-note" [class.is-full]="filasPdf === maxFilasPdf">
+        <p class="group-note filas-note" [class.is-full]="lleno" data-testid="nota-tope">
           <span class="meter" aria-hidden="true"><i [style.width.%]="(filasPdf / maxFilasPdf) * 100"></i></span>
-          {{ filasPdf }} de {{ maxFilasPdf }} filas del PDF@if (filasPdf === maxFilasPdf) { · ya no caben más}
+          @if (lleno) {
+            Llegaste al máximo de {{ maxFilasPdf }} por cotización
+          } @else {
+            {{ filasPdf }} de {{ maxFilasPdf }} · caben {{ maxFilasPdf - filasPdf }} más
+          }
+          @if (movilidadEnTabla) { (con descuento, la movilidad cuenta como uno) }
         </p>
       }
     </section>
@@ -444,7 +458,7 @@
       @if (verErrorAjuste('descuento')) {
         <p class="field-err ajuste-err" id="err-descuento">{{ errorDescuento }}</p>
       }
-      <p class="group-note">El descuento va en soles enteros. Con descuento, la movilidad ocupa una fila más en la tabla del PDF.</p>
+      <p class="group-note">El descuento va en soles enteros. Con descuento, la movilidad cuenta como un producto más dentro del máximo de 8.</p>
     </section>
 
     <!-- ══════════ Notas ══════════ -->
@@ -477,8 +491,6 @@
     <div class="compose-bar">
       @if (error) {
         <div class="error-banner" data-testid="error-banner">{{ error }}</div>
-      } @else if (avisarExcesoFilas && mensajeExcesoFilas) {
-        <div class="error-banner" data-testid="error-banner">{{ mensajeExcesoFilas }}</div>
       }
 
       <div class="bar-inner">
@@ -556,7 +568,7 @@
       <div class="sheet-head" data-sheet-handle>
         <span class="grabber" aria-hidden="true"></span>
         <div class="sheet-bar">
-          <h2 id="picker-title" class="sheet-title">Elige un carrito</h2>
+          <h2 id="picker-title" class="sheet-title">Catálogo</h2>
           <button type="button" class="sheet-close" (click)="cerrarPicker()" aria-label="Cerrar">
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
               <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -594,7 +606,7 @@
                 <div class="pk" [class.is-in]="idsEnCarrito.includes(p.id)">
                   <button type="button" class="cell picker-row"
                           data-testid="product-tile"
-                          [disabled]="idsEnCarrito.includes(p.id)"
+                          [disabled]="idsEnCarrito.includes(p.id) || lleno"
                           (click)="seleccionarProducto(p)">
                     <span class="pr-avatar" aria-hidden="true">{{ emojiPara(p) }}</span>
                     <span class="pr-text">
@@ -621,7 +633,7 @@
                   @if (!idsEnCarrito.includes(p.id) && escalasDe(p.id).length > 0) {
                     <div class="pk-escalas" role="group" [attr.aria-label]="'Agregar ' + p.nombre + ' con una escala'">
                       @for (e of escalasDe(p.id); track e.id) {
-                        <button type="button" class="esc"
+                        <button type="button" class="esc" [disabled]="lleno"
                                 [attr.aria-label]="'Agregar ' + p.nombre + ': ' + e.cantidad + ' por S/ ' + e.precioTotal"
                                 (click)="seleccionarProducto(p, e.cantidad)">
                           <b>{{ e.cantidad }}</b> → S/ {{ e.precioTotal | number:'1.0-2' }}
@@ -643,13 +655,22 @@
               </svg>
             </span>
             <span class="empty-title">No se encontraron productos</span>
-            <span class="empty-sub">Prueba con otro nombre o agrega un producto a medida.</span>
+            <span class="empty-sub">Prueba con otro nombre, o agrégalo a medida con su propio precio.</span>
+            @if (pickerSearch.trim()) {
+              <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="agregarDesdeBusqueda()" [disabled]="lleno">
+                Agregar «{{ pickerSearch.trim() }}» a medida
+              </button>
+            }
           </div>
         }
       </div>
       <div class="sheet-foot picker-foot">
         <span class="picker-count" aria-live="polite">
-          {{ items.length === 0 ? 'Toca un carrito para agregarlo' : (items.length === 1 ? '1 en el pedido' : items.length + ' en el pedido') }}
+          @if (lleno) {
+            Llegaste al máximo de {{ maxFilasPdf }}
+          } @else {
+            {{ items.length === 0 ? 'Toca un producto para agregarlo' : (items.length === 1 ? '1 en la cotización' : items.length + ' en la cotización') }}
+          }
         </span>
         <button type="button" class="btn btn-primary picker-done" data-testid="picker-listo" (click)="cerrarPicker()">Listo</button>
       </div>
@@ -719,7 +740,7 @@
             <strong class="kv-value">{{ larga(cotizacionForm.get('fechaEvento')?.value) }}</strong>
           </div>
           <div class="cell kv">
-            <span class="kv-label">Carritos</span>
+            <span class="kv-label">Productos</span>
             <strong class="kv-value">{{ items.length }}</strong>
           </div>
           <div class="cell kv">

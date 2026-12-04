@@ -39,6 +39,8 @@ interface DiaSemana {
 }
 
 const TAM_PAGINA = 100;
+/** Al buscar se trae todo de una vez: el backend filtra por prefijo y aquí se busca en cualquier parte. */
+const TAM_BUSQUEDA = 1000;
 
 /**
  * Agenda (/historial): las cotizaciones vistas como eventos.
@@ -98,6 +100,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
   semana: DiaSemana[] = [];
   conteo: Record<Filtro, number> = { TODAS: 0, BORRADOR: 0, ENVIADA: 0, ACEPTADA: 0, RECHAZADA: 0 };
   eventosSemana = 0;
+  /** Pendientes de respuesta en toda la agenda (para el resumen de arriba). */
+  pendientesTotal = 0;
 
   readonly filtros: { id: Filtro; label: string }[] = [
     { id: 'TODAS', label: 'Todas' },
@@ -122,8 +126,12 @@ export class HistorialComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     // Se busca por los dígitos: «987 654 321», «+51 987654321» o «987-654-321» encuentran lo mismo.
     this.subs.push(this.busqueda$.pipe(debounceTime(300), distinctUntilChanged()).subscribe(telefono => {
+      const antes = !!this.telefonoBusqueda;
       this.telefonoBusqueda = telefono;
-      this.cargar();
+      // Mientras se busca, el día elegido en la tira no acota (se busca en toda la agenda).
+      if (telefono) this.diaSeleccionado = null;
+      if (antes !== !!telefono) this.cargar();
+      else this.recalcular();
     }));
 
     // ?telefono=987654321 → llega desde «Clientes que repiten» en /reportes.
@@ -164,9 +172,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
   cargar(): void {
     this.cargando = true;
     this.error = '';
-    const telefono = this.telefonoBusqueda.trim() || undefined;
+    const tam = this.telefonoBusqueda ? TAM_BUSQUEDA : TAM_PAGINA;
 
-    this.cotizacionService.listar(telefono, 0, TAM_PAGINA).subscribe({
+    this.cotizacionService.listar(undefined, 0, tam).subscribe({
       next: (data) => {
         this.cotizaciones = data.content;
         this.totalElementos = data.totalElements;
@@ -186,8 +194,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
   cargarMas(): void {
     if (this.ultima || this.cargandoMas) return;
     this.cargandoMas = true;
-    const telefono = this.telefonoBusqueda.trim() || undefined;
-    this.cotizacionService.listar(telefono, this.pagina + 1, TAM_PAGINA).subscribe({
+    this.cotizacionService.listar(undefined, this.pagina + 1, TAM_PAGINA).subscribe({
       next: (data) => {
         const ids = new Set(this.cotizaciones.map(c => c.id));
         this.cotizaciones = [...this.cotizaciones, ...data.content.filter(c => !ids.has(c.id))];
@@ -214,6 +221,14 @@ export class HistorialComponent implements OnInit, OnDestroy {
   elegirDia(iso: string): void {
     this.diaSeleccionado = this.diaSeleccionado === iso ? null : iso;
     this.recalcular();
+  }
+
+  /** Cotizaciones cuyo teléfono contiene lo buscado (en cualquier parte del número). */
+  private get coincidentes(): CotizacionSummaryResponse[] {
+    const q = this.telefonoBusqueda;
+    if (!q) return this.cotizaciones;
+    return this.cotizaciones.filter(c => normalizarTelefono(c.clienteTelefono).includes(q)
+      || (c.clienteTelefono ?? '').replace(/\D/g, '').includes(q));
   }
 
   moverSemana(delta: number): void {
@@ -248,7 +263,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
   get resumen(): string {
     if (this.cargando && this.cotizaciones.length === 0) return 'Cargando tu agenda…';
     const partes: string[] = [];
-    const p = this.conteo.ENVIADA;
+    const p = this.pendientesTotal;
     partes.push(p === 0 ? 'Nada pendiente de respuesta'
       : `${p} ${p === 1 ? 'pendiente' : 'pendientes'} de respuesta`);
     if (this.eventosSemana > 0) {
@@ -259,11 +274,14 @@ export class HistorialComponent implements OnInit, OnDestroy {
 
   private recalcular(): void {
     const hoyD = hoy();
-    const todas = this.cotizaciones;
+    const todas = this.coincidentes;
 
-    const conteo: Record<Filtro, number> = { TODAS: todas.length, BORRADOR: 0, ENVIADA: 0, ACEPTADA: 0, RECHAZADA: 0 };
-    todas.forEach(c => conteo[c.estado]++);
+    // Los contadores de los filtros cuentan lo que la lista puede mostrar (búsqueda y día incluidos).
+    const enDia = this.diaSeleccionado ? todas.filter(c => (c.fechaEvento || '').startsWith(this.diaSeleccionado!)) : todas;
+    const conteo: Record<Filtro, number> = { TODAS: enDia.length, BORRADOR: 0, ENVIADA: 0, ACEPTADA: 0, RECHAZADA: 0 };
+    enDia.forEach(c => conteo[c.estado]++);
     this.conteo = conteo;
+    this.pendientesTotal = this.cotizaciones.filter(c => c.estado === 'ENVIADA').length;
 
     // Pendientes: el evento más cercano primero (los vencidos también piden respuesta).
     this.pendientes = todas

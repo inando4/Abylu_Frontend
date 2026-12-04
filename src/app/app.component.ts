@@ -26,6 +26,15 @@ export class AppComponent {
     { initialValue: '' },
   );
 
+  /** Enlace «Saltar al contenido»: lleva el foco a la pantalla sin pasar por la navegación. */
+  saltarAlContenido(event: Event): void {
+    event.preventDefault();
+    const main = document.getElementById('contenido');
+    const destino = main?.querySelector<HTMLElement>('h1') ?? main;
+    destino?.setAttribute('tabindex', '-1');
+    destino?.focus();
+  }
+
   get conShell(): boolean {
     const u = this.url();
     return u !== '' && !SIN_SHELL.includes(u);
