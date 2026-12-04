@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './guards/auth.guard';
+import { authGuard, sinSesionGuard } from './guards/auth.guard';
+import { cambiosSinGuardarGuard } from './guards/cambios-sin-guardar.guard';
 
 /**
  * Rutas de la aplicación — equivalente a @RequestMapping en Spring.
@@ -21,6 +22,7 @@ export const routes: Routes = [
   },
   {
     path: 'login',               // localhost:4200/login (pública)
+    canActivate: [sinSesionGuard],
     loadComponent: () => import('./pages/login/login.component')
       .then(m => m.LoginComponent),
   },
@@ -33,6 +35,7 @@ export const routes: Routes = [
   {
     path: 'cotizacion/:id',      // localhost:4200/cotizacion/42 (modo edición)
     canActivate: [authGuard],
+    canDeactivate: [cambiosSinGuardarGuard],
     loadComponent: () => import('./pages/cotizacion/cotizacion.component')
       .then(m => m.CotizacionComponent),
   },

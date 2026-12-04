@@ -10,7 +10,7 @@ async function entrarComoInvitado(page: Page) {
   await page.goto('/login');
   await page.getByRole('button', { name: 'Entrar como invitado' }).click();
   // El guest login navega a /cotizacion; de ahí vamos a la gestión.
-  await page.waitForURL('**/cotizacion');
+  await page.waitForURL('**/historial');
   await page.goto('/productos');
   await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
 }
@@ -46,7 +46,7 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await page.getByTestId('btn-guardar-producto').click();
 
     await expect(page.getByTestId('sheet-producto')).toBeHidden();
-    await expect(page.getByText('Churros E2E')).toBeVisible();
+    await expect(page.getByText('Churros E2E', { exact: true })).toBeVisible();
     await expect(page.getByText('50 → S/ 320')).toBeVisible();
   });
 

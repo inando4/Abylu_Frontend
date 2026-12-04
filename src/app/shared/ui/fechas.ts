@@ -107,11 +107,27 @@ export function nombreDiaCorto(d: Date): string {
   return DIAS_CORTOS[d.getDay()];
 }
 
-/** Teléfono peruano legible: 987654321 → «987 654 321». Otros formatos quedan tal cual. */
+/**
+ * Solo los dígitos del número, sin el prefijo de Perú: «+51 987-654-321» → «987654321».
+ * Sirve también para búsquedas parciales («+51 98» → «98»).
+ */
+export function normalizarTelefono(tel: string | null | undefined): string {
+  const t = (tel ?? '').trim();
+  let digitos = (t.startsWith('+') ? t.replace(/^\+\s*51/, '') : t).replace(/\D/g, '');
+  if (digitos.length === 11 && digitos.startsWith('51')) digitos = digitos.slice(2);
+  return digitos;
+}
+
+/** Celular peruano: 9 dígitos que empiezan con 9 (admite espacios, guiones y +51). */
+export function esCelularValido(tel: string | null | undefined): boolean {
+  return /^9\d{8}$/.test(normalizarTelefono(tel));
+}
+
+/** Teléfono peruano legible: 987654321 o +51987654321 → «987 654 321». Otros formatos quedan tal cual. */
 export function telefonoLegible(tel: string | null | undefined): string {
   const t = (tel ?? '').trim();
-  const digitos = t.replace(/\D/g, '');
-  if (digitos.length === 9 && /^[\d\s]+$/.test(t)) {
+  const digitos = normalizarTelefono(t);
+  if (digitos.length === 9) {
     return `${digitos.slice(0, 3)} ${digitos.slice(3, 6)} ${digitos.slice(6)}`;
   }
   return t;

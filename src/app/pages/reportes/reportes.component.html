@@ -432,9 +432,13 @@
           }
 
           <!-- ══════════ Clientes que repiten ══════════ -->
-          @if (resumen.clientesRecurrentes.length > 0) {
-            <section class="hsec" aria-labelledby="sec-clientes">
-              <div class="hsec-head"><h2 id="sec-clientes">Clientes que repiten</h2></div>
+          <section class="hsec" aria-labelledby="sec-clientes">
+            <div class="hsec-head"><h2 id="sec-clientes">Clientes que repiten</h2></div>
+            @if (resumen.clientesRecurrentes.length === 0) {
+              <div class="group">
+                <p class="cell cli-vacio">Aún ningún cliente tiene dos o más eventos aceptados en este periodo.</p>
+              </div>
+            } @else {
               <div class="group" data-testid="clientes-recurrentes">
                 @for (c of resumen.clientesRecurrentes; track c.telefono) {
                   <button type="button" class="cell cli-row" (click)="verCliente(c.telefono)">
@@ -445,8 +449,8 @@
                       </svg>
                     </span>
                     <span class="cli-body">
-                      <span class="cli-tel">{{ c.telefono }}</span>
-                      <span class="cli-ev">{{ c.eventos }} eventos</span>
+                      <span class="cli-tel">{{ tel(c.telefono) }}</span>
+                      <span class="cli-ev">{{ c.eventos }} {{ c.eventos === 1 ? 'evento' : 'eventos' }}</span>
                     </span>
                     <span class="cli-mn num">S/ {{ c.ingreso | number:'1.0-0' }}</span>
                     <svg class="chev" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
@@ -455,8 +459,8 @@
                   </button>
                 }
               </div>
-            </section>
-          }
+            }
+          </section>
         </div>
       }
     </div>

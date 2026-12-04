@@ -8,7 +8,7 @@ import { ToastService } from './toast.service';
   template: `
     <div class="toast-stack" role="status" aria-live="polite">
       @for (t of toasts(); track t.id) {
-        <div class="toast" [class]="'toast toast--' + t.tipo">
+        <div class="toast" [class]="'toast toast--' + t.tipo" [class.has-action]="!!t.accion">
           @if (t.enCurso) {
             <span class="spinner toast-spin" aria-hidden="true"></span>
           } @else if (t.tipo === 'error') {
@@ -25,11 +25,16 @@ import { ToastService } from './toast.service';
             </svg>
           }
           <span class="toast-txt">{{ t.texto }}</span>
+          @if (t.accion; as accion) {
+            <button type="button" class="toast-act" data-testid="toast-accion"
+                    (click)="servicio.ejecutar(t)">{{ accion.etiqueta }}</button>
+          }
         </div>
       }
     </div>
   `,
 })
 export class ToastHostComponent {
-  readonly toasts = inject(ToastService).toasts;
+  readonly servicio = inject(ToastService);
+  readonly toasts = this.servicio.toasts;
 }

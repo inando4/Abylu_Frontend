@@ -4,13 +4,14 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ShellComponent } from './components/shell/shell.component';
 import { ToastHostComponent } from './shared/ui/toast-host.component';
+import { ConfirmHostComponent } from './shared/ui/confirm-host.component';
 
 /** Rutas sin estructura de app (pantallas públicas). */
 const SIN_SHELL = ['/', '/login'];
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, ShellComponent, ToastHostComponent],
+  imports: [RouterOutlet, ShellComponent, ToastHostComponent, ConfirmHostComponent],
   templateUrl: './app.component.html'
 })
 export class AppComponent {

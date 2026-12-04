@@ -7,7 +7,8 @@ import { AuthService } from '../../core/services/auth.service';
 /**
  * Pantalla de inicio de sesión. Ruta pública `/login`.
  *
- * Al autenticar correctamente navega a /cotizacion. Los errores 401 (credenciales
+ * Al autenticar correctamente navega a la agenda (/historial), reemplazando /login en el
+ * historial para que Atrás no vuelva al formulario de acceso. Los errores 401 (credenciales
  * incorrectas) se muestran en un banner; el interceptor NO redirige en este caso
  * porque la URL es /auth/login.
  */
@@ -42,7 +43,7 @@ export class LoginComponent {
     this.error.set(null);
 
     this.auth.login(this.form.getRawValue()).subscribe({
-      next: () => this.router.navigate(['/cotizacion']),
+      next: () => this.router.navigate(['/historial'], { replaceUrl: true }),
       error: (err: HttpErrorResponse) => {
         this.cargando.set(false);
         this.error.set(
@@ -69,7 +70,7 @@ export class LoginComponent {
     this.error.set(null);
 
     this.auth.guestLogin().subscribe({
-      next: () => this.router.navigate(['/cotizacion']),
+      next: () => this.router.navigate(['/historial'], { replaceUrl: true }),
       error: () => {
         this.cargando.set(false);
         this.error.set('No se pudo entrar como invitado. Intenta de nuevo.');

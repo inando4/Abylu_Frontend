@@ -1,5 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ElementRef, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import {
   AbstractControl,
   FormArray,
@@ -13,6 +13,8 @@ import { HeaderComponent } from '../../components/header/header.component';
 import { SheetDirective } from '../../shared/ui/sheet.directive';
 import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
 import { emojiProducto } from '../../shared/ui/emoji';
+import { ToastService } from '../../shared/ui/toast.service';
+import { formatCategoria } from '../../shared/ui/texto';
 import { ProductoService } from '../../core/services';
 import { CrearProductoRequest, ProductoGestion } from '../../shared/models';
 
@@ -55,6 +57,12 @@ export class ProductosComponent implements OnInit {
 
   private productoService = inject(ProductoService);
   private fb = inject(FormBuilder);
+  private toast = inject(ToastService);
+  private host: HTMLElement = inject(ElementRef).nativeElement;
+  private browser = isPlatformBrowser(inject(PLATFORM_ID));
+
+  /** Producto recién creado o editado: se lleva a la vista y se resalta un momento. */
+  resaltadoId: number | null = null;
 
   productos: ProductoGestion[] = [];
   categorias: string[] = [];
@@ -104,7 +112,8 @@ export class ProductosComponent implements OnInit {
     this.cargar();
   }
 
-  cargar(): void {
+  /** `alTerminar` corre con la lista ya pintada (p. ej. para llevar la vista al producto). */
+  cargar(alTerminar?: () => void): void {
     this.cargando = true;
     this.error = '';
 
@@ -112,6 +121,7 @@ export class ProductosComponent implements OnInit {
       next: (data) => {
         this.productos = data;
         this.cargando = false;
+        if (alTerminar) setTimeout(alTerminar);
       },
       error: () => {
         this.error = 'No se pudo cargar el catálogo. ¿Está corriendo el backend?';
@@ -166,9 +176,18 @@ export class ProductosComponent implements OnInit {
 
   /** Mismo formato de categoría que usa el picker de cotización. */
   formatCategoria(categoria: string): string {
-    if (categoria === 'ilimitado') return 'Ilimitado';
-    if (categoria === 'snack') return 'Snack';
-    return categoria.charAt(0).toUpperCase() + categoria.slice(1);
+    return formatCategoria(categoria);
+  }
+
+  /** Lleva la vista al producto (que no quede bajo la barra inferior) y lo resalta. */
+  private mostrarProducto(id: number): void {
+    if (!this.browser) return;
+    const fila = this.host.querySelector<HTMLElement>(`[data-testid="producto-${id}"]`);
+    if (!fila) return;
+    const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    fila.scrollIntoView({ block: 'center', behavior: reducido ? 'auto' : 'smooth' });
+    this.resaltadoId = id;
+    setTimeout(() => { if (this.resaltadoId === id) this.resaltadoId = null; }, 2200);
   }
 
   // ══════════ Sheet de crear / editar ══════════
@@ -233,6 +252,7 @@ export class ProductosComponent implements OnInit {
   }
 
   guardar(): void {
+    if (this.guardando) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -257,11 +277,14 @@ export class ProductosComponent implements OnInit {
     this.guardando = true;
     this.errorGuardar = '';
 
+    const eraNuevo = !this.editando;
     llamada.subscribe({
-      next: () => {
+      next: (producto) => {
         this.guardando = false;
         this.sheetOpen = false;
-        this.cargar();
+        this.busqueda = '';
+        this.toast.mostrar(eraNuevo ? `«${producto.nombre}» agregado al catálogo` : 'Cambios guardados');
+        this.cargar(() => this.mostrarProducto(producto.id));
       },
       error: (err) => {
         this.guardando = false;
@@ -283,14 +306,17 @@ export class ProductosComponent implements OnInit {
   }
 
   confirmarDesactivar(): void {
-    if (!this.confirmProducto) return;
+    if (!this.confirmProducto || this.desactivando) return;
 
+    const producto = this.confirmProducto;
     this.desactivando = true;
-    this.productoService.eliminar(this.confirmProducto.id).subscribe({
+    this.productoService.eliminar(producto.id).subscribe({
       next: () => {
         this.desactivando = false;
         this.confirmProducto = null;
         this.desactivadosOpen = true; // que se vea a dónde fue
+        this.toast.mostrar(`«${producto.nombre}» pasó a Desactivados`, 'ok', 6000,
+          { etiqueta: 'Deshacer', ejecutar: () => this.reactivar(producto) });
         this.cargar();
       },
       error: () => {
@@ -303,6 +329,7 @@ export class ProductosComponent implements OnInit {
 
   /** PUT con activo=true y escalas=null (no tocar): recupera el producto tal cual estaba. */
   reactivar(producto: ProductoGestion): void {
+    if (this.reactivandoId != null) return;
     this.reactivandoId = producto.id;
     this.productoService.actualizar(producto.id, {
       nombre: producto.nombre,
@@ -313,7 +340,8 @@ export class ProductosComponent implements OnInit {
     }).subscribe({
       next: () => {
         this.reactivandoId = null;
-        this.cargar();
+        this.toast.mostrar(`«${producto.nombre}» vuelve a estar en el catálogo`);
+        this.cargar(() => this.mostrarProducto(producto.id));
       },
       error: () => {
         this.reactivandoId = null;

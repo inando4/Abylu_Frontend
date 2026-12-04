@@ -320,3 +320,4 @@
   .bar, .track i, .cmp-track i { animation: none; }
   .chev-rot, .hcard-chev, .ring-fg { transition: none; }
 }
+.cli-vacio { margin: 0; font-size: 15px; color: var(--ink-2); }

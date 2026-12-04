@@ -21,3 +21,10 @@ export const authGuard: CanActivateFn = () => {
 
   return auth.isAuthenticated() ? true : router.createUrlTree(['/login']);
 };
+
+/** /login con la sesión abierta (p. ej. al volver con Atrás) lleva directo a la agenda. */
+export const sinSesionGuard: CanActivateFn = () => {
+  if (!isPlatformBrowser(inject(PLATFORM_ID))) return true;
+  const auth = inject(AuthService);
+  return auth.isAuthenticated() ? inject(Router).createUrlTree(['/historial']) : true;
+};

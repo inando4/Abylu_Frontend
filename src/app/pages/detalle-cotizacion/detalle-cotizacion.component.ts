@@ -4,8 +4,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HeaderComponent } from '../../components/header/header.component';
 import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
 import { ToastService } from '../../shared/ui/toast.service';
+import { ConfirmService } from '../../shared/ui/confirm.service';
 import { guardarBlob } from '../../shared/ui/descarga';
-import { esEditable } from '../../shared/ui/estado';
+import { ETIQUETA_ESTADO, confirmarRespuesta, esEditable } from '../../shared/ui/estado';
 import { diasEntre, enlaceWhatsapp, fechaLarga, hoy, parseFecha, relativo, telefonoLegible } from '../../shared/ui/fechas';
 import { CotizacionService } from '../../core/services';
 import { CotizacionResponse, EstadoCotizacion } from '../../shared/models';
@@ -21,8 +22,8 @@ interface Paso {
  * Detalle de una cotización (/historial/:id).
  *
  * Tarjeta principal (estado, fecha, total), la pregunta que toca responder según
- * el estado, accesos rápidos (PDF, WhatsApp, cotizar de nuevo) y la línea de
- * tiempo Creada → Enviada → Respuesta → Evento.
+ * el estado, accesos rápidos (PDF, WhatsApp, otra cotización para el mismo cliente)
+ * y la línea de tiempo Creada → Enviada → Respuesta → Evento.
  */
 @Component({
   selector: 'app-detalle-cotizacion',
@@ -36,6 +37,7 @@ export class DetalleCotizacionComponent implements OnInit {
   private router = inject(Router);
   private cotizacionService = inject(CotizacionService);
   private toast = inject(ToastService);
+  private confirm = inject(ConfirmService);
 
   cotizacion: CotizacionResponse | null = null;
   cargando = true;
@@ -68,8 +70,13 @@ export class DetalleCotizacionComponent implements OnInit {
     });
   }
 
-  cambiarEstado(nuevoEstado: EstadoCotizacion): void {
+  /** Aceptó / Rechazó piden confirmación: son definitivos. */
+  async cambiarEstado(nuevoEstado: EstadoCotizacion): Promise<void> {
     if (!this.cotizacion || this.cambiandoEstado) return;
+    if (nuevoEstado === 'ACEPTADA' || nuevoEstado === 'RECHAZADA') {
+      const ok = await confirmarRespuesta(this.confirm, this.cotizacion, nuevoEstado);
+      if (!ok || !this.cotizacion) return;
+    }
 
     this.cambiandoEstado = true;
     this.error = '';
@@ -77,6 +84,7 @@ export class DetalleCotizacionComponent implements OnInit {
       next: (data) => {
         this.cotizacion = data;
         this.cambiandoEstado = false;
+        this.toast.mostrar(`${data.numeroCotizacion} · ${ETIQUETA_ESTADO[data.estado].toLowerCase()}`);
       },
       error: () => {
         this.error = 'No se pudo cambiar el estado.';
@@ -97,7 +105,13 @@ export class DetalleCotizacionComponent implements OnInit {
       next: (blob) => {
         guardarBlob(blob, `Cotizacion-${numero}.pdf`);
         this.descargandoPdf = false;
-        this.toast.actualizar(aviso, 'PDF descargado');
+        // Un borrador recién descargado suele ser para mandarlo: se ofrece marcarlo como enviado.
+        if (this.cotizacion?.estado === 'BORRADOR') {
+          this.toast.actualizar(aviso, 'PDF descargado', 'ok', 7000,
+            { etiqueta: 'Marcar enviada', ejecutar: () => this.cambiarEstado('ENVIADA') });
+        } else {
+          this.toast.actualizar(aviso, 'PDF descargado');
+        }
       },
       error: () => {
         this.error = 'No se pudo descargar el PDF.';
@@ -143,7 +157,7 @@ export class DetalleCotizacionComponent implements OnInit {
     return [
       { titulo: 'Creada', detalle: c.numeroCotizacion, estado: 'hecho' },
       enviada
-        ? { titulo: 'Enviada al cliente', detalle: 'El PDF ya salió.', estado: 'hecho' }
+        ? { titulo: 'Enviada', detalle: 'La marcaste como enviada al cliente.', estado: 'hecho' }
         : { titulo: 'Borrador', detalle: 'Aún no se la enviaste al cliente.', estado: 'actual' },
       respuesta,
       {

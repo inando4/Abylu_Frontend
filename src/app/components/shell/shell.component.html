@@ -86,12 +86,13 @@
     </svg>
     <span class="tab-lbl">Reportes</span>
   </a>
-  <button type="button" class="tab" (click)="abrirCuenta()" [attr.aria-expanded]="cuentaAbierta()">
+  <button type="button" class="tab" (click)="abrirCuenta()" [attr.aria-expanded]="cuentaAbierta()"
+          [attr.aria-label]="esInvitado() ? 'Cuenta, modo invitado' : 'Cuenta'">
     <span class="tab-avatar" aria-hidden="true">
       {{ inicial() }}
       @if (esInvitado()) { <i class="tab-dot"></i> }
     </span>
-    <span class="tab-lbl">Cuenta</span>
+    <span class="tab-lbl" aria-hidden="true">{{ esInvitado() ? 'Invitado' : 'Cuenta' }}</span>
   </button>
 </nav>
 

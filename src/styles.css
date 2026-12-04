@@ -179,8 +179,9 @@ button, [role="tab"], .cell {
   user-select: none;
 }
 
+/* Anillo de foco: #B94A70 da ≥ 3:1 sobre blanco y sobre el fondo gris (el rosa de marca no llega). */
 :focus-visible {
-  outline: 2px solid var(--accent-strong);
+  outline: 2px solid var(--focus-ring, #B94A70);
   outline-offset: 2px;
 }
 /* Dentro de un grupo (overflow: hidden) el anillo va por dentro para no recortarse. */
@@ -193,6 +194,29 @@ input:focus, select:focus, textarea:focus { box-shadow: none; outline: none; }
 ::selection { background: var(--accent-soft); color: var(--ink); }
 
 .app-main.has-shell { padding-left: var(--shell-left); }
+/* Las entradas con desplazamiento lateral no deben abrir scroll horizontal (clip no rompe sticky). */
+.app-main { overflow-x: clip; }
+
+/* Botones sólidos para confirmar una respuesta definitiva del cliente. */
+.btn-success-solid { background: var(--success-ink); color: #fff; }
+.btn-danger-solid { background: var(--danger-ink); color: #fff; }
+@media (hover: hover) and (pointer: fine) {
+  .btn-success-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--success-ink) 88%, #000); }
+  .btn-danger-solid:hover:not(:disabled) { background: color-mix(in srgb, var(--danger-ink) 88%, #000); }
+}
+.confirm-icon.cf-ok { background: var(--success-soft); color: var(--success-ink); }
+.confirm-icon.cf-peligro { background: var(--danger-soft); color: var(--danger-ink); }
+.confirm-icon.cf-aviso { background: var(--peach-soft); color: var(--coral-ink); }
+
+/* Error de un campo concreto, bajo su fila. */
+.field-err {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 500;
+  color: var(--danger-ink);
+}
 
 app-cotizacion,
 app-historial,
@@ -1079,7 +1103,7 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
 .stepper input::placeholder { color: var(--ink-4); font-weight: 500; opacity: 1; }
 .stepper input::-webkit-inner-spin-button,
 .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.stepper:focus-within { box-shadow: 0 0 0 2px var(--accent-strong); }
+.stepper:focus-within { box-shadow: 0 0 0 2px var(--focus-ring, #B94A70); }
 .stepper .unit { margin-right: 2px; font-size: 14px; color: var(--ink-2); }
 
 /* ═══════════ Fila con acciones al deslizar (ver SwipeRowDirective) ═══════════ */
@@ -1110,6 +1134,8 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
   color: #fff;
   font: inherit;
   font-size: 13px;
+  line-height: 1.15;
+  text-align: center;
   font-weight: 600;
   letter-spacing: -0.004em;
   cursor: pointer;
@@ -1158,6 +1184,24 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
 .toast--error svg { color: #FF7A72; }
 .toast-spin { width: 16px; height: 16px; color: #fff; }
 .toast-txt { min-width: 0; overflow-wrap: anywhere; }
+.toast.has-action { pointer-events: auto; padding-right: 6px; }
+.toast-act {
+  flex: none;
+  min-height: 36px;
+  margin-left: 4px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFD3E0;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.toast-act:active { background: rgba(255, 255, 255, 0.26); }
+.toast-act:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (min-width: 1024px) {
   .toast-stack { left: var(--shell-left); bottom: 24px; }
 }

@@ -7,11 +7,12 @@ import { HeaderComponent } from '../../components/header/header.component';
 import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
 import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
 import { ToastService } from '../../shared/ui/toast.service';
+import { ConfirmService } from '../../shared/ui/confirm.service';
 import { guardarBlob } from '../../shared/ui/descarga';
-import { ACCION_ESTADO, ETIQUETA_ESTADO, SIGUIENTES, esEditable } from '../../shared/ui/estado';
+import { ACCION_ESTADO, ETIQUETA_ESTADO, SIGUIENTES, confirmarRespuesta, esEditable } from '../../shared/ui/estado';
 import {
   DIAS_INICIAL, MESES_LARGOS, diasEntre, enlaceWhatsapp, etiquetaDia, fechaCorta, fechaLarga,
-  hoy, inicioSemana, isoLocal, parseFecha, relativo, sumarDias, telefonoLegible,
+  hoy, inicioSemana, isoLocal, normalizarTelefono, parseFecha, relativo, sumarDias, telefonoLegible,
 } from '../../shared/ui/fechas';
 import { CotizacionService } from '../../core/services';
 import { CotizacionResponse, CotizacionSummaryResponse, EstadoCotizacion } from '../../shared/models';
@@ -62,6 +63,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private toast = inject(ToastService);
+  private confirm = inject(ConfirmService);
   private host: HTMLElement = inject(ElementRef).nativeElement;
   private browser = isPlatformBrowser(inject(PLATFORM_ID));
 
@@ -76,7 +78,10 @@ export class HistorialComponent implements OnInit, OnDestroy {
   cargandoMas = false;
   error = '';
 
+  /** Dígitos que se buscan (sin espacios ni +51). */
   telefonoBusqueda = '';
+  /** Lo que se ve en el buscador. */
+  textoBusqueda = '';
   filtro: Filtro = 'TODAS';
   diaSeleccionado: string | null = null;
   semanaInicio = inicioSemana(hoy());
@@ -115,6 +120,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
   private previewSub?: Subscription;
 
   ngOnInit(): void {
+    // Se busca por los dígitos: «987 654 321», «+51 987654321» o «987-654-321» encuentran lo mismo.
     this.subs.push(this.busqueda$.pipe(debounceTime(300), distinctUntilChanged()).subscribe(telefono => {
       this.telefonoBusqueda = telefono;
       this.cargar();
@@ -123,7 +129,10 @@ export class HistorialComponent implements OnInit, OnDestroy {
     // ?telefono=987654321 → llega desde «Clientes que repiten» en /reportes.
     // Se siembra la búsqueda antes de la primera carga para no pedir dos veces.
     const telefono = this.route.snapshot.queryParamMap.get('telefono');
-    if (telefono) this.telefonoBusqueda = telefono;
+    if (telefono) {
+      this.telefonoBusqueda = normalizarTelefono(telefono);
+      this.textoBusqueda = telefonoLegible(telefono);
+    }
 
     if (this.browser) {
       const mq = window.matchMedia('(min-width: 1024px)');
@@ -148,7 +157,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
   // ══════════ Datos ══════════
 
   onBusquedaCambiada(event: Event): void {
-    this.busqueda$.next((event.target as HTMLInputElement).value);
+    this.textoBusqueda = (event.target as HTMLInputElement).value;
+    this.busqueda$.next(normalizarTelefono(this.textoBusqueda));
   }
 
   cargar(): void {
@@ -288,6 +298,12 @@ export class HistorialComponent implements OnInit, OnDestroy {
     let lista = this.filtro === 'TODAS' ? todas : todas.filter(c => c.estado === this.filtro);
     if (this.diaSeleccionado) lista = lista.filter(c => (c.fechaEvento || '').startsWith(this.diaSeleccionado!));
 
+    // Las que ya están arriba en «Pendientes de respuesta» no se repiten en la lista.
+    if (this.filtro === 'TODAS' && !this.diaSeleccionado) {
+      const enRiel = new Set(this.pendientes.slice(0, 4).map(c => c.id));
+      lista = lista.filter(c => !enRiel.has(c.id));
+    }
+
     const futuras = lista.filter(c => { const d = parseFecha(c.fechaEvento); return !d || diasEntre(hoyD, d) >= 0; });
     const viejas = lista.filter(c => { const d = parseFecha(c.fechaEvento); return !!d && diasEntre(hoyD, d) < 0; });
 
@@ -383,8 +399,13 @@ export class HistorialComponent implements OnInit, OnDestroy {
     return esEditable(estado);
   }
 
-  cambiarEstado(c: { id: number }, estado: EstadoCotizacion, fila?: SwipeRowDirective): void {
+  /** Aceptó / Rechazó piden confirmación (son definitivos); marcar enviada no. */
+  async cambiarEstado(c: CotizacionSummaryResponse | CotizacionResponse, estado: EstadoCotizacion, fila?: SwipeRowDirective): Promise<void> {
     if (this.ocupadoId != null) return;
+    if (estado === 'ACEPTADA' || estado === 'RECHAZADA') {
+      const ok = await confirmarRespuesta(this.confirm, c, estado);
+      if (!ok) { fila?.cerrar(); return; }
+    }
     this.ocupadoId = c.id;
     this.cotizacionService.cambiarEstado(c.id, estado).subscribe({
       next: (res) => {
@@ -403,7 +424,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
     });
   }
 
-  descargarPdf(c: { id: number; numeroCotizacion: string }, fila?: SwipeRowDirective): void {
+  descargarPdf(c: CotizacionSummaryResponse | CotizacionResponse, fila?: SwipeRowDirective): void {
     if (this.ocupadoId != null) return;
     this.ocupadoId = c.id;
     fila?.cerrar();
@@ -412,7 +433,14 @@ export class HistorialComponent implements OnInit, OnDestroy {
       next: (blob) => {
         guardarBlob(blob, `Cotizacion-${c.numeroCotizacion}.pdf`);
         this.ocupadoId = null;
-        this.toast.actualizar(aviso, 'PDF descargado');
+        // Un borrador recién descargado suele ser porque se va a mandar: se ofrece marcarlo.
+        const actual = this.cotizaciones.find(x => x.id === c.id) ?? c;
+        if (actual.estado === 'BORRADOR') {
+          this.toast.actualizar(aviso, 'PDF descargado', 'ok', 7000,
+            { etiqueta: 'Marcar enviada', ejecutar: () => this.cambiarEstado(actual, 'ENVIADA') });
+        } else {
+          this.toast.actualizar(aviso, 'PDF descargado');
+        }
       },
       error: () => {
         this.ocupadoId = null;

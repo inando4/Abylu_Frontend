@@ -23,7 +23,7 @@
             <path d="M21 3 10 14M21 3l-6.5 18-4-7.5L3 9.5z" stroke="currentColor" stroke-width="1.8"
                   stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          Enviada
+          Marcar enviada
         </button>
       }
       @if (c.estado === 'ENVIADA') {
@@ -98,7 +98,7 @@
       <input type="tel" inputmode="tel"
              placeholder="Buscar por teléfono"
              aria-label="Buscar por teléfono del cliente"
-             [value]="telefonoBusqueda"
+             [value]="textoBusqueda"
              (input)="onBusquedaCambiada($event)" />
     </div>
 
@@ -297,7 +297,7 @@
               </button>
             } @else if (telefonoBusqueda) {
               <span class="empty-title">Sin cotizaciones</span>
-              <span class="empty-sub">No se encontraron resultados para "{{ telefonoBusqueda }}".</span>
+              <span class="empty-sub">Nadie con el teléfono «{{ textoBusqueda }}». Prueba solo con los últimos dígitos.</span>
             } @else if (filtro !== 'TODAS') {
               <span class="empty-title">Nada por aquí</span>
               <span class="empty-sub">No hay cotizaciones con ese estado.</span>

@@ -107,7 +107,8 @@
           </div>
           <div class="group">
             @for (p of grupo.productos; track p.id) {
-              <div class="swipe-row prod-row" appSwipeRow #sw="swipeRow" [attr.data-testid]="'producto-' + p.id">
+              <div class="swipe-row prod-row" appSwipeRow #sw="swipeRow" [attr.data-testid]="'producto-' + p.id"
+                   [class.is-new]="resaltadoId === p.id">
                 <div class="swipe-actions" data-swipe-actions>
                   <button type="button" class="swipe-act act-off"
                           [attr.aria-label]="'Desactivar ' + p.nombre"

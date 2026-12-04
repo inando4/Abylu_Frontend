@@ -202,3 +202,7 @@
   .chev-rot { transition: none; }
   .bar-btn--primary:active:not(:disabled), .escala-quitar:active span { transform: none; }
 }
+
+/* Recién creado o reactivado: un destello suave para encontrarlo. */
+.prod-row .swipe-fg { transition: background-color 700ms ease; }
+.prod-row.is-new .swipe-fg { background: var(--accent-wash); }

@@ -1,18 +1,33 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// La app no acepta fechas pasadas para un evento nuevo: la del test va siempre 30 días adelante.
+const fechaEvento = new Date();
+fechaEvento.setDate(fechaEvento.getDate() + 30);
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
+  'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
 const datosCotizacion = {
   telefono: '987654321',
+  telefonoLegible: '987 654 321',
   lugar: 'Av. Principal 123',
-  fechaEvento: '2026-05-15',
+  fechaEvento: [
+    fechaEvento.getFullYear(),
+    String(fechaEvento.getMonth() + 1).padStart(2, '0'),
+    String(fechaEvento.getDate()).padStart(2, '0'),
+  ].join('-'),
+  // Como la muestra la confirmación: «… 2 de enero de 2027».
+  fechaLegible: `${fechaEvento.getDate()} de ${MESES[fechaEvento.getMonth()]} de ${fechaEvento.getFullYear()}`,
   horasServicio: '4',
 };
 
 // /cotizacion tiene authGuard: sin sesión redirige a /login. El invitado no necesita
-// credenciales y sus datos demo se restauran en cada login.
+// credenciales y sus datos demo se restauran en cada login. Tras entrar la app abre la
+// agenda; estos tests trabajan en el compositor.
 async function entrarComoInvitado(page: Page) {
   await page.goto('/login');
   await page.getByRole('button', { name: 'Entrar como invitado' }).click();
-  await page.waitForURL('**/cotizacion');
+  await page.waitForURL('**/historial');
+  await page.goto('/cotizacion');
 }
 
 async function irACotizacion(page: Page) {
@@ -31,6 +46,8 @@ async function agregarPrimerProducto(page: Page) {
   await page.getByRole('button', { name: 'Agregar carrito' }).click();
   await expect(page.getByRole('heading', { name: 'Elige un carrito' })).toBeVisible();
   await page.getByTestId('product-tile').first().click();
+  // El catálogo queda abierto para seguir agregando; «Listo» lo cierra.
+  await page.getByTestId('picker-listo').click();
   await expect(page.getByText('1 en carrito')).toBeVisible();
 }
 
@@ -53,9 +70,10 @@ test.describe('Cotizacion - generacion de PDF', () => {
 
     await page.getByRole('button', { name: 'Generar cotización' }).click();
 
-    await expect(page.getByTestId('confirm-dialog')).toBeVisible();
-    await expect(page.getByText(`+51 ${datosCotizacion.telefono}`)).toBeVisible();
-    await expect(page.getByText(datosCotizacion.fechaEvento)).toBeVisible();
+    const dialogo = page.getByTestId('confirm-dialog');
+    await expect(dialogo).toBeVisible();
+    await expect(dialogo.getByText(`+51 ${datosCotizacion.telefonoLegible}`)).toBeVisible();
+    await expect(dialogo.getByText(datosCotizacion.fechaLegible)).toBeVisible();
     await expect(page.getByTestId('confirm-generate-pdf')).toBeVisible();
   });
 

@@ -3,6 +3,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
 import { HeaderComponent } from '../../components/header/header.component';
 import { AnaliticaService } from '../../core/services';
+import { telefonoLegible } from '../../shared/ui/fechas';
 import { AnaliticaResumen, PeriodoComparado, PuntoSerie } from '../../shared/models';
 
 /**
@@ -319,6 +320,8 @@ export class ReportesComponent implements OnInit {
   // ══════════ Navegación ══════════
 
   /** Salta al historial ya filtrado por ese cliente. */
+  tel(t: string): string { return telefonoLegible(t); }
+
   verCliente(telefono: string): void {
     this.router.navigate(['/historial'], { queryParams: { telefono } });
   }

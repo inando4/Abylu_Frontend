@@ -10,10 +10,14 @@ import {
   inject,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { Router } from '@angular/router';
 import { muelle, rubber } from './springs';
 
 /** Sheets abiertos, del más antiguo al más reciente: Escape y Tab solo afectan al de arriba. */
 const pila: SheetDirective[] = [];
+
+/** Marca de la entrada de historial de cada sheet (crece siempre: la de arriba es la mayor). */
+let ultimaEntrada = 0;
 
 const FOCUSABLES = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])',
@@ -39,6 +43,10 @@ const FOCUSABLES = [
  *   muelle (apenas rebota, porque el gesto traía inercia).
  * - Teclado: Escape emite `sheetDismiss`; Tab queda atrapado dentro del sheet;
  *   al cerrar, el foco vuelve al control que lo abrió.
+ * - Atrás del sistema (Android, gesto, botón del navegador): al abrirse añade una
+ *   entrada al historial con la misma URL; Atrás la consume y emite `sheetDismiss`
+ *   en lugar de salir de la pantalla. Si se cierra desde la app, retira esa entrada
+ *   (salvo que se esté navegando a otra pantalla).
  * - Salida: cuando el `@if` del componente lo quita, anima una copia inerte del
  *   sheet ("fantasma") para que salga en vez de desaparecer de golpe.
  */
@@ -54,6 +62,10 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
   private readonly el: HTMLElement = inject(ElementRef).nativeElement;
   private readonly zone = inject(NgZone);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly router = inject(Router);
+
+  /** Marca de su entrada en el historial; 0 si no tiene (o ya se consumió con Atrás). */
+  private entrada = 0;
 
   private panel: HTMLElement | null = null;
   private scrim: HTMLElement | null = null;
@@ -95,12 +107,15 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
       });
       this.on(document, 'keydown', this.alTeclado);
       this.on(document, 'focusin', this.alEnfocar);
+      this.on(window, 'popstate', this.alVolver);
     });
+    this.ocuparEntrada();
   }
 
   ngOnDestroy(): void {
     this.quitar.forEach(fn => fn());
     if (!this.browser) return;
+    this.liberarEntrada();
 
     const i = pila.indexOf(this);
     if (i >= 0) pila.splice(i, 1);
@@ -120,6 +135,38 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
 
   private get esElDeArriba(): boolean {
     return pila[pila.length - 1] === this;
+  }
+
+  // ══════════ Atrás del sistema ══════════
+
+  private ocuparEntrada(): void {
+    try {
+      const marca = ++ultimaEntrada;
+      history.pushState({ ...(history.state ?? {}), abyluSheet: marca }, '');
+      this.entrada = marca;
+    } catch { /* sin History API: Atrás se comporta como siempre */ }
+  }
+
+  /** Atrás sacó su entrada del historial: se pide cerrar como con Escape. */
+  private alVolver = (): void => {
+    if (!this.entrada) return;
+    const actual = Number(history.state?.abyluSheet) || 0;
+    if (actual >= this.entrada) return;
+    this.entrada = 0;
+    this.zone.run(() => this.sheetDismiss.emit());
+    // El componente no lo cerró (p. ej. guardando): recupera su entrada para el próximo Atrás.
+    setTimeout(() => { if (this.el.isConnected && !this.entrada) this.ocuparEntrada(); });
+  };
+
+  /** Cerrado desde la app: quita su entrada para que Atrás no quede «en vacío». */
+  private liberarEntrada(): void {
+    const marca = this.entrada;
+    this.entrada = 0;
+    if (!marca) return;
+    setTimeout(() => {
+      // Si ya se navegó a otra pantalla, la entrada quedó debajo: no se toca.
+      if (history.state?.abyluSheet === marca && !this.router.getCurrentNavigation()) history.back();
+    });
   }
 
   // ══════════ Entrada ══════════
