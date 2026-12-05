@@ -25,6 +25,8 @@
                  autocomplete="username"
                  autocapitalize="none"
                  spellcheck="false"
+                 [attr.aria-invalid]="intentado() && form.controls.username.invalid"
+                 [attr.aria-describedby]="intentado() && form.controls.username.invalid ? 'err-usuario' : null"
                  placeholder="Tu usuario" />
         </div>
 
@@ -36,11 +38,13 @@
                    [type]="mostrarPassword() ? 'text' : 'password'"
                    formControlName="password"
                    autocomplete="current-password"
+                   [attr.aria-invalid]="intentado() && form.controls.password.invalid"
+                   [attr.aria-describedby]="intentado() && form.controls.password.invalid ? 'err-password' : null"
                    placeholder="Tu contraseña" />
             <button type="button"
                     class="toggle-password"
                     (click)="togglePassword()"
-                    [attr.aria-label]="mostrarPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                    aria-label="Mostrar contraseña"
                     [attr.aria-pressed]="mostrarPassword()">
               @if (mostrarPassword()) {
                 <!-- Ojo tachado: la contraseña está visible -->
@@ -64,29 +68,34 @@
         </div>
       </div>
 
-      @if (form.controls.username.touched && form.controls.username.invalid) {
-        <p class="form-error">El usuario es obligatorio.</p>
+      @if (intentado() && form.controls.username.invalid) {
+        <p class="form-error" id="err-usuario">El usuario es obligatorio.</p>
       }
-      @if (form.controls.password.touched && form.controls.password.invalid) {
-        <p class="form-error">La contraseña es obligatoria.</p>
+      @if (intentado() && form.controls.password.invalid) {
+        <p class="form-error" id="err-password">La contraseña es obligatoria.</p>
       }
 
       @if (error()) {
-        <div class="error-banner">{{ error() }}</div>
+        <div class="error-banner" role="alert">{{ error() }}</div>
       }
 
-      <button type="submit" class="btn btn-primary btn-block login-btn" [disabled]="cargando()">
-        @if (cargando()) {
+      <button type="submit" class="btn btn-primary btn-block login-btn" data-testid="btn-entrar" [disabled]="cargando()">
+        @if (entrandoComo() === 'cuenta') {
           <span class="spinner"></span>
         }
-        {{ cargando() ? 'Entrando…' : 'Entrar' }}
+        {{ entrandoComo() === 'cuenta' ? 'Entrando…' : 'Entrar' }}
       </button>
 
       <div class="login-divider" aria-hidden="true"><span>o</span></div>
 
       <button type="button" class="btn btn-tinted btn-block"
+              data-testid="btn-invitado"
               (click)="entrarComoInvitado()" [disabled]="cargando()">
-        Entrar como invitado
+        @if (entrandoComo() === 'invitado') {
+          <span class="spinner"></span> Entrando…
+        } @else {
+          Entrar como invitado
+        }
       </button>
     </form>
 

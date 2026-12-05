@@ -1,6 +1,7 @@
+import { rescatarFoco } from '../../shared/ui/foco';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HeaderComponent } from '../../components/header/header.component';
 import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
 import { ToastService } from '../../shared/ui/toast.service';
@@ -28,7 +29,7 @@ interface Paso {
  */
 @Component({
   selector: 'app-detalle-cotizacion',
-  imports: [CommonModule, HeaderComponent, EventoIconoComponent],
+  imports: [CommonModule, RouterLink, HeaderComponent, EventoIconoComponent],
   templateUrl: './detalle-cotizacion.component.html',
   styleUrl: './detalle-cotizacion.component.css'
 })
@@ -48,14 +49,23 @@ export class DetalleCotizacionComponent implements OnInit {
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
-    if (!id || isNaN(id)) {
+    if (!Number.isInteger(id) || id <= 0) {
       this.router.navigate(['/historial']);
       return;
     }
     this.cargarCotizacion(id);
   }
 
+  /** Por qué no se pudo abrir la cotización (para el estado vacío). */
+  noCargo: 'no-existe' | 'fallo' | null = null;
+
+  reintentarCarga(): void {
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+    if (Number.isInteger(id) && id > 0) this.cargarCotizacion(id);
+  }
+
   private cargarCotizacion(id: number): void {
+    this.noCargo = null;
     this.cargando = true;
     this.error = '';
 
@@ -64,7 +74,8 @@ export class DetalleCotizacionComponent implements OnInit {
         this.cotizacion = data;
         this.cargando = false;
       },
-      error: () => {
+      error: (e) => {
+        this.noCargo = e?.status === 404 ? 'no-existe' : 'fallo';
         this.error = 'No se pudo cargar la cotización.';
         this.cargando = false;
       }
@@ -86,10 +97,12 @@ export class DetalleCotizacionComponent implements OnInit {
         this.cotizacion = data;
         this.cambiandoEstado = false;
         this.toast.mostrar(`${data.numeroCotizacion} · ${ETIQUETA_ESTADO[data.estado].toLowerCase()}`);
+        rescatarFoco('.hero');
       },
       error: () => {
-        this.error = 'No se pudo cambiar el estado.';
+        this.error = 'No se pudo cambiar el estado. Revisa tu conexión e inténtalo de nuevo.';
         this.cambiandoEstado = false;
+        rescatarFoco('.hero');
       }
     });
   }
@@ -112,11 +125,13 @@ export class DetalleCotizacionComponent implements OnInit {
         this.cotizacion = data;
         this.cambiandoEstado = false;
         this.toast.mostrar(`${data.numeroCotizacion} · aceptada`);
+        rescatarFoco('.hero');
       },
       error: () => {
         this.cambiandoEstado = false;
         this.error = 'No se pudo registrar la respuesta. Revisa el estado e inténtalo de nuevo.';
         this.cargarCotizacion(c.id);
+        rescatarFoco('.hero');
       }
     });
   }

@@ -1,8 +1,9 @@
+import { rescatarFoco } from '../../shared/ui/foco';
 import { Component, ElementRef, OnDestroy, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, Subscription } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { concatMap, debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { HeaderComponent } from '../../components/header/header.component';
 import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
 import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
@@ -39,6 +40,7 @@ interface DiaSemana {
 }
 
 const TAM_PAGINA = 100;
+const CLAVE_ESTADO = 'abylu.agenda';
 /** Al buscar se trae todo de una vez: el backend filtra por prefijo y aquí se busca en cualquier parte. */
 const TAM_BUSQUEDA = 1000;
 
@@ -140,6 +142,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (telefono) {
       this.telefonoBusqueda = normalizarTelefono(telefono);
       this.textoBusqueda = telefonoLegible(telefono);
+    } else {
+      this.restaurarEstado();
     }
 
     if (this.browser) {
@@ -189,7 +193,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
         if (this.esDesktop) this.seleccionarPorDefecto(true);
       },
       error: () => {
-        this.error = 'No se pudieron cargar las cotizaciones. ¿Está corriendo el backend?';
+        this.error = 'No se pudieron cargar las cotizaciones. Revisa tu conexión e inténtalo de nuevo.';
         this.cargando = false;
       }
     });
@@ -208,7 +212,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
         this.recalcular();
       },
       error: () => {
-        this.error = 'No se pudieron cargar las cotizaciones. ¿Está corriendo el backend?';
+        this.error = 'No se pudieron cargar las cotizaciones. Revisa tu conexión e inténtalo de nuevo.';
         this.cargandoMas = false;
       }
     });
@@ -266,9 +270,11 @@ export class HistorialComponent implements OnInit, OnDestroy {
 
   get resumen(): string {
     if (this.cargando && this.cotizaciones.length === 0) return 'Cargando tu agenda…';
+    if (this.error && this.cotizaciones.length === 0) return 'No se pudo cargar tu agenda';
     if (this.telefonoBusqueda) {
       const n = this.coincidentes.length;
-      return `${n === 0 ? 'Ninguna' : n} ${n === 1 ? 'cotización' : 'cotizaciones'} con «${this.textoBusqueda.trim()}»`;
+      const cuantas = n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`;
+      return `${cuantas} con «${this.textoBusqueda.trim()}»`;
     }
     const partes: string[] = [];
     const p = this.pendientesTotal;
@@ -278,6 +284,43 @@ export class HistorialComponent implements OnInit, OnDestroy {
       partes.push(`${this.eventosSemana} ${this.eventosSemana === 1 ? 'evento' : 'eventos'} esta semana`);
     }
     return partes.join(' · ');
+  }
+
+  /** Filtro, búsqueda, semana y día elegidos: se recuerdan en la pestaña al ir y volver. */
+  private guardarEstado(): void {
+    if (!this.browser) return;
+    try {
+      sessionStorage.setItem(CLAVE_ESTADO, JSON.stringify({
+        texto: this.textoBusqueda, filtro: this.filtro, dia: this.diaSeleccionado,
+        semana: isoLocal(this.semanaInicio),
+      }));
+    } catch { /* sin almacenamiento: la agenda arranca limpia */ }
+  }
+
+  private restaurarEstado(): void {
+    if (!this.browser) return;
+    try {
+      const e = JSON.parse(sessionStorage.getItem(CLAVE_ESTADO) ?? 'null');
+      if (!e) return;
+      if (this.filtros.some(f => f.id === e.filtro)) this.filtro = e.filtro;
+      if (typeof e.texto === 'string' && e.texto) {
+        this.textoBusqueda = e.texto;
+        this.telefonoBusqueda = normalizarTelefono(e.texto);
+      }
+      const semana = parseFecha(e.semana);
+      if (semana) this.semanaInicio = inicioSemana(semana);
+      if (typeof e.dia === 'string' && parseFecha(e.dia) && !this.telefonoBusqueda) this.diaSeleccionado = e.dia;
+    } catch { /* estado guardado ilegible: se ignora */ }
+  }
+
+  /** Lo que la lista muestra ahora mismo, en orden (riel de pendientes incluido). */
+  private get visibles(): CotizacionSummaryResponse[] {
+    const riel = this.filtro === 'TODAS' && !this.diaSeleccionado ? this.pendientes.slice(0, 4) : [];
+    return [
+      ...riel,
+      ...this.proximos.flatMap(g => g.items),
+      ...(this.verPasados ? this.pasados.flatMap(g => g.items) : []),
+    ];
   }
 
   private recalcular(): void {
@@ -296,7 +339,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
       .filter(c => c.estado === 'ENVIADA')
       .sort((a, b) => (a.fechaEvento || '').localeCompare(b.fechaEvento || ''));
 
-    // Semana: cuántos eventos (no rechazados) cae cada día.
+    // Semana: cuántas cotizaciones caen cada día (lo mismo que se lista al tocarlo).
+    // El tono destaca lo que sigue en juego: pendiente > aceptada > el resto (borrador o rechazada).
     const porDia = new Map<string, CotizacionSummaryResponse[]>();
     todas.forEach(c => {
       if (!c.fechaEvento) return;
@@ -306,7 +350,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
     this.semana = Array.from({ length: 7 }, (_, i) => {
       const d = sumarDias(this.semanaInicio, i);
       const iso = isoLocal(d);
-      const lista = (porDia.get(iso) ?? []).filter(c => c.estado !== 'RECHAZADA');
+      const lista = porDia.get(iso) ?? [];
       const tono: DiaSemana['tono'] = lista.length === 0 ? null
         : lista.some(c => c.estado === 'ENVIADA') ? 'pend'
         : lista.some(c => c.estado === 'ACEPTADA') ? 'ok' : 'neutro';
@@ -336,6 +380,10 @@ export class HistorialComponent implements OnInit, OnDestroy {
     this.proximos = this.agrupar(futuras, 1);
     this.pasados = this.agrupar(viejas, -1);
     this.cantidadPasados = viejas.length;
+
+    this.guardarEstado();
+    // B6: en desktop la vista de la derecha siempre corresponde a algo de la lista.
+    if (this.esDesktop && !this.cargando) this.seleccionarPorDefecto(true);
   }
 
   /** Pasados abiertos si se pidió, si se está filtrando o si no hay nada por delante. */
@@ -375,8 +423,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
   }
 
   private seleccionarPorDefecto(conservar = false): void {
-    if (conservar && this.seleccionadaId != null && this.cotizaciones.some(c => c.id === this.seleccionadaId)) return;
-    const primera = this.pendientes[0] ?? this.proximos[0]?.items[0] ?? this.pasados[0]?.items[0];
+    const visibles = this.visibles;
+    if (conservar && this.seleccionadaId != null && visibles.some(c => c.id === this.seleccionadaId)) return;
+    const primera = visibles[0];
     if (primera) this.seleccionar(primera.id);
     else { this.seleccionadaId = null; this.preview = null; }
   }
@@ -397,6 +446,18 @@ export class HistorialComponent implements OnInit, OnDestroy {
         this.cargandoPreview = false;
       }
     });
+  }
+
+  /** Tras responder, el foco no se pierde: vuelve a la vista previa o a la fila de esa cotización. */
+  private focoTrasRespuesta(id: number): void {
+    rescatarFoco('.pv-hero', `[data-row-id="${id}"]`, '.ag-title h1');
+  }
+
+  reintentarPreview(): void {
+    const id = this.seleccionadaId;
+    if (id == null) return;
+    this.seleccionadaId = null;
+    this.seleccionar(id);
   }
 
   /** ↑/↓ recorren la lista (desktop): mueven el foco y la selección. */
@@ -441,11 +502,38 @@ export class HistorialComponent implements OnInit, OnDestroy {
         if (this.preview?.id === res.id) this.preview = res;
         this.recalcular();
         this.toast.mostrar(`${res.numeroCotizacion} · ${ETIQUETA_ESTADO[res.estado].toLowerCase()}`);
+        this.focoTrasRespuesta(res.id);
       },
       error: () => {
         this.ocupadoId = null;
         fila?.cerrar();
-        this.toast.mostrar('No se pudo cambiar el estado.', 'error', 3600);
+        this.toast.mostrar('No se pudo cambiar el estado. Revisa tu conexión e inténtalo de nuevo.', 'error', 4000);
+        this.focoTrasRespuesta(c.id);
+      }
+    });
+  }
+
+  /** Borrador que el cliente aceptó sin haberse marcado como enviado: se registra en un paso. */
+  async aceptarDesdeBorrador(c: CotizacionResponse): Promise<void> {
+    if (this.ocupadoId != null || c.estado !== 'BORRADOR') return;
+    if (!(await confirmarRespuesta(this.confirm, c, 'ACEPTADA'))) return;
+    this.ocupadoId = c.id;
+    this.cotizacionService.cambiarEstado(c.id, 'ENVIADA').pipe(
+      concatMap(() => this.cotizacionService.cambiarEstado(c.id, 'ACEPTADA')),
+    ).subscribe({
+      next: (res) => {
+        this.ocupadoId = null;
+        this.cotizaciones = this.cotizaciones.map(x => x.id === res.id ? { ...x, estado: res.estado, total: res.total } : x);
+        if (this.preview?.id === res.id) this.preview = res;
+        this.recalcular();
+        this.toast.mostrar(`${res.numeroCotizacion} · aceptada`);
+        this.focoTrasRespuesta(res.id);
+      },
+      error: () => {
+        this.ocupadoId = null;
+        this.toast.mostrar('No se pudo registrar la respuesta. Inténtalo de nuevo.', 'error', 4000);
+        this.cargar();
+        this.focoTrasRespuesta(c.id);
       }
     });
   }
@@ -470,7 +558,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.ocupadoId = null;
-        this.toast.actualizar(aviso, 'No se pudo descargar el PDF.', 'error', 3600);
+        this.toast.actualizar(aviso, 'No se pudo generar el PDF. Revisa tu conexión.', 'error', 8000,
+          { etiqueta: 'Reintentar', ejecutar: () => this.descargarPdf(c) });
       }
     });
   }
@@ -492,6 +581,16 @@ export class HistorialComponent implements OnInit, OnDestroy {
   dias(iso: string): number {
     const d = parseFecha(iso);
     return d ? diasEntre(hoy(), d) : 0;
+  }
+
+  /** «aceptadas», «pendientes»…: para los mensajes de lista vacía. */
+  get filtroEnTexto(): string {
+    return (this.filtros.find(f => f.id === this.filtro)?.label ?? '').toLowerCase();
+  }
+
+  verTodas(): void {
+    this.filtro = 'TODAS';
+    this.recalcular();
   }
 
   get etiquetaDiaSel(): string {

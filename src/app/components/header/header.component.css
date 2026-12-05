@@ -48,7 +48,7 @@
   padding: 0 10px 0 8px;
   border-radius: 12px;
   color: var(--accent-ink);
-  font-size: 17px;
+  font-size: 1.0625rem;
   letter-spacing: -0.012em;
   text-decoration: none;
   white-space: nowrap;
@@ -59,7 +59,7 @@
 .nav-title {
   max-width: 52vw;
   overflow: hidden;
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 600;
   letter-spacing: -0.016em;
   white-space: nowrap;

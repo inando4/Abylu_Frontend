@@ -1,3 +1,4 @@
+import { rescatarFoco } from '../../shared/ui/foco';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -33,23 +34,43 @@ export class LoginComponent {
     password: ['', Validators.required],
   });
 
+  /** Se intentó entrar: recién ahí se marcan los campos vacíos (tabular hasta «invitado» no regaña). */
+  intentado = signal(false);
+
+  /** Qué botón está entrando (el spinner va en ese, no en el otro). */
+  entrandoComo = signal<'cuenta' | 'invitado' | null>(null);
+
+  private fallo(mensaje: string, foco: string): void {
+    this.cargando.set(false);
+    this.entrandoComo.set(null);
+    this.error.set(mensaje);
+    // El botón estuvo deshabilitado mientras esperaba: el foco vuelve a él (no queda en <body>).
+    rescatarFoco(foco);
+  }
+
   enviar(): void {
+    this.intentado.set(true);
     if (this.form.invalid || this.cargando()) {
       this.form.markAllAsTouched();
+      const primero = this.form.controls.username.invalid ? 'username' : 'password';
+      if (this.form.invalid) setTimeout(() => document.getElementById(primero)?.focus());
       return;
     }
 
     this.cargando.set(true);
+    this.entrandoComo.set('cuenta');
     this.error.set(null);
 
     this.auth.login(this.form.getRawValue()).subscribe({
       next: () => this.router.navigate(['/historial'], { replaceUrl: true }),
       error: (err: HttpErrorResponse) => {
-        this.cargando.set(false);
-        this.error.set(
+        this.fallo(
           err.status === 401
             ? 'Usuario o contraseña incorrectos.'
-            : 'No se pudo iniciar sesión. Intenta de nuevo.',
+            : err.status === 0
+              ? 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.'
+              : 'No se pudo iniciar sesión. Inténtalo de nuevo.',
+          '[data-testid="btn-entrar"]',
         );
       },
     });
@@ -67,14 +88,17 @@ export class LoginComponent {
     }
 
     this.cargando.set(true);
+    this.entrandoComo.set('invitado');
     this.error.set(null);
 
     this.auth.guestLogin().subscribe({
       next: () => this.router.navigate(['/historial'], { replaceUrl: true }),
-      error: () => {
-        this.cargando.set(false);
-        this.error.set('No se pudo entrar como invitado. Intenta de nuevo.');
-      },
+      error: (err: HttpErrorResponse) => this.fallo(
+        err?.status === 0
+          ? 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.'
+          : 'No se pudo entrar como invitado. Inténtalo de nuevo.',
+        '[data-testid="btn-invitado"]',
+      ),
     });
   }
 }

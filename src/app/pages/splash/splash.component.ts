@@ -1,17 +1,19 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
 
 /**
  * Splash Screen — pantalla de lanzamiento estilo app nativa (Propuesta C).
  *
- * Timeline:
+ * Timeline (corta: es una bienvenida, no una espera):
  *   t=0.05s  → `started`: el logo se materializa (opacidad + escala + desenfoque)
- *   t=0.65s  → aparece la frase
- *   t=0.90s  → cápsula de progreso (lineal hasta el final)
- *   t=1.10s  → firma "By N4ND0"
- *   t=3.70s  → `fadeOut`: fundido global
- *   t=4.20s  → navegación a la agenda
+ *   t=0.38s  → aparece la frase
+ *   t=0.50s  → cápsula de progreso (lineal hasta el final)
+ *   t=0.65s  → firma "By N4ND0"
+ *   t=2.00s  → `fadeOut`: fundido global
+ *   t=2.40s  → navegación a la agenda
  *
+ * Solo se ve una vez por sesión del navegador: al volver a la raíz se entra directo.
  * Tocar la pantalla (o cualquier tecla) la salta. Reemplaza la URL para que
  * Atrás no vuelva a la bienvenida.
  */
@@ -24,6 +26,7 @@ import { Router } from '@angular/router';
 export class SplashComponent implements OnInit, OnDestroy {
 
   private router = inject(Router);
+  private platformId = inject(PLATFORM_ID);
   private timers: ReturnType<typeof setTimeout>[] = [];
   private salio = false;
 
@@ -31,13 +34,15 @@ export class SplashComponent implements OnInit, OnDestroy {
   fadeOut = false;
 
   ngOnInit(): void {
+    if (this.yaVista()) { this.salir(); return; }
+
     // Activar las animaciones (un tick después para garantizar el reflow inicial)
     this.timers.push(setTimeout(() => this.started = true, 50));
 
-    // Fade-out global antes de navegar (con 1.5s extra para que el usuario lea la firma)
-    this.timers.push(setTimeout(() => this.fadeOut = true, 3700));
+    // Fundido global antes de navegar, con tiempo para leer la firma
+    this.timers.push(setTimeout(() => this.fadeOut = true, 2000));
 
-    this.timers.push(setTimeout(() => this.salir(), 4200));
+    this.timers.push(setTimeout(() => this.salir(), 2400));
   }
 
   ngOnDestroy(): void {
@@ -49,6 +54,16 @@ export class SplashComponent implements OnInit, OnDestroy {
     if (this.salio || this.fadeOut) return;
     this.fadeOut = true;
     this.timers.push(setTimeout(() => this.salir(), 220));
+  }
+
+  /** sessionStorage: la bienvenida no se repite en la misma pestaña. */
+  private yaVista(): boolean {
+    if (!isPlatformBrowser(this.platformId)) return false;
+    try {
+      if (sessionStorage.getItem('abylu.splash') === '1') return true;
+      sessionStorage.setItem('abylu.splash', '1');
+    } catch { /* sin almacenamiento: se muestra siempre */ }
+    return false;
   }
 
   private salir(): void {

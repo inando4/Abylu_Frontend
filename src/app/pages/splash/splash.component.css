@@ -28,7 +28,7 @@
   margin: -320px 0 0 -280px;
   background: radial-gradient(closest-side, rgba(242, 160, 184, 0.3), rgba(255, 214, 196, 0.16) 55%, transparent);
   opacity: 0;
-  transition: opacity 1200ms ease 150ms;
+  transition: opacity 700ms ease 100ms;
 }
 .splash.run .splash-glow { opacity: 1; }
 
@@ -48,21 +48,21 @@
   opacity: 0;
   transform: scale(0.92);
   transition:
-    opacity 900ms var(--ease-out) 120ms,
-    transform 1100ms var(--ease-out) 120ms,
-    filter 900ms var(--ease-out) 120ms;
+    opacity 600ms var(--ease-out) 80ms,
+    transform 700ms var(--ease-out) 80ms,
+    filter 600ms var(--ease-out) 80ms;
 }
 .splash.run .splash-logo { opacity: 1; transform: none; filter: blur(0); }
 
 .splash-tag {
   max-width: 26ch;
   margin: 0;
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.4;
   color: var(--ink-2);
   opacity: 0;
   transform: translateY(8px);
-  transition: opacity 700ms ease 650ms, transform 900ms var(--ease-out) 650ms;
+  transition: opacity 450ms ease 380ms, transform 600ms var(--ease-out) 380ms;
 }
 .splash-tag em { font-style: normal; font-weight: 600; color: var(--accent-ink); }
 .splash.run .splash-tag { opacity: 1; transform: none; }
@@ -83,7 +83,7 @@
   border-radius: 2px;
   background: var(--fill-2);
   opacity: 0;
-  transition: opacity 400ms ease 900ms;
+  transition: opacity 300ms ease 500ms;
 }
 .splash-progress i {
   position: absolute;
@@ -92,18 +92,18 @@
   background: var(--accent-strong);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 2800ms linear 900ms;
+  transition: transform 1500ms linear 500ms;
 }
 .splash.run .splash-progress { opacity: 1; }
 .splash.run .splash-progress i { transform: scaleX(1); }
 
 .splash-by {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.18em;
   color: var(--ink-2);
   opacity: 0;
-  transition: opacity 600ms ease 1100ms;
+  transition: opacity 450ms ease 650ms;
 }
 .splash.run .splash-by { opacity: 1; }
 

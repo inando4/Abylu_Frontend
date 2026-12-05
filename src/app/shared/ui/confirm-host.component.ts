@@ -9,7 +9,7 @@ import { SheetDirective } from './sheet.directive';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (confirm.actual(); as c) {
-      <div class="sheet-layer" appSheet (sheetDismiss)="confirm.responder(false)">
+      <div class="sheet-layer" appSheet [sheetHistorial]="c.historial !== false" (sheetDismiss)="confirm.responder(false)">
         <div class="sheet-scrim" (click)="confirm.responder(false)"></div>
         <section class="sheet sheet--compact" data-sheet-panel tabindex="-1"
                  data-testid="confirmacion" role="alertdialog" aria-modal="true"

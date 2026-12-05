@@ -1,3 +1,4 @@
+import { rescatarFoco } from '../../shared/ui/foco';
 import { Component, ElementRef, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import {
@@ -8,6 +9,7 @@ import {
   FormGroup,
   ReactiveFormsModule,
   ValidationErrors,
+  ValidatorFn,
   Validators,
 } from '@angular/forms';
 import { HeaderComponent } from '../../components/header/header.component';
@@ -19,6 +21,12 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
 import { formatCategoria, paraBuscar } from '../../shared/ui/texto';
 import { ProductoService } from '../../core/services';
 import { CrearProductoRequest, ProductoGestion } from '../../shared/models';
+
+/** Importes en soles: como máximo 2 decimales (el resto se perdería al mostrarlos). */
+const dosDecimales: ValidatorFn = (c) =>
+  c.value === null || c.value === '' || Math.abs(+c.value * 100 - Math.round(+c.value * 100)) < 1e-6 ? null : { decimales: true };
+const entero: ValidatorFn = (c) =>
+  c.value === null || c.value === '' || Number.isInteger(+c.value) ? null : { entero: true };
 
 /** Grupo visual de la lista: una categoría con sus productos activos. */
 interface GrupoCategoria {
@@ -103,7 +111,7 @@ export class ProductosComponent implements OnInit {
       const precio = this.form.get('precioUnitario')!;
       if (categoria === 'ilimitado') {
         this.escalas.clear();
-        precio.setValidators([Validators.required, Validators.min(0.01)]);
+        precio.setValidators([Validators.required, Validators.min(0.01), dosDecimales]);
       } else {
         precio.setValue(0, { emitEvent: false });
         precio.setValidators([Validators.required, Validators.min(0)]);
@@ -126,13 +134,15 @@ export class ProductosComponent implements OnInit {
         if (alTerminar) setTimeout(alTerminar);
       },
       error: () => {
-        this.error = 'No se pudo cargar el catálogo. ¿Está corriendo el backend?';
+        this.error = 'No se pudo cargar el catálogo. Revisa tu conexión e inténtalo de nuevo.';
         this.cargando = false;
       }
     });
 
     this.productoService.listarCategorias().subscribe({
       next: (data) => this.categorias = data,
+      // Sin categorías el formulario no puede crear; el aviso de carga ya cubre el fallo de red.
+      error: () => { /* se reintenta con «Reintentar» o al volver a la pantalla */ },
     });
   }
 
@@ -248,6 +258,11 @@ export class ProductosComponent implements OnInit {
     return 'El nombre es obligatorio.';
   }
 
+  get errorCategoria(): string | null {
+    const c = this.form.get('categoria')!;
+    return c.invalid && c.touched ? 'Elige una categoría.' : null;
+  }
+
   /** Con datos escritos, cerrar (Cancelar, Atrás, Esc o el gesto) pregunta antes de descartar. */
   async cerrarSheet(): Promise<void> {
     if (this.guardando) return;
@@ -266,9 +281,31 @@ export class ProductosComponent implements OnInit {
 
   private crearGrupoEscala(cantidad: number | null = null, precioTotal: number | null = null): FormGroup {
     return this.fb.group({
-      cantidad: [cantidad, [Validators.required, Validators.min(1)]],
-      precioTotal: [precioTotal, [Validators.required, Validators.min(0.01)]],
+      cantidad: [cantidad, [Validators.required, Validators.min(1), entero]],
+      precioTotal: [precioTotal, [Validators.required, Validators.min(0.01), dosDecimales]],
     });
+  }
+
+  /** Error de una celda de escala, visible tras tocarla o intentar guardar. */
+  verErrorEscala(i: number, campo: 'cantidad' | 'precioTotal'): boolean {
+    const c = this.escalas.at(i)?.get(campo);
+    return !!c && c.invalid && (c.touched || c.dirty);
+  }
+
+  /** Resumen de lo que está mal en las escalas (vacías, 0, negativas, decimales de más). */
+  get errorEscalas(): string | null {
+    const filas = this.escalas.controls.map((g, i) => ({ g, i })).filter(({ i }) =>
+      this.verErrorEscala(i, 'cantidad') || this.verErrorEscala(i, 'precioTotal'));
+    if (filas.length === 0) return null;
+    const nums = filas.map(f => f.i + 1).join(', ');
+    const decimales = filas.some(({ g }) => g.get('precioTotal')?.hasError('decimales'));
+    return `Revisa ${filas.length === 1 ? 'la escala' : 'las escalas'} ${nums}: la cantidad va de 1 en adelante, sin decimales, `
+      + `y el precio debe ser mayor a 0${decimales ? ' con como máximo 2 decimales' : ''}.`;
+  }
+
+  /** «S/ 355» o «S/ 355.50»: sin decimales si es entero, si no siempre dos. */
+  formatoSoles(n: number | null | undefined): string {
+    return n != null && !Number.isInteger(n) ? '1.2-2' : '1.0-0';
   }
 
   agregarEscala(): void {
@@ -285,6 +322,11 @@ export class ProductosComponent implements OnInit {
     if (this.guardando) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      // Que se vea qué falta: el primer campo marcado recibe el foco.
+      if (this.browser) {
+        setTimeout(() => this.host.querySelector<HTMLElement>('.sheet-form .ng-invalid[formcontrolname], .sheet-form [aria-invalid="true"]')
+          ?.focus());
+      }
       return;
     }
 
@@ -318,7 +360,10 @@ export class ProductosComponent implements OnInit {
       },
       error: (err) => {
         this.guardando = false;
-        this.errorGuardar = err?.error?.message ?? 'No se pudo guardar el producto. Inténtalo de nuevo.';
+        this.errorGuardar = err?.status === 0
+          ? 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.'
+          : err?.error?.message ?? 'No se pudo guardar el producto. Inténtalo de nuevo.';
+        rescatarFoco('[data-testid="btn-guardar-producto"]');
       }
     });
   }
@@ -342,7 +387,9 @@ export class ProductosComponent implements OnInit {
       },
       error: () => {
         this.desactivandoId = null;
-        this.error = 'No se pudo desactivar el producto. Inténtalo de nuevo.';
+        this.toast.mostrar('No se pudo desactivar el producto. Revisa tu conexión.', 'error', 6000,
+          { etiqueta: 'Reintentar', ejecutar: () => this.desactivar(producto) });
+        rescatarFoco('.pr-page h1', 'h1');
       }
     });
   }
@@ -365,7 +412,9 @@ export class ProductosComponent implements OnInit {
       },
       error: () => {
         this.reactivandoId = null;
-        this.error = 'No se pudo reactivar el producto. Inténtalo de nuevo.';
+        this.toast.mostrar('No se pudo reactivar el producto. Revisa tu conexión.', 'error', 6000,
+          { etiqueta: 'Reintentar', ejecutar: () => this.reactivar(producto) });
+        rescatarFoco('h1');
       }
     });
   }

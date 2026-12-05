@@ -85,7 +85,7 @@
   <!-- ══════════════ Columna de la lista ══════════════ -->
   <section class="ag-list-pane" aria-label="Agenda" (keydown)="onListaKeydown($event)">
     <header class="large-title ag-title">
-      <h1>Agenda</h1>
+      <h1 tabindex="-1">Agenda</h1>
       <p class="large-sub">{{ resumen }}</p>
     </header>
 
@@ -141,7 +141,7 @@
                   [class.is-sel]="diaSeleccionado === d.iso"
                   [class.has-ev]="d.cantidad > 0"
                   [attr.aria-pressed]="diaSeleccionado === d.iso"
-                  [attr.aria-label]="larga(d.iso) + (d.esHoy ? ', hoy' : '') + ', ' + (d.cantidad ? d.cantidad + (d.cantidad === 1 ? ' evento' : ' eventos') : 'sin eventos')"
+                  [attr.aria-label]="larga(d.iso) + (d.esHoy ? ', hoy' : '') + ', ' + (d.cantidad ? d.cantidad + (d.cantidad === 1 ? ' cotización' : ' cotizaciones') : 'sin cotizaciones')"
                   (click)="elegirDia(d.iso)">
             <span class="wd-l" aria-hidden="true">{{ d.inicial }}</span>
             <span class="wd-n num" aria-hidden="true">{{ d.numero }}</span>
@@ -152,7 +152,10 @@
     </section>
 
     @if (error) {
-      <div class="error-banner">{{ error }}</div>
+      <div class="error-banner" role="alert">
+        {{ error }}
+        <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar()">Reintentar</button>
+      </div>
     }
 
     @if (cargando && cotizaciones.length === 0) {
@@ -289,12 +292,20 @@
                 <path d="M3.5 10h17M8 3v4M16 3v4"/>
               </svg>
             </span>
-            @if (diaSeleccionado) {
+            @if (diaSeleccionado && filtro !== 'TODAS') {
+              <span class="empty-title">Ninguna en {{ filtroEnTexto }} ese día</span>
+              <span class="empty-sub">Ese día hay cotizaciones con otro estado.</span>
+              <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="verTodas()">Ver todas</button>
+            } @else if (diaSeleccionado) {
               <span class="empty-title">Sin eventos ese día</span>
               <span class="empty-sub">Puedes empezar una cotización con la fecha ya puesta.</span>
               <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="nuevaParaDia(diaSeleccionado)">
                 Cotizar para el {{ corta(diaSeleccionado) }}
               </button>
+            } @else if (telefonoBusqueda && filtro !== 'TODAS' && conteo.TODAS > 0) {
+              <span class="empty-title">Ninguna en {{ filtroEnTexto }}</span>
+              <span class="empty-sub">Hay cotizaciones con «{{ textoBusqueda }}», pero ninguna está en {{ filtroEnTexto }}.</span>
+              <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="verTodas()">Ver todas</button>
             } @else if (telefonoBusqueda) {
               <span class="empty-title">Sin cotizaciones</span>
               <span class="empty-sub">Ningún teléfono contiene «{{ textoBusqueda }}». Revisa los dígitos o busca solo una parte del número.</span>
@@ -320,7 +331,9 @@
   </section>
 
   <!-- ══════════════ Vista previa (desktop) ══════════════ -->
-  <section class="ag-preview" aria-label="Vista previa de la cotización" aria-live="polite">
+  <section class="ag-preview" aria-label="Vista previa de la cotización">
+    <!-- Solo se anuncia qué se eligió (no el panel entero con sus botones). -->
+    <p class="sr-only" aria-live="polite">{{ preview ? ('Vista previa: ' + preview.numeroCotizacion + ', ' + larga(preview.fechaEvento)) : '' }}</p>
     @if (preview; as p) {
       <div class="pv" [class.is-loading]="cargandoPreview">
         <div class="pv-toolbar">
@@ -346,7 +359,7 @@
           </div>
         </div>
 
-        <div class="pv-hero">
+        <div class="pv-hero" tabindex="-1">
           <div class="pv-hero-top">
             <span class="ag-ico ag-ico--lg" [attr.data-estado]="p.estado" aria-hidden="true">
               <app-evento-icono [tipo]="p.tipoEvento" [size]="26" />
@@ -379,9 +392,14 @@
           @if (p.estado === 'BORRADOR') {
             <div class="pv-ask">
               <span>¿Ya se la enviaste al cliente?</span>
-              <button type="button" class="btn btn-primary btn-sm" [disabled]="ocupadoId === p.id" (click)="cambiarEstado(p, 'ENVIADA')">
-                Marcar como enviada
-              </button>
+              <div class="pv-ask-btns">
+                <button type="button" class="btn btn-primary btn-sm" [disabled]="ocupadoId === p.id" (click)="cambiarEstado(p, 'ENVIADA')">
+                  Marcar como enviada
+                </button>
+                <button type="button" class="btn btn-plain btn-sm" [disabled]="ocupadoId === p.id" (click)="aceptarDesdeBorrador(p)">
+                  El cliente ya aceptó
+                </button>
+              </div>
             </div>
           }
         </div>
@@ -415,7 +433,7 @@
                 <span class="pv-item-main">
                   <span class="pv-item-name">{{ d.productoNombre }}</span>
                   <span class="pv-item-calc">
-                    @if (!d.esIlimitado && d.cantidad) { {{ d.cantidad }} × S/ {{ d.precioUnitario | number:'1.2-2' }} } @else { Ilimitado · precio fijo }
+                    @if (!d.esIlimitado && d.cantidad) { {{ d.cantidad }} × S/ {{ d.precioUnitario | number:'1.2-4' }} } @else { Ilimitado · precio fijo }
                   </span>
                 </span>
                 <span class="pv-item-sub num">S/ {{ d.subtotal | number:'1.2-2' }}</span>
@@ -439,7 +457,12 @@
         <div class="pv-hero"><span class="sk w-30"></span><span class="sk pv-sk-big"></span><span class="sk w-60"></span></div>
       </div>
     } @else if (errorPreview) {
-      <div class="error-banner">{{ errorPreview }}</div>
+      <div class="error-banner" role="alert">
+        {{ errorPreview }}
+        @if (seleccionadaId != null) {
+          <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="reintentarPreview()">Reintentar</button>
+        }
+      </div>
     } @else {
       <div class="pv-empty empty">
         <span class="empty-icon" aria-hidden="true">

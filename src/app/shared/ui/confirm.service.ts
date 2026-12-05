@@ -10,6 +10,12 @@ export interface OpcionesConfirmacion {
   tono?: 'ok' | 'peligro' | 'aviso';
   /** Filas de contexto (cotización, total…) para confirmar sabiendo qué se toca. */
   detalle?: { etiqueta: string; valor: string }[];
+  /**
+   * false: el diálogo no ocupa una entrada del historial. Para confirmar una navegación que
+   * pidió la app (un enlace): si se acepta, el router agrega la suya y no debe quedar debajo
+   * una entrada huérfana que haga falta «gastar» con Atrás.
+   */
+  historial?: boolean;
 }
 
 interface Pendiente extends OpcionesConfirmacion {

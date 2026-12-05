@@ -3,6 +3,7 @@ import {
   Directive,
   ElementRef,
   EventEmitter,
+  Input,
   NgZone,
   OnDestroy,
   Output,
@@ -58,6 +59,8 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
 
   /** El usuario pidió cerrar (gesto o Escape). El componente decide si cierra. */
   @Output() readonly sheetDismiss = new EventEmitter<void>();
+  /** false: no agrega entrada al historial (Atrás no lo cierra; lo maneja quien lo abrió). */
+  @Input() sheetHistorial = true;
 
   private readonly el: HTMLElement = inject(ElementRef).nativeElement;
   private readonly zone = inject(NgZone);
@@ -66,6 +69,8 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
 
   /** Marca de su entrada en el historial; 0 si no tiene (o ya se consumió con Atrás). */
   private entrada = 0;
+  /** URL cuando se ocupó la entrada (el router puede borrar la marca del estado). */
+  private urlEntrada = '';
 
   private panel: HTMLElement | null = null;
   private scrim: HTMLElement | null = null;
@@ -109,7 +114,7 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
       this.on(document, 'focusin', this.alEnfocar);
       this.on(window, 'popstate', this.alVolver);
     });
-    this.ocuparEntrada();
+    if (this.sheetHistorial) this.ocuparEntrada();
   }
 
   ngOnDestroy(): void {
@@ -154,6 +159,7 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
       const marca = ++ultimaEntrada;
       history.pushState({ ...(history.state ?? {}), abyluSheet: marca }, '');
       this.entrada = marca;
+      this.urlEntrada = location.href;
     } catch { /* sin History API: Atrás se comporta como siempre */ }
   }
 
@@ -178,12 +184,15 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     this.entrada = 0;
     const reocupar = () => {
       const arriba = pila[pila.length - 1];
-      if (arriba && !arriba.entrada && arriba.el.isConnected) arriba.ocuparEntrada();
+      if (arriba && !arriba.entrada && arriba.sheetHistorial && arriba.el.isConnected) arriba.ocuparEntrada();
     };
     if (!marca) { setTimeout(reocupar); return; }
     setTimeout(() => {
-      // Si ya se navegó a otra pantalla, la entrada quedó debajo: no se toca.
-      if (history.state?.abyluSheet === marca && !this.router.getCurrentNavigation()) {
+      // Si ya se navegó a otra pantalla, la entrada quedó debajo: no se toca. El router puede
+      // haber reescrito el estado de la entrada (al cancelar una navegación, p. ej. con Esc en
+      // «¿Salir sin guardar?»): si la URL es la misma, la entrada sigue siendo la del sheet.
+      const nuestra = history.state?.abyluSheet === marca || location.href === this.urlEntrada;
+      if (nuestra && !this.router.getCurrentNavigation()) {
         window.addEventListener('popstate', () => setTimeout(reocupar), { once: true });
         history.back();
       } else {

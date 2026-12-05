@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { ConfirmService } from '../../shared/ui/confirm.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SheetDirective } from '../../shared/ui/sheet.directive';
 
@@ -38,6 +39,7 @@ import { SheetDirective } from '../../shared/ui/sheet.directive';
 export class ShellComponent implements OnInit {
 
   private auth = inject(AuthService);
+  private confirm = inject(ConfirmService);
   private router = inject(Router);
   private zone = inject(NgZone);
   private destroyRef = inject(DestroyRef);
@@ -88,10 +90,58 @@ export class ShellComponent implements OnInit {
     this.cuentaAbierta.set(false);
   }
 
-  cerrarSesion(): void {
+  async cerrarSesion(): Promise<void> {
+    if (this.auth.esInvitado()) {
+      const ok = await this.confirm.pedir({
+        titulo: '¿Salir del modo invitado?',
+        texto: 'Al volver a entrar como invitado, los datos de prueba empiezan de cero.',
+        confirmar: 'Salir',
+        cancelar: 'Seguir aquí',
+        tono: 'peligro',
+      });
+      if (!ok) return;
+    }
     this.cerrarCuenta();
     this.auth.logout();
     this.router.navigate(['/login']);
+  }
+
+  /**
+   * Con teclado (o con el teclado en pantalla) el control enfocado nunca queda debajo de las
+   * barras fijas: la barra de navegación arriba, y la tab bar o la barra del total abajo.
+   */
+  @HostListener('document:focusin', ['$event'])
+  alEnfocar(e: FocusEvent): void {
+    const el = e.target as HTMLElement | null;
+    if (!this.browser || !el || el === document.body) return;
+    if (el.closest('.sheet-layer, .tabbar, .compose-bar, .navbar, .toast-stack, .skip-link')) return;
+    requestAnimationFrame(() => this.despejarFoco(el));
+  }
+
+  private despejarFoco(el: HTMLElement): void {
+    if (document.activeElement !== el || !el.isConnected) return;
+    const vv = window.visualViewport;
+    const alto = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const r = el.getBoundingClientRect();
+    if (r.height === 0) return;
+    let piso = alto;
+    let techo = vv ? vv.offsetTop : 0;
+    document.querySelectorAll<HTMLElement>('.tabbar, .compose-bar, .navbar').forEach(b => {
+      if (getComputedStyle(b).position !== 'fixed') return;
+      const br = b.getBoundingClientRect();
+      if (br.height === 0 || br.right <= r.left || br.left >= r.right) return;
+      if (b.classList.contains('navbar')) {
+        if (b.classList.contains('is-scrolled') || br.bottom > techo) techo = Math.max(techo, br.bottom);
+      } else if (br.top < alto && br.top > alto / 3) {
+        piso = Math.min(piso, br.top);
+      }
+    });
+    const margen = 12;
+    if (r.bottom > piso - margen && r.height < piso - techo) {
+      window.scrollBy({ top: r.bottom - piso + margen });
+    } else if (r.top < techo + margen) {
+      window.scrollBy({ top: r.top - techo - margen });
+    }
   }
 
   /** La hoja de cuenta es solo de móvil: se cierra si la ventana pasa a desktop. */

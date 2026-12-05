@@ -77,7 +77,38 @@ export class SwipeRowDirective implements AfterViewInit, OnDestroy {
       this.on(fg, 'pointercancel', this.alSoltar);
       // Fase de captura: un arrastre o el toque que cierra no deben navegar.
       this.on(fg, 'click', this.alClick, true);
+      if (this.acciones) this.on(this.acciones, 'keydown', this.alTabEnAcciones);
     });
+  }
+
+  /**
+   * Las acciones van antes que la fila en el DOM: sin esto, Tab desde la última acción
+   * volvería a la misma fila. Shift+Tab desde la primera regresa al «⋯»; Tab desde la
+   * última sigue con lo que viene después de la fila.
+   */
+  private alTabEnAcciones = (e: Event): void => {
+    const ev = e as KeyboardEvent;
+    if (ev.key !== 'Tab' || !this.acciones) return;
+    const botones = Array.from(this.acciones.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]'));
+    const i = botones.indexOf(document.activeElement as HTMLElement);
+    if (i < 0) return;
+    if (ev.shiftKey && i === 0) {
+      ev.preventDefault();
+      this.zone.run(() => this.cerrar(true));
+    } else if (!ev.shiftKey && i === botones.length - 1) {
+      ev.preventDefault();
+      const siguiente = this.siguienteEnfocable();
+      this.zone.run(() => this.cerrar(!siguiente));
+      siguiente?.focus();
+    }
+  };
+
+  private siguienteEnfocable(): HTMLElement | null {
+    const todos = Array.from(document.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+    return todos.find(n => !this.el.contains(n)
+      && (this.el.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && !n.closest('[inert]') && n.getClientRects().length > 0) ?? null;
   }
 
   ngOnDestroy(): void {

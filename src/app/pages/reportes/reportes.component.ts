@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { HeaderComponent } from '../../components/header/header.component';
 import { AnaliticaService } from '../../core/services';
 import { telefonoLegible } from '../../shared/ui/fechas';
+import { formatCategoria } from '../../shared/ui/texto';
 import { AnaliticaResumen, PeriodoComparado, PuntoSerie } from '../../shared/models';
 
 /**
@@ -146,7 +147,7 @@ export class ReportesComponent implements OnInit {
           this.cargando = false;
         },
         error: () => {
-          this.error = 'No se pudieron cargar los reportes. ¿Está corriendo el backend?';
+          this.error = 'No se pudieron cargar los reportes. Revisa tu conexión e inténtalo de nuevo.';
           this.resumen = null;
           this.cargando = false;
         }
@@ -364,9 +365,27 @@ export class ReportesComponent implements OnInit {
     const d = new Date(desde + 'T00:00:00');
     const h = new Date(hasta + 'T00:00:00');
     const mismoAnio = d.getFullYear() === h.getFullYear();
-    const fmt = (x: Date) => `${MESES_CORTOS[x.getMonth()]} ${x.getFullYear()}`;
-    if (mismoAnio && d.getMonth() === h.getMonth()) return fmt(d);
-    return `${fmt(d)} – ${fmt(h)}`;
+    const mismoMes = mismoAnio && d.getMonth() === h.getMonth();
+    const mesAnio = (x: Date) => `${MESES_CORTOS[x.getMonth()]} ${x.getFullYear()}`;
+    // Meses completos: «dic 2026» o «jul 2026 – dic 2026».
+    const ultimoDia = new Date(h.getFullYear(), h.getMonth() + 1, 0).getDate();
+    if (d.getDate() === 1 && h.getDate() === ultimoDia) {
+      return mismoMes ? mesAnio(d) : `${mesAnio(d)} – ${mesAnio(h)}`;
+    }
+    // Con días sueltos se muestran los días: si no, «1–15 dic» y «16–31 dic» se leerían igual.
+    if (desde === hasta) return `${d.getDate()} ${mesAnio(d)}`;
+    if (mismoMes) return `${d.getDate()}–${h.getDate()} ${mesAnio(d)}`;
+    if (mismoAnio) return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]} – ${h.getDate()} ${mesAnio(h)}`;
+    return `${d.getDate()} ${mesAnio(d)} – ${h.getDate()} ${mesAnio(h)}`;
+  }
+
+  /** «Desde» posterior a «Hasta»: no se pide nada y se avisa junto a las fechas. */
+  get rangoInvertido(): boolean {
+    return !!this.desde && !!this.hasta && this.desde > this.hasta;
+  }
+
+  categoria(c: string): string {
+    return formatCategoria(c);
   }
 
   /** Porcentaje del total, para el desglose por tipo de evento. */

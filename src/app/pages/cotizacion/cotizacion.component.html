@@ -42,7 +42,7 @@
       @for (item of items.controls; track item) {
         <div class="doc-tr" role="row">
           <span role="cell" class="doc-name">{{ nombreItem(item) }}</span>
-          <span role="cell" class="r num">{{ item.get('esIlimitado')?.value ? 'Ilim.' : (item.get('cantidad')?.value || 0) }}</span>
+          <span role="cell" class="r num">{{ item.get('esIlimitado')?.value ? 'Ilim.' : (item.get('cantidad')?.valid ? item.get('cantidad')?.value : '—') }}</span>
           <span role="cell" class="r num">{{ (+item.get('subtotalItem')?.value || 0) | number:'1.2-2' }}</span>
         </div>
       }
@@ -74,6 +74,18 @@
 </ng-template>
 
 <main class="composer-page" [class.con-barra]="modoEdicion">
+  @if (errorCargaEdicion) {
+    <div class="group no-cargo" role="alert" data-testid="error-carga-edicion">
+      <div class="empty">
+        <span class="empty-title">No se pudo abrir la cotización para editarla</span>
+        <span class="empty-sub">Puede que no exista o que se haya cortado la conexión. No se creará ninguna cotización nueva.</span>
+        <div class="no-cargo-acc">
+          <button type="button" class="btn btn-tinted btn-sm" (click)="reintentarCargaEdicion()">Reintentar</button>
+          <a routerLink="/historial" class="btn btn-gray btn-sm">Ir a la agenda</a>
+        </div>
+      </div>
+    </div>
+  } @else {
   <form class="composer" [formGroup]="cotizacionForm" (ngSubmit)="generarPdf()" novalidate>
 
     <header class="large-title cmp-title">
@@ -179,7 +191,7 @@
                         [attr.aria-label]="a.sub ? a.label + ', ' + a.sub : null"
                         (click)="elegirFecha(a.iso)">{{ a.label }}@if (a.sub) {<span class="dchip-sub">· {{ a.sub }}</span>}</button>
               }
-              <label class="dchip dchip--picker" [class.on]="fechaEsOtra" (click)="abrirSelectorFecha($event)">
+              <label class="dchip dchip--picker" [class.on]="fechaEsOtra" [class.is-error]="fechaEsOtra && invalido('fechaEvento')" (click)="abrirSelectorFecha($event)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="3.5" y="5" width="17" height="15.5" rx="3.2"/>
@@ -297,7 +309,7 @@
                 }
                 <span class="it-sub num"><span class="cur">S/</span>{{ (+item.get('subtotalItem')?.value || 0) | number:'1.2-2' }}</span>
                 <button type="button" class="it-del"
-                        (click)="eliminarItem(i)"
+                        (click)="$event.detail > 1 || eliminarItem(i)"
                         [attr.aria-label]="'Eliminar ' + nombreItem(item)">
                   <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
                     <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
@@ -319,7 +331,8 @@
                             [disabled]="(+item.get('cantidad')?.value || 0) <= 1">
                       <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                     </button>
-                    <input type="number" inputmode="numeric" formControlName="cantidad" min="1"
+                    <input type="number" inputmode="numeric" formControlName="cantidad" min="1" max="10000"
+                           [style.width.ch]="anchoCantidad(item.get('cantidad')?.value)"
                            [attr.aria-label]="'Cantidad de ' + nombreItem(item)"
                            (input)="onCantidadCambiada(i)" />
                     <button type="button" [attr.aria-label]="'Más cantidad de ' + nombreItem(item)" (click)="pasoCantidad(i, 1)">
@@ -453,7 +466,7 @@
             <span class="field-prefix">S/</span>
             <input id="cot-movilidad" type="number" inputmode="decimal" class="field-input"
                    formControlName="movilidad" min="0" step="0.10" placeholder="0"
-                   (focus)="seleccionarTodo($event)" (click)="seleccionarAlTocar($event)"
+                   (focus)="seleccionarTodo($event)" (click)="seleccionarAlTocar($event)" (blur)="normalizarImporte('movilidad')"
                    [attr.aria-invalid]="verErrorAjuste('movilidad')"
                    [attr.aria-describedby]="verErrorAjuste('movilidad') ? 'err-movilidad' : null" />
           </div>
@@ -464,7 +477,7 @@
             <span class="field-prefix">− S/</span>
             <input id="cot-descuento" type="number" inputmode="numeric" class="field-input"
                    formControlName="descuento" min="0" max="1000" step="1" placeholder="0"
-                   (focus)="seleccionarTodo($event)" (click)="seleccionarAlTocar($event)"
+                   (focus)="seleccionarTodo($event)" (click)="seleccionarAlTocar($event)" (blur)="normalizarImporte('descuento')"
                    [attr.aria-invalid]="verErrorAjuste('descuento')"
                    [attr.aria-describedby]="verErrorAjuste('descuento') ? 'err-descuento' : null" />
           </div>
@@ -512,7 +525,7 @@
       }
       <p class="sr-only" aria-live="assertive">{{ anuncio }}</p>
 
-      <div class="bar-inner">
+      <div class="bar-inner" [class.is-largo]="total >= 100000">
         <button type="button" class="bar-draft"
                 data-testid="guardar-borrador"
                 [attr.aria-label]="modoEdicion ? 'Guardar cambios sin descargar' : 'Guardar borrador'"
@@ -554,6 +567,7 @@
       </div>
     </div>
   </aside>
+  }
 </main>
 
 <!-- ══════════════ Vista previa (sheet, móvil) ══════════════ -->
@@ -627,7 +641,8 @@
                 <div class="pk" [class.is-in]="idsEnCarrito.includes(p.id)">
                   <button type="button" class="cell picker-row"
                           data-testid="product-tile"
-                          [disabled]="idsEnCarrito.includes(p.id) || lleno"
+                          [attr.data-pid]="p.id"
+                          [attr.aria-disabled]="idsEnCarrito.includes(p.id) || lleno ? 'true' : null"
                           (click)="seleccionarProducto(p)">
                     <span class="pr-avatar" aria-hidden="true">{{ emojiPara(p) }}</span>
                     <span class="pr-text">
@@ -681,7 +696,13 @@
                 <path d="M16 16l4 4"/>
               </svg>
             </span>
-            @if (desactivadosBuscados.length > 0) {
+            @if (errorCatalogo || cargandoCatalogo) {
+              <span class="empty-title" role="status">{{ cargandoCatalogo ? 'Cargando el catálogo…' : 'No se pudo cargar el catálogo' }}</span>
+              @if (!cargandoCatalogo) {
+                <span class="empty-sub">Revisa tu conexión. Mientras tanto puedes agregar un producto a medida.</span>
+                <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="reintentarCatalogo()">Reintentar</button>
+              }
+            } @else if (desactivadosBuscados.length > 0) {
               <span class="empty-title" data-testid="picker-desactivado">«{{ desactivadosBuscados[0].nombre }}» está desactivado</span>
               <span class="empty-sub">Reactívalo en Productos para cotizarlo con sus precios, o agrégalo a medida con su propio precio.</span>
               <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="irAProductos()">Ir a Productos</button>

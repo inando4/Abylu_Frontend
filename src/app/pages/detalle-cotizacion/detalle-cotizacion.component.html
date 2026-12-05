@@ -30,7 +30,7 @@
 
       <!-- ══════════ Columna principal: estado, respuesta, accesos, línea de tiempo ══════════ -->
       <div class="detail-lead">
-        <section class="hero" aria-labelledby="det-fecha">
+        <section class="hero" aria-labelledby="det-fecha" tabindex="-1">
           <div class="hero-top">
             <span class="hero-ev" [attr.data-estado]="c.estado" aria-hidden="true">
               <app-evento-icono [tipo]="c.tipoEvento" [size]="26" />
@@ -188,7 +188,7 @@
                   <span class="det-name">{{ detalle.productoNombre }}</span>
                   <span class="det-calc">
                     @if (!detalle.esIlimitado && detalle.cantidad) {
-                      {{ detalle.cantidad }} × S/ {{ detalle.precioUnitario | number:'1.2-2' }}
+                      {{ detalle.cantidad }} × S/ {{ detalle.precioUnitario | number:'1.2-4' }}
                     } @else {
                       Ilimitado · precio fijo
                     }
@@ -232,7 +232,22 @@
     </div>
   }
 
-  @if (error && !cotizacion) {
-    <div class="error-banner">{{ error }}</div>
+  @if (!cargando && !cotizacion && noCargo) {
+    <div class="group no-cargo" role="alert">
+      <div class="empty">
+        <span class="empty-title">{{ noCargo === 'no-existe' ? 'Esta cotización no existe' : 'No se pudo abrir esta cotización' }}</span>
+        <span class="empty-sub">
+          {{ noCargo === 'no-existe'
+              ? 'Puede que el enlace esté mal escrito. Búscala en tu agenda.'
+              : 'Puede que no exista o que se haya cortado la conexión.' }}
+        </span>
+        <div class="no-cargo-acc">
+          @if (noCargo === 'fallo') {
+            <button type="button" class="btn btn-tinted btn-sm" (click)="reintentarCarga()">Reintentar</button>
+          }
+          <a routerLink="/historial" class="btn btn-gray btn-sm">Ir a la agenda</a>
+        </div>
+      </div>
+    </div>
   }
 </main>

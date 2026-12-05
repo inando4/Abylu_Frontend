@@ -14,8 +14,8 @@
 
 <main class="screen prod-screen">
   <header class="large-title">
-    <h1>Productos</h1>
-    <p class="large-sub">Toca un producto para editarlo. Desliza o usa ⋯ para desactivarlo (se puede deshacer).</p>
+    <h1 tabindex="-1">Productos</h1>
+    <p class="large-sub">Toca un producto para editarlo. <span class="solo-tactil">Desliza o usa</span><span class="solo-raton">Usa</span> ⋯ para desactivarlo (se puede deshacer).</p>
   </header>
 
   @if (!cargando && activos.length > 0) {
@@ -38,7 +38,7 @@
         }
       </div>
       <p class="catalog-meta">
-        <span>{{ activos.length }} producto{{ activos.length !== 1 ? 's' : '' }}</span>
+        <span>{{ activosFiltrados.length }} producto{{ activosFiltrados.length !== 1 ? 's' : '' }}</span>
         <span aria-hidden="true"> · </span>
         <span>{{ grupos.length }} {{ grupos.length === 1 ? 'categoría' : 'categorías' }}</span>
       </p>
@@ -59,7 +59,10 @@
   }
 
   @if (error) {
-    <div class="error-banner">{{ error }}</div>
+    <div class="error-banner" role="alert">
+      {{ error }}
+      <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar()">Reintentar</button>
+    </div>
   }
 
   @if (!cargando && !error && activos.length === 0) {
@@ -130,10 +133,10 @@
                       <span class="prod-name">{{ p.nombre }}</span>
                       <span class="prod-chips" [id]="'precios-' + p.id">
                         @if (p.precioUnitario > 0) {
-                          <span class="chip chip-precio">S/ {{ p.precioUnitario | number:'1.0-2' }}</span>
+                          <span class="chip chip-precio">S/ {{ p.precioUnitario | number:formatoSoles(p.precioUnitario) }}</span>
                         }
                         @for (e of p.escalas; track e.id) {
-                          <span class="chip">{{ e.cantidad }} → S/ {{ e.precioTotal | number:'1.0-2' }}</span>
+                          <span class="chip">{{ e.cantidad }} → S/ {{ e.precioTotal | number:formatoSoles(e.precioTotal) }}</span>
                         }
                         @if (p.precioUnitario === 0 && p.escalas.length === 0) {
                           <span class="sin-precio">Sin precios definidos</span>
@@ -194,7 +197,7 @@
                 <div class="prod-chips">
                   <span class="chip chip-cat">{{ formatCategoria(p.categoria) }}</span>
                   @for (e of p.escalas; track e.id) {
-                    <span class="chip">{{ e.cantidad }} → S/ {{ e.precioTotal | number:'1.0-2' }}</span>
+                    <span class="chip">{{ e.cantidad }} → S/ {{ e.precioTotal | number:formatoSoles(e.precioTotal) }}</span>
                   }
                 </div>
               </div>
@@ -248,11 +251,15 @@
               <label class="field-label" for="prod-nombre">Nombre <span class="req">*</span></label>
               <input id="prod-nombre" class="field-input" type="text" maxlength="255"
                      placeholder="Ej. Estación de nachos"
+                     [attr.aria-invalid]="!!errorNombre"
+                     [attr.aria-describedby]="errorNombre ? 'err-prod-nombre' : null"
                      formControlName="nombre" />
             </div>
             <div class="cell field">
               <label class="field-label" for="prod-categoria">Categoría <span class="req">*</span></label>
-              <select id="prod-categoria" class="field-input" formControlName="categoria">
+              <select id="prod-categoria" class="field-input" formControlName="categoria"
+                      [attr.aria-invalid]="!!errorCategoria"
+                      [attr.aria-describedby]="errorCategoria ? 'err-prod-categoria' : null">
                 @if (!form.get('categoria')?.value) {
                   <option value="" disabled>Selecciona…</option>
                 }
@@ -267,7 +274,9 @@
                 <div class="field-row">
                   <span class="field-prefix">S/</span>
                   <input id="prod-precio" class="field-input" type="number"
-                         min="0" step="0.5" inputmode="decimal"
+                         min="0" step="0.01" inputmode="decimal"
+                         [attr.aria-invalid]="form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid"
+                         [attr.aria-describedby]="form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid ? 'err-prod-precio' : null"
                          formControlName="precioUnitario" />
                 </div>
               </div>
@@ -275,10 +284,13 @@
           </div>
 
           @if (errorNombre; as e) {
-            <div class="form-error" role="alert">{{ e }}</div>
+            <div class="form-error" role="alert" id="err-prod-nombre">{{ e }}</div>
+          }
+          @if (errorCategoria; as e) {
+            <div class="form-error" role="alert" id="err-prod-categoria">{{ e }}</div>
           }
           @if (esIlimitado && form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid) {
-            <div class="form-error">El precio fijo debe ser mayor a 0.</div>
+            <div class="form-error" role="alert" id="err-prod-precio">{{ form.get('precioUnitario')?.hasError('decimales') ? 'Usa como máximo 2 decimales.' : 'El precio fijo debe ser mayor a 0.' }}</div>
           }
           <p class="group-note">
             @if (esIlimitado) {
@@ -308,6 +320,7 @@
                       <span class="escala-lbl" aria-hidden="true">Cantidad</span>
                       <input class="field-input" type="number" min="1" step="1"
                              inputmode="numeric"
+                             [attr.aria-invalid]="verErrorEscala(i, 'cantidad')"
                              [attr.aria-label]="'Cantidad de la escala ' + (i + 1)"
                              formControlName="cantidad" />
                     </label>
@@ -316,8 +329,9 @@
                       <span class="escala-lbl" aria-hidden="true">Precio total</span>
                       <span class="field-row">
                         <span class="field-prefix">S/</span>
-                        <input class="field-input" type="number" min="0" step="0.5"
+                        <input class="field-input" type="number" min="0" step="0.01"
                                inputmode="decimal"
+                               [attr.aria-invalid]="verErrorEscala(i, 'precioTotal')"
                                [attr.aria-label]="'Precio total de la escala ' + (i + 1)"
                                formControlName="precioTotal" />
                       </span>
@@ -332,14 +346,20 @@
               @if (escalas.length > 0) {
                 <p class="group-note">Cada fila es cantidad → precio del paquete.</p>
               }
+              @if (errorEscalas; as e) {
+                <div class="form-error" role="alert" data-testid="error-escalas">{{ e }}</div>
+              }
               @if (escalas.hasError('cantidadesDuplicadas')) {
                 <div class="form-error">Hay dos escalas con la misma cantidad.</div>
               }
             </section>
           }
 
+          @if (editando) {
+            <p class="group-note">Si cambias el nombre, también cambia en las cotizaciones que ya lo incluyen; sus precios no cambian.</p>
+          }
           @if (errorGuardar) {
-            <div class="error-banner">{{ errorGuardar }}</div>
+            <div class="error-banner" role="alert">{{ errorGuardar }}</div>
           }
         </div>
       </form>

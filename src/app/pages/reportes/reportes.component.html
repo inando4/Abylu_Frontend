@@ -46,6 +46,11 @@
                [value]="hasta" (change)="onFechaCambiada('hasta', $event)" />
       </label>
     </div>
+    @if (rangoInvertido) {
+      <p class="field-err rango-err" role="alert" data-testid="rango-invertido">
+        «Desde» es posterior a «Hasta»: cambia una de las dos fechas. Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
+      </p>
+    }
 
     @if (presetActivo !== 'todo') {
     <div class="rep-compare">
@@ -68,7 +73,10 @@
   </section>
 
   @if (error) {
-    <div class="error-banner" data-testid="reportes-error">{{ error }}</div>
+    <div class="error-banner" data-testid="reportes-error" role="alert">
+      {{ error }}
+      <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar()">Reintentar</button>
+    </div>
   }
 
   @if (cargando) {
@@ -175,7 +183,7 @@
 
         <!-- Ticket promedio -->
         <article class="hcard" data-testid="kpi-ticket" [class.is-open]="!esDesktop && abierta === 'ticket'">
-          <button type="button" class="hcard-btn" [attr.aria-expanded]="esDesktop ? null : abierta === 'ticket'" aria-controls="mas-ticket" (click)="toggle('ticket')">
+          <ng-template #cab_ticket>
             <span class="hcard-head">
               <span class="hcard-ico ico-coral" aria-hidden="true">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
@@ -193,29 +201,39 @@
             @if (comparado) {
               <span class="hcard-sub">@if (comparado.deltaTicket !== null) {<span class="delta-sm" [class]="'delta-sm ' + claseDelta(comparado.deltaTicket)">{{ formatearDelta(comparado.deltaTicket) }}</span> {{ etiquetaComparacion }}} @else {Sin eventos para comparar}</span>
             }
-          </button>
+          </ng-template>
+          <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
+          @if (esDesktop) {
+            <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_ticket" /></div>
+          } @else {
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'ticket'" aria-controls="mas-ticket" (click)="toggle('ticket')"><ng-container *ngTemplateOutlet="cab_ticket" /></button>
+          }
           @if (mostrar('ticket')) {
             <div class="hcard-more" id="mas-ticket">
+              @if (comparado) {
               <div class="cmp-bars">
                 <div class="cmp-row">
                   <span class="cmp-lbl">Ahora</span>
-                  <span class="cmp-track"><i class="is-now" [style.width.%]="resumen.ticketPromedio && comparado?.ticketPromedio ? (resumen.ticketPromedio >= comparado!.ticketPromedio! ? 100 : resumen.ticketPromedio / comparado!.ticketPromedio! * 100) : (resumen.ticketPromedio ? 100 : 0)"></i></span>
+                  <span class="cmp-track"><i class="is-now" [style.width.%]="resumen.ticketPromedio && comparado.ticketPromedio ? (resumen.ticketPromedio >= comparado.ticketPromedio! ? 100 : resumen.ticketPromedio / comparado.ticketPromedio! * 100) : (resumen.ticketPromedio ? 100 : 0)"></i></span>
                   <span class="cmp-v num">{{ resumen.ticketPromedio !== null ? 'S/ ' + (resumen.ticketPromedio | number:'1.0-0') : '—' }}</span>
                 </div>
                 <div class="cmp-row">
                   <span class="cmp-lbl">{{ modoComparacion === 'anterior' ? 'Antes' : 'Año pasado' }}</span>
-                  <span class="cmp-track"><i [style.width.%]="resumen.ticketPromedio && comparado?.ticketPromedio ? (comparado!.ticketPromedio! >= resumen.ticketPromedio ? 100 : comparado!.ticketPromedio! / resumen.ticketPromedio * 100) : (comparado?.ticketPromedio ? 100 : 0)"></i></span>
-                  <span class="cmp-v num">{{ comparado?.ticketPromedio != null ? 'S/ ' + (comparado!.ticketPromedio | number:'1.0-0') : '—' }}</span>
+                  <span class="cmp-track"><i [style.width.%]="resumen.ticketPromedio && comparado.ticketPromedio ? (comparado.ticketPromedio! >= resumen.ticketPromedio ? 100 : comparado.ticketPromedio! / resumen.ticketPromedio * 100) : (comparado.ticketPromedio ? 100 : 0)"></i></span>
+                  <span class="cmp-v num">{{ comparado.ticketPromedio != null ? 'S/ ' + (comparado.ticketPromedio | number:'1.0-0') : '—' }}</span>
                 </div>
               </div>
               <p class="hcard-note">Lo que deja de media cada evento aceptado ({{ etiquetaComparacion }}).</p>
+              } @else {
+              <p class="hcard-note">Lo que deja de media cada evento aceptado.</p>
+              }
             </div>
           }
         </article>
 
         <!-- Conversión -->
         <article class="hcard" data-testid="kpi-conversion" [class.is-open]="!esDesktop && abierta === 'conversion'">
-          <button type="button" class="hcard-btn" [attr.aria-expanded]="esDesktop ? null : abierta === 'conversion'" aria-controls="mas-conv" (click)="toggle('conversion')">
+          <ng-template #cab_conversion>
             <span class="hcard-head">
               <span class="hcard-ico ico-green" aria-hidden="true">
                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -242,7 +260,13 @@
                 · <span class="delta-sm" [class]="'delta-sm ' + claseNum(deltaConversionPts)">{{ formatearPts(deltaConversionPts) }}</span>
               }
             </span>
-          </button>
+          </ng-template>
+          <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
+          @if (esDesktop) {
+            <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_conversion" /></div>
+          } @else {
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'conversion'" aria-controls="mas-conv" (click)="toggle('conversion')"><ng-container *ngTemplateOutlet="cab_conversion" /></button>
+          }
           @if (mostrar('conversion')) {
             <div class="hcard-more" id="mas-conv">
               <div class="stack" aria-hidden="true">
@@ -263,7 +287,7 @@
 
         <!-- Por cobrar -->
         <article class="hcard" [class.is-open]="!esDesktop && abierta === 'potencial'">
-          <button type="button" class="hcard-btn" [attr.aria-expanded]="esDesktop ? null : abierta === 'potencial'" aria-controls="mas-pot" (click)="toggle('potencial')">
+          <ng-template #cab_potencial>
             <span class="hcard-head">
               <span class="hcard-ico ico-ink" aria-hidden="true">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
@@ -277,7 +301,13 @@
             </span>
             <span class="hcard-val num"><span class="cur">S/</span>{{ resumen.ingresoPotencial | number:'1.0-0' }}</span>
             <span class="hcard-sub">en {{ resumen.conversion.enviadas }} {{ resumen.conversion.enviadas !== 1 ? 'cotizaciones' : 'cotización' }}</span>
-          </button>
+          </ng-template>
+          <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
+          @if (esDesktop) {
+            <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_potencial" /></div>
+          } @else {
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'potencial'" aria-controls="mas-pot" (click)="toggle('potencial')"><ng-container *ngTemplateOutlet="cab_potencial" /></button>
+          }
           @if (mostrar('potencial')) {
             <div class="hcard-more" id="mas-pot">
               <p class="hcard-note">Lo que entraría si todas las enviadas se aceptan. Márcalas en la agenda en cuanto el cliente responda.</p>
@@ -288,7 +318,7 @@
 
         <!-- Antelación -->
         <article class="hcard" [class.is-open]="!esDesktop && abierta === 'antelacion'">
-          <button type="button" class="hcard-btn" [attr.aria-expanded]="esDesktop ? null : abierta === 'antelacion'" aria-controls="mas-ant" (click)="toggle('antelacion')">
+          <ng-template #cab_antelacion>
             <span class="hcard-head">
               <span class="hcard-ico ico-peach" aria-hidden="true">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
@@ -304,7 +334,13 @@
               @if (resumen.antelacion.promedioDias !== null) { {{ resumen.antelacion.promedioDias | number:'1.0-0' }} <small>{{ (resumen.antelacion.promedioDias | number:'1.0-0') === '1' ? 'día' : 'días' }}</small> } @else { — }
             </span>
             <span class="hcard-sub">de media antes del evento</span>
-          </button>
+          </ng-template>
+          <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
+          @if (esDesktop) {
+            <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_antelacion" /></div>
+          } @else {
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'antelacion'" aria-controls="mas-ant" (click)="toggle('antelacion')"><ng-container *ngTemplateOutlet="cab_antelacion" /></button>
+          }
           @if (mostrar('antelacion')) {
             <div class="hcard-more" id="mas-ant">
               @if (resumen.antelacion.minimoDias !== null) {
@@ -396,7 +432,7 @@
                     @for (p of resumen.productosSinSalida; track p.productoId) {
                       <div class="cell ss-row">
                         <span class="ss-name">{{ p.nombre }}</span>
-                        <span class="ss-cat">{{ p.categoria }}</span>
+                        <span class="ss-cat">{{ categoria(p.categoria) }}</span>
                       </div>
                     }
                   </div>
