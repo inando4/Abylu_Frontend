@@ -156,7 +156,8 @@ export class ReportesComponent implements OnInit {
   // ══════════ Comparación ══════════
 
   get comparado(): PeriodoComparado | null {
-    if (!this.resumen) return null;
+    // «Todo» ya es todo el histórico: no hay un periodo previo con el que compararlo.
+    if (!this.resumen || this.presetActivo === 'todo') return null;
     return this.modoComparacion === 'anterior'
       ? this.resumen.periodoAnterior
       : this.resumen.mismoPeriodoAnioAnterior;

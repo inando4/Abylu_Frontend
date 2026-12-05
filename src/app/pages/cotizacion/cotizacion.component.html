@@ -434,11 +434,11 @@
           <span class="meter" aria-hidden="true"><i [style.width.%]="(filasPdf / maxFilasPdf) * 100"></i></span>
           @if (lleno) {
             Llegaste al máximo de {{ maxFilasPdf }} por cotización: es lo que cabe en la hoja del PDF.
-            Si el cliente pide más, arma una segunda cotización para él.
+            Si el cliente pide más, arma una segunda cotización.
           } @else {
-            {{ filasPdf }} de {{ maxFilasPdf }} líneas del PDF · caben {{ maxFilasPdf - filasPdf }} más
+            {{ filasPdf }} de {{ maxFilasPdf }} líneas · caben {{ maxFilasPdf - filasPdf }} más
           }
-          @if (movilidadEnTabla) { (con descuento, la movilidad ocupa una línea) }
+          @if (movilidadEnTabla) { (con descuento, la movilidad usa una) }
         </p>
       }
     </section>
@@ -452,7 +452,8 @@
           <div class="field-row">
             <span class="field-prefix">S/</span>
             <input id="cot-movilidad" type="number" inputmode="decimal" class="field-input"
-                   formControlName="movilidad" min="0" step="0.10"
+                   formControlName="movilidad" min="0" step="0.10" placeholder="0"
+                   (focus)="seleccionarTodo($event)" (click)="seleccionarAlTocar($event)"
                    [attr.aria-invalid]="verErrorAjuste('movilidad')"
                    [attr.aria-describedby]="verErrorAjuste('movilidad') ? 'err-movilidad' : null" />
           </div>
@@ -462,7 +463,8 @@
           <div class="field-row">
             <span class="field-prefix">− S/</span>
             <input id="cot-descuento" type="number" inputmode="numeric" class="field-input"
-                   formControlName="descuento" min="0" max="1000" step="1"
+                   formControlName="descuento" min="0" max="1000" step="1" placeholder="0"
+                   (focus)="seleccionarTodo($event)" (click)="seleccionarAlTocar($event)"
                    [attr.aria-invalid]="verErrorAjuste('descuento')"
                    [attr.aria-describedby]="verErrorAjuste('descuento') ? 'err-descuento' : null" />
           </div>
@@ -474,7 +476,7 @@
       @if (verErrorAjuste('descuento')) {
         <p class="field-err ajuste-err" id="err-descuento" data-error="#cot-descuento">{{ errorDescuento }}</p>
       }
-      <p class="group-note">El descuento va en soles enteros. Con descuento, la movilidad cuenta como un producto más dentro del máximo de 8.</p>
+      <p class="group-note">El descuento va en soles enteros. Con descuento, la movilidad usa una de las 8 líneas.</p>
     </section>
 
     <!-- ══════════ Notas ══════════ -->
@@ -526,7 +528,7 @@
               <path d="M7 2.75V6.5h5V2.75M7 12.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
             </svg>
           }
-          <span class="bar-draft-lbl">{{ modoEdicion ? 'Guardar' : 'Borrador' }}</span>
+          <span class="bar-draft-lbl">Guardar</span>
         </button>
 
         <div class="bar-total">

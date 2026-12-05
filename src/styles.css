@@ -1276,4 +1276,21 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
 
 /* Campos de texto: el foco se ve igual que en el resto de controles (también en grupos). */
 .field-input:focus-visible { outline: 2px solid var(--focus-ring, #B94A70); outline-offset: 4px; border-radius: 4px; }
+/* Con prefijo («+51», «S/») el anillo rodea la fila entera en vez de pisar el prefijo. */
+.field-row:has(> .field-input:focus-visible) { outline: 2px solid var(--focus-ring, #B94A70); outline-offset: 4px; border-radius: 6px; }
+.field-row > .field-input:focus-visible { outline: none; }
 .search-field:focus-within { box-shadow: 0 0 0 2px var(--focus-ring, #B94A70); }
+
+/* Confirmaciones largas en pantallas bajas: los botones quedan fijos al pie de la hoja. */
+.sheet-body > .confirm-actions {
+  position: sticky;
+  bottom: -24px; /* el pegado descuenta el padding inferior del .sheet-body */
+  z-index: 1;
+  margin: 20px -16px -24px;
+  padding: 12px 16px 24px;
+  background: var(--bg);
+  box-shadow: 0 -14px 14px -14px rgba(0, 0, 0, 0.12);
+}
+@media (min-width: 640px) {
+  .sheet-body > .confirm-actions { margin-inline: -20px; padding-inline: 20px; }
+}

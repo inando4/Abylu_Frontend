@@ -345,8 +345,8 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
       tipoEvento:      cotizacion.tipoEvento || '',
       fechaEvento:     cotizacion.fechaEvento,
       notas:           cotizacion.notas || '',
-      descuento:       cotizacion.descuento || 0,
-      movilidad:       cotizacion.movilidad || 0,
+      descuento:       cotizacion.descuento || null,
+      movilidad:       cotizacion.movilidad || null,
       horasServicio:   cotizacion.horasServicio || '',
     });
 
@@ -390,8 +390,9 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
       tipoEvento:      [''],
       fechaEvento:     ['', [Validators.required, this.fechaNoPasada]],
       notas:           ['', Validators.maxLength(MAX_TEXTO)],
-      descuento:       [0, [Validators.min(0), Validators.max(1000), entero]],
-      movilidad:       [0, [Validators.min(0), Validators.max(100000)]],
+      // Vacíos (placeholder «0»): con un 0 escrito, teclear «30» delante de él daba 300.
+      descuento:       [null as number | null, [Validators.min(0), Validators.max(1000), entero]],
+      movilidad:       [null as number | null, [Validators.min(0), Validators.max(100000)]],
       horasServicio:   ['', [Validators.min(1), Validators.max(24), entero]],
       items:           this.fb.array([])
     }, { validators: this.descuentoCabe });
@@ -521,7 +522,8 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
 
   /** «No está en el catálogo»: lo agrega como producto a medida con lo que se buscó. */
   agregarDesdeBusqueda(): void {
-    const nombre = this.pickerSearch.trim();
+    const buscado = this.pickerSearch.trim();
+    const nombre = buscado.charAt(0).toLocaleUpperCase('es') + buscado.slice(1);
     this.cerrarPicker();
     this.agregarItemPersonalizado(nombre);
   }
@@ -964,10 +966,14 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
   /** Texto para lectores de pantalla (región aria-live). */
   anuncio = '';
 
+  private anuncioTimer?: ReturnType<typeof setTimeout>;
+
   private anunciar(texto: string): void {
     // Vaciar y volver a poner: repetir el mismo mensaje también se anuncia.
     this.anuncio = '';
+    clearTimeout(this.anuncioTimer);
     setTimeout(() => this.anuncio = texto, 60);
+    this.anuncioTimer = setTimeout(() => this.anuncio = '', 5000);
   }
 
   /** Lleva la vista (y el foco) al primer mensaje de error, en el orden de la pantalla. */
@@ -1040,6 +1046,22 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     if (f.length === 0) return r === 1 ? 'Corrige 1 dato en rojo' : `Corrige ${r} datos en rojo`;
     return `Completa o corrige ${f.length + r} datos`;
   }
+
+  /** Al entrar a un importe se selecciona: lo que se teclea reemplaza, no se pega al lado. */
+  seleccionarTodo(event: FocusEvent): void {
+    const input = event.target as HTMLInputElement;
+    this.recienEnfocado = input;
+    setTimeout(() => input.select());
+    setTimeout(() => { if (this.recienEnfocado === input) this.recienEnfocado = null; }, 800);
+  }
+
+  /** El toque que enfocó el campo deja el cursor donde cayó: se vuelve a seleccionar todo. */
+  seleccionarAlTocar(event: MouseEvent): void {
+    if (event.target !== this.recienEnfocado) return;
+    (event.target as HTMLInputElement).select();
+    this.recienEnfocado = null;
+  }
+  private recienEnfocado: HTMLInputElement | null = null;
 
   /** Pegar «+51 987 654 321» desde WhatsApp deja solo los 9 dígitos. */
   onPegarTelefono(event: ClipboardEvent): void {
@@ -1269,7 +1291,7 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     this.items.clear();
     this.cotizacionForm.reset({
       clienteTelefono: '', lugarEvento: '', tipoEvento: '', fechaEvento: '',
-      notas: '', descuento: 0, movilidad: 0, horasServicio: '',
+      notas: '', descuento: null, movilidad: null, horasServicio: '',
     });
     this.error = '';
     this.intentado = false;

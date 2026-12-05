@@ -279,7 +279,7 @@
       }
 
       <!-- ── Vacíos ── -->
-      @if (!error && proximos.length === 0 && cantidadPasados === 0) {
+      @if (!error && proximos.length === 0 && cantidadPasados === 0 && !(pendientes.length > 0 && filtro === 'TODAS' && !diaSeleccionado)) {
         <div class="group ag-empty">
           <div class="empty">
             <span class="empty-icon" aria-hidden="true">

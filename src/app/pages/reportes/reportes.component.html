@@ -47,6 +47,7 @@
       </label>
     </div>
 
+    @if (presetActivo !== 'todo') {
     <div class="rep-compare">
       <span class="rep-compare-lbl" id="lbl-comparar">Comparar con</span>
       <div class="seg" role="group" aria-labelledby="lbl-comparar"
@@ -63,6 +64,7 @@
                 (click)="cambiarComparacion('anio')">Año pasado</button>
       </div>
     </div>
+    }
   </section>
 
   @if (error) {
@@ -116,7 +118,7 @@
           <div class="hcard-foot">
             <span>{{ resumen.cotizacionesAceptadas }}
               {{ resumen.cotizacionesAceptadas !== 1 ? 'cotizaciones aceptadas' : 'cotización aceptada' }}</span>
-            @if (comparado) {
+            @if (comparado && comparado.deltaIngreso !== null) {
               <span class="delta" [class]="'delta ' + claseDelta(comparado.deltaIngreso)" data-testid="kpi-delta">
                 {{ formatearDelta(comparado.deltaIngreso) }} <small>{{ etiquetaComparacion }}</small>
               </span>
@@ -189,7 +191,7 @@
               @if (resumen.ticketPromedio !== null) { <span class="cur">S/</span>{{ resumen.ticketPromedio | number:'1.0-0' }} } @else { — }
             </span>
             @if (comparado) {
-              <span class="hcard-sub"><span class="delta-sm" [class]="'delta-sm ' + claseDelta(comparado.deltaTicket)">{{ formatearDelta(comparado.deltaTicket) }}</span> por evento</span>
+              <span class="hcard-sub">@if (comparado.deltaTicket !== null) {<span class="delta-sm" [class]="'delta-sm ' + claseDelta(comparado.deltaTicket)">{{ formatearDelta(comparado.deltaTicket) }}</span> {{ etiquetaComparacion }}} @else {Sin eventos para comparar}</span>
             }
           </button>
           @if (mostrar('ticket')) {

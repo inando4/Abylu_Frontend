@@ -28,7 +28,8 @@ export interface Toast {
  * presentación: confirma que la app escuchó sin sacar a la usuaria de donde está.
  * Con `accion`, el aviso ofrece el siguiente paso o deshacer y dura más.
  *
- * Como mucho dos a la vez. Al cambiar de pantalla se retiran los que ya se leyeron;
+ * Uno a la vez: el nuevo reemplaza al anterior (solo convive con el de una operación
+ * en curso, que se cierra o se actualiza aparte). Así no se apilan tapando la pantalla. Al cambiar de pantalla se retiran los que ya se leyeron;
  * el que nació justo antes de navegar (p. ej. «borrador guardado» → detalle) acompaña
  * solo a esa pantalla: en el siguiente cambio (p. ej. «Editar») también se retira.
  */
@@ -49,7 +50,7 @@ export class ToastService {
 
   mostrar(texto: string, tipo: TipoToast = 'ok', ms = 2600, accion?: AccionToast): number {
     const id = this.siguiente++;
-    this.toasts.update(l => [...l.slice(-1), { id, texto, tipo, accion, creado: Date.now() }]);
+    this.reemplazar({ id, texto, tipo, accion, creado: Date.now() });
     this.programar(id, accion ? Math.max(ms, 6000) : ms);
     return id;
   }
@@ -57,7 +58,7 @@ export class ToastService {
   /** Aviso persistente con spinner; se cierra con `actualizar` o `cerrar`. */
   enCurso(texto: string): number {
     const id = this.siguiente++;
-    this.toasts.update(l => [...l.slice(-1), { id, texto, tipo: 'info', enCurso: true, creado: Date.now() }]);
+    this.reemplazar({ id, texto, tipo: 'info', enCurso: true, creado: Date.now() });
     return id;
   }
 
@@ -76,6 +77,14 @@ export class ToastService {
     clearTimeout(this.timers.get(id));
     this.timers.delete(id);
     this.toasts.update(l => l.filter(t => t.id !== id));
+  }
+
+  private reemplazar(nuevo: Toast): void {
+    const enCurso = this.toasts().filter(t => t.enCurso).slice(-1);
+    for (const t of this.toasts()) {
+      if (!t.enCurso) { clearTimeout(this.timers.get(t.id)); this.timers.delete(t.id); }
+    }
+    this.toasts.set([...enCurso, nuevo]);
   }
 
   private programar(id: number, ms: number): void {
