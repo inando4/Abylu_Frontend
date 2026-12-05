@@ -266,6 +266,10 @@ export class HistorialComponent implements OnInit, OnDestroy {
 
   get resumen(): string {
     if (this.cargando && this.cotizaciones.length === 0) return 'Cargando tu agenda…';
+    if (this.telefonoBusqueda) {
+      const n = this.coincidentes.length;
+      return `${n === 0 ? 'Ninguna' : n} ${n === 1 ? 'cotización' : 'cotizaciones'} con «${this.textoBusqueda.trim()}»`;
+    }
     const partes: string[] = [];
     const p = this.pendientesTotal;
     partes.push(p === 0 ? 'Nada pendiente de respuesta'

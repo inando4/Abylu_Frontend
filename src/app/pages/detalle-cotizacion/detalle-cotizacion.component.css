@@ -171,3 +171,4 @@
   .tile:active:not(:disabled) { transform: none; }
 }
 .ask-alt { margin-top: 4px; }
+.banner-retry { display: flex; margin-top: 10px; }

@@ -64,6 +64,9 @@ const textoNoVacio: ValidatorFn = (c) =>
 const entero: ValidatorFn = (c) =>
   c.value === null || c.value === '' || Number.isInteger(+c.value) ? null : { entero: true };
 
+/** Redondeo al céntimo (precios que se muestran y se envían). */
+const centimos = (n: number) => Math.round(n * 100) / 100;
+
 /** Suma de los ítems cuya cantidad y precio son válidos (los demás aún no cuentan). */
 function subtotalValido(items: AbstractControl[]): number {
   const suma = items.reduce((s, it) => {
@@ -362,16 +365,20 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
       ? this.tramoEscala(det.productoId!, det.cantidad) : null;
     const precioManual = !!escala
       && Math.abs(this.totalPorEscala(escala, det.cantidad!) - det.subtotal) > 0.009;
+    const manual = precioManual || (!esPersonalizado && !det.esIlimitado && this.escalas.length === 0);
+    // El precio de escala se muestra al céntimo; uno puesto a mano se conserva tal cual
+    // (es el que reproduce el subtotal guardado).
+    const unitario = !esPersonalizado && !manual && escala ? this.unitarioEscala(escala) : det.precioUnitario;
     return this.grupoItem({
-      precioManual: precioManual || (!esPersonalizado && !det.esIlimitado && this.escalas.length === 0),
+      precioManual: manual,
       productoId: det.productoId,
       cantidad: det.esIlimitado ? null : det.cantidad,
       esIlimitado: det.esIlimitado,
-      precioUnitarioManual: det.esIlimitado ? null : det.precioUnitario,
+      precioUnitarioManual: det.esIlimitado ? null : unitario,
       descripcionManual: esPersonalizado ? (det.descripcionManual ?? det.productoNombre) : null,
       esPersonalizado,
       nombreProducto: det.productoNombre,
-      precioUnitarioVista: det.precioUnitario,
+      precioUnitarioVista: unitario,
       subtotalItem: det.subtotal,
     });
   }
@@ -441,7 +448,12 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
   /** Total de una cantidad según su escala (exacto si coincide; si no, por unidad). */
   private totalPorEscala(escala: ProductoPrecioEscala, cantidad: number): number {
     if (escala.cantidad === cantidad) return escala.precioTotal;
-    return Math.round(cantidad * (escala.precioTotal / escala.cantidad) * 100) / 100;
+    return centimos(cantidad * this.unitarioEscala(escala));
+  }
+
+  /** Precio por unidad de una escala, al céntimo (1205 / 150 → 8.03, no 8.0333…). */
+  private unitarioEscala(escala: ProductoPrecioEscala): number {
+    return centimos(escala.precioTotal / escala.cantidad);
   }
 
   /** Mapa de emojis por palabra clave del nombre del producto. */
@@ -578,8 +590,8 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
 
     const cantidad = cantidadElegida ?? this.cantidadDefault;
     const escala = this.tramoEscala(producto.id, cantidad);
-    const subtotal = escala ? this.totalPorEscala(escala, cantidad) : cantidad * producto.precioUnitario;
-    const precioUnit = escala ? escala.precioTotal / escala.cantidad : producto.precioUnitario;
+    const subtotal = escala ? this.totalPorEscala(escala, cantidad) : centimos(cantidad * producto.precioUnitario);
+    const precioUnit = escala ? this.unitarioEscala(escala) : producto.precioUnitario;
 
     return this.grupoItem({
       productoId: producto.id, cantidad, precioUnitarioManual: precioUnit, nombreProducto: producto.nombre,
@@ -638,7 +650,7 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     if (productoId != null && !itemGroup.get('precioManual')?.value && !itemGroup.get('esPersonalizado')?.value) {
       const escala = this.tramoEscala(+productoId, cantidad);
       if (escala) {
-        const unitario = escala.precioTotal / escala.cantidad;
+        const unitario = this.unitarioEscala(escala);
         itemGroup.patchValue({
           subtotalItem: this.totalPorEscala(escala, cantidad),
           precioUnitarioVista: unitario,
@@ -679,6 +691,7 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
 
     if (cantidad > 0) {
       // Un subtotal negativo deja el precio negativo: el ítem se marca para corregir.
+      // 4 decimales: el subtotal escrito se conserva al céntimo (1205 / 150 → 8.0333).
       const precioCalculado = Math.round((subtotal / cantidad) * 10000) / 10000;
       itemGroup.patchValue({
         precioUnitarioVista: precioCalculado,
@@ -783,14 +796,17 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
   errorItem(item: AbstractControl): string | null {
     if (item.valid) return null;
     if (!this.intentado && !item.dirty) return null;
+    const errores: string[] = [];
     if (item.get('descripcionManual')?.invalid) {
-      return item.get('descripcionManual')!.hasError('maxlength') ? `Máximo ${MAX_TEXTO} caracteres` : 'Escribe qué incluye';
+      errores.push(item.get('descripcionManual')!.hasError('maxlength') ? `Máximo ${MAX_TEXTO} caracteres` : 'Escribe qué incluye');
     }
     if (item.get('cantidad')?.invalid) {
-      return item.get('cantidad')!.hasError('entero') ? 'La cantidad va en números enteros' : 'La cantidad mínima es 1';
+      errores.push(item.get('cantidad')!.hasError('entero') ? 'La cantidad va en números enteros' : 'La cantidad mínima es 1');
     }
-    if (item.get('precioUnitarioManual')?.invalid) return 'Ponle un precio mayor a 0';
-    return null;
+    if (item.get('precioUnitarioManual')?.invalid) errores.push('Ponle un precio mayor a 0');
+    if (errores.length === 0) return null;
+    // «Escribe qué incluye y ponle un precio mayor a 0».
+    return errores.map((e, i) => i === 0 ? e : e.charAt(0).toLowerCase() + e.slice(1)).join(errores.length === 2 ? ' y ' : '; ');
   }
 
   /** El backend responde 400 con un `message` pensado para el usuario (p. ej. el tope de filas del PDF). */
@@ -875,7 +891,7 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
           },
           error: () => {
             this.cargando = false;
-            this.toast.mostrar('No se pudo descargar el PDF.', 'error', 3600);
+            this.toast.mostrar(`${cotizacion.numeroCotizacion} se guardó, pero el PDF falló: tócalo en «Descargar PDF» para reintentar.`, 'error', 7000);
             this.router.navigate(['/historial', cotizacion.id]);
           }
         });
@@ -929,11 +945,16 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
       };
     }
 
+    // Cantidad que coincide con una escala y precio sin tocar: sin precio manual, el
+    // backend cobra el total exacto de la escala (no cantidad × un unitario redondeado).
+    const escala = !item.esIlimitado && !item.precioManual && item.cantidad
+      ? this.tramoEscala(+item.productoId!, +item.cantidad) : null;
+    const escalaExacta = !!escala && escala.cantidad === +item.cantidad!;
     return {
       productoId: +item.productoId!,
       cantidad: item.esIlimitado ? null : +item.cantidad!,
       esIlimitado: item.esIlimitado,
-      precioUnitarioManual: item.precioUnitarioManual != null ? +item.precioUnitarioManual : null,
+      precioUnitarioManual: escalaExacta || item.precioUnitarioManual == null ? null : +item.precioUnitarioManual,
       descripcionManual: null,
     };
   }
@@ -972,7 +993,11 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
    */
   invalido(nombre: string): boolean {
     const c = this.cotizacionForm.get(nombre);
-    return !!c && c.invalid && (this.intentado || (c.touched && c.dirty));
+    if (!c || !c.invalid) return false;
+    if (this.intentado) return true;
+    // Fecha y horas se eligen de una vez: el error se ve al momento. Teléfono y lugar se
+    // escriben de a poco: se avisa al salir del campo.
+    return c.dirty && (c.touched || nombre === 'fechaEvento' || nombre === 'horasServicio');
   }
 
   /** Datos obligatorios vacíos, en palabras (para la barra). */
@@ -997,6 +1022,13 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     if (f.hasError('descuentoMayor') && !f.get('descuento')!.invalid) n++;
     n += this.items.controls.filter(it => it.invalid).length;
     return n;
+  }
+
+  /** Antes de intentar generar, la barra solo dice lo que falta (lo inválido ya se ve en su campo). */
+  get resumenFaltantes(): string | null {
+    const f = this.faltantes;
+    if (f.length === 0) return null;
+    return f.length <= 2 ? `Falta: ${f.join(' y ')}` : `Faltan ${f.length} datos`;
   }
 
   /** Resumen corto para la barra, junto al total; null si todo está bien. */

@@ -176,6 +176,7 @@
                 <button type="button" class="dchip"
                         [class.on]="fechaElegida === a.iso"
                         [attr.aria-pressed]="fechaElegida === a.iso"
+                        [attr.aria-label]="a.sub ? a.label + ', ' + a.sub : null"
                         (click)="elegirFecha(a.iso)">{{ a.label }}@if (a.sub) {<span class="dchip-sub">· {{ a.sub }}</span>}</button>
               }
               <label class="dchip dchip--picker" [class.on]="fechaEsOtra" (click)="abrirSelectorFecha($event)">
@@ -432,11 +433,12 @@
         <p class="group-note filas-note" [class.is-full]="lleno" data-testid="nota-tope">
           <span class="meter" aria-hidden="true"><i [style.width.%]="(filasPdf / maxFilasPdf) * 100"></i></span>
           @if (lleno) {
-            Llegaste al máximo de {{ maxFilasPdf }} por cotización
+            Llegaste al máximo de {{ maxFilasPdf }} por cotización: es lo que cabe en la hoja del PDF.
+            Si el cliente pide más, arma una segunda cotización para él.
           } @else {
-            {{ filasPdf }} de {{ maxFilasPdf }} · caben {{ maxFilasPdf - filasPdf }} más
+            {{ filasPdf }} de {{ maxFilasPdf }} líneas del PDF · caben {{ maxFilasPdf - filasPdf }} más
           }
-          @if (movilidadEnTabla) { (con descuento, la movilidad cuenta como uno) }
+          @if (movilidadEnTabla) { (con descuento, la movilidad ocupa una línea) }
         </p>
       }
     </section>
@@ -531,8 +533,8 @@
           @if (resumenProblemas && intentado) {
             <button type="button" class="bar-total-lbl is-hint is-link" data-testid="bar-resumen"
                     (click)="irAlPrimerError()" [attr.aria-label]="resumenProblemas + '. Ir al primero'">{{ resumenProblemas }}</button>
-          } @else if (resumenProblemas && cotizacionForm.dirty) {
-            <span class="bar-total-lbl is-hint" data-testid="bar-resumen">{{ resumenProblemas }}</span>
+          } @else if (resumenFaltantes && cotizacionForm.dirty) {
+            <span class="bar-total-lbl is-hint" data-testid="bar-resumen">{{ resumenFaltantes }}</span>
           } @else {
             <span class="bar-total-lbl">Total</span>
           }

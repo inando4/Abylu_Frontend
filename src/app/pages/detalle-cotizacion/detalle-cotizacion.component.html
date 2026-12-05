@@ -80,7 +80,12 @@
         }
 
         @if (error) {
-          <div class="error-banner">{{ error }}</div>
+          <div class="error-banner" role="alert">
+            {{ error }}
+            @if (errorPdf) {
+              <button type="button" class="btn btn-tinted btn-sm banner-retry" [disabled]="descargandoPdf" (click)="descargarPdf()">Reintentar</button>
+            }
+          </div>
         }
 
         <div class="tiles" role="group" aria-label="Acciones">

@@ -1273,3 +1273,7 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
   .sk { animation: none; }
 }
 #contenido:focus { outline: none; }
+
+/* Campos de texto: el foco se ve igual que en el resto de controles (también en grupos). */
+.field-input:focus-visible { outline: 2px solid var(--focus-ring, #B94A70); outline-offset: 4px; border-radius: 4px; }
+.search-field:focus-within { box-shadow: 0 0 0 2px var(--focus-ring, #B94A70); }

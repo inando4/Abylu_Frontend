@@ -122,9 +122,13 @@ export class DetalleCotizacionComponent implements OnInit {
   }
 
   /** Descarga directa: el botón ya dice lo que hace, no hace falta confirmarlo. */
+  /** El último error fue del PDF: el aviso ofrece «Reintentar». */
+  errorPdf = false;
+
   descargarPdf(): void {
     if (!this.cotizacion || this.descargandoPdf) return;
     this.error = '';
+    this.errorPdf = false;
     this.descargandoPdf = true;
     const numero = this.cotizacion.numeroCotizacion;
     const aviso = this.toast.enCurso(`Generando PDF de ${numero}…`);
@@ -142,7 +146,8 @@ export class DetalleCotizacionComponent implements OnInit {
         }
       },
       error: () => {
-        this.error = 'No se pudo descargar el PDF.';
+        this.error = 'No se pudo generar el PDF. Revisa tu conexión e inténtalo de nuevo.';
+        this.errorPdf = true;
         this.descargandoPdf = false;
         this.toast.cerrar(aviso);
       }
@@ -172,7 +177,6 @@ export class DetalleCotizacionComponent implements OnInit {
   get pasos(): Paso[] {
     const c = this.cotizacion;
     if (!c) return [];
-    const enviada = c.estado !== 'BORRADOR';
     const fecha = parseFecha(c.fechaEvento);
     const pasoEvento = fecha ? diasEntre(hoy(), fecha) < 0 : false;
 
@@ -182,11 +186,16 @@ export class DetalleCotizacionComponent implements OnInit {
       : c.estado === 'ENVIADA' ? { titulo: 'Esperando respuesta', detalle: 'Marca lo que te diga el cliente.', estado: 'actual' }
       : { titulo: 'Respuesta del cliente', detalle: 'Después de enviarla.', estado: 'pendiente' };
 
+    // Con respuesta del cliente no se muestra «Enviada»: no hay registro de si se marcó
+    // (se puede aceptar directo desde un borrador) y la línea de tiempo no debe inventarlo.
+    const envio: Paso[] = c.estado === 'ENVIADA'
+      ? [{ titulo: 'Enviada', detalle: 'La marcaste como enviada al cliente.', estado: 'hecho' }]
+      : c.estado === 'BORRADOR'
+        ? [{ titulo: 'Borrador', detalle: 'Aún no se la enviaste al cliente.', estado: 'actual' }]
+        : [];
     return [
       { titulo: 'Creada', detalle: c.numeroCotizacion, estado: 'hecho' },
-      enviada
-        ? { titulo: 'Enviada', detalle: c.estado === 'ENVIADA' ? 'La marcaste como enviada al cliente.' : 'El cliente la recibió.', estado: 'hecho' }
-        : { titulo: 'Borrador', detalle: 'Aún no se la enviaste al cliente.', estado: 'actual' },
+      ...envio,
       respuesta,
       {
         titulo: c.estado === 'RECHAZADA' ? 'Evento (no confirmado)' : 'Evento',
