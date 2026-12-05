@@ -126,6 +126,16 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     const huerfano = !activo || activo === document.body || !activo.isConnected || this.el.contains(activo);
     if (huerfano && this.disparador?.isConnected) {
       this.disparador.focus({ preventScroll: true });
+      // Con teclado el foco nunca queda escondido: si el disparador quedó fuera de la vista
+      // (p. ej. productos agregados encima del botón), se lleva a la vista. Con el dedo la
+      // página no se mueve: no hay anillo de foco que seguir y saltar desorienta.
+      if (this.disparador.matches(':focus-visible')) {
+        const r = this.disparador.getBoundingClientRect();
+        const barras = 120; // tab bar / barra del total
+        if (r.top < 56 || r.bottom > window.innerHeight - barras) {
+          this.disparador.scrollIntoView({ block: 'center' });
+        }
+      }
     }
 
     if (!this.sinFantasma && this.host?.isConnected) {

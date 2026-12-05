@@ -299,14 +299,14 @@
               </svg>
             </span>
             <span class="hcard-val num">
-              @if (resumen.antelacion.promedioDias !== null) { {{ resumen.antelacion.promedioDias | number:'1.0-0' }} <small>días</small> } @else { — }
+              @if (resumen.antelacion.promedioDias !== null) { {{ resumen.antelacion.promedioDias | number:'1.0-0' }} <small>{{ (resumen.antelacion.promedioDias | number:'1.0-0') === '1' ? 'día' : 'días' }}</small> } @else { — }
             </span>
             <span class="hcard-sub">de media antes del evento</span>
           </button>
           @if (mostrar('antelacion')) {
             <div class="hcard-more" id="mas-ant">
               @if (resumen.antelacion.minimoDias !== null) {
-                <p class="hcard-note">El pedido más ajustado se cotizó {{ resumen.antelacion.minimoDias }} días antes.</p>
+                <p class="hcard-note">El pedido más ajustado se cotizó {{ resumen.antelacion.minimoDias === 0 ? 'el mismo día' : resumen.antelacion.minimoDias + (resumen.antelacion.minimoDias === 1 ? ' día antes' : ' días antes') }}.</p>
               }
               @if (resumen.antelacion.descartadas > 0) {
                 <p class="hcard-note">

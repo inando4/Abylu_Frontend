@@ -18,3 +18,8 @@ export function formatCategoria(categoria: string | null | undefined): string {
 export function plural(n: number, singular: string, pluralForma = `${singular}s`): string {
   return `${n} ${n === 1 ? singular : pluralForma}`;
 }
+
+/** Para buscar sin que importen tildes ni mayúsculas: «Algodón» encuentra «algodon». */
+export function paraBuscar(texto: string | null | undefined): string {
+  return (texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+}

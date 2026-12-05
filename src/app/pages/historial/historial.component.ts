@@ -165,7 +165,11 @@ export class HistorialComponent implements OnInit, OnDestroy {
   // ══════════ Datos ══════════
 
   onBusquedaCambiada(event: Event): void {
-    this.textoBusqueda = (event.target as HTMLInputElement).value;
+    const campo = event.target as HTMLInputElement;
+    // Solo dígitos y separadores: es un buscador de teléfonos.
+    const limpio = campo.value.replace(/[^\d\s+\-()]/g, '');
+    if (limpio !== campo.value) campo.value = limpio;
+    this.textoBusqueda = limpio;
     this.busqueda$.next(normalizarTelefono(this.textoBusqueda));
   }
 

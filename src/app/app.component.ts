@@ -1,4 +1,5 @@
-import { Component, inject } from '@angular/core';
+import { Component, PLATFORM_ID, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -25,6 +26,19 @@ export class AppComponent {
     ),
     { initialValue: '' },
   );
+
+  constructor() {
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
+    // Scroll arriba: cada pantalla nueva arranca arriba (como en iOS). Solo con un cambio
+    // real de pantalla (NavigationEnd). Abrir y cerrar un sheet usa entradas del historial
+    // con la misma URL: el router las ignora (NavigationSkipped) y la página no se mueve.
+    // Con withInMemoryScrolling({ scrollPositionRestoration: 'top' }) esas también
+    // subían al tope, y al cerrar el catálogo o una confirmación se perdía el sitio.
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    this.router.events
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .subscribe(() => setTimeout(() => window.scrollTo(0, 0)));
+  }
 
   /** Enlace «Saltar al contenido»: lleva el foco a la pantalla sin pasar por la navegación. */
   saltarAlContenido(event: Event): void {

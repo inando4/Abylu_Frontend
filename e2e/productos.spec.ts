@@ -123,7 +123,7 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await expect(page.getByLabel('Cantidad de la escala 1')).toBeHidden();
   });
 
-  test('PG-005 - desactiva con confirmacion y reactiva desde Desactivados', async ({ page }) => {
+  test('PG-005 - desactiva (con Deshacer) y reactiva desde Desactivados', async ({ page }) => {
     await entrarComoInvitado(page);
 
     const fila = page.locator('.prod-row', { hasText: 'Nachos con Queso Demo' });
@@ -131,10 +131,8 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await fila.getByRole('button', { name: 'Acciones de Nachos con Queso Demo' }).click();
     await fila.getByRole('button', { name: 'Desactivar Nachos con Queso Demo' }).click();
 
-    // Confirmación (soft delete, reversible).
-    await expect(page.getByTestId('confirm-desactivar')).toBeVisible();
-    await expect(page.getByText('¿Desactivar “Nachos con Queso Demo”?')).toBeVisible();
-    await page.getByTestId('confirm-desactivar-btn').click();
+    // Es reversible: se desactiva al momento y el aviso ofrece «Deshacer».
+    await expect(page.getByTestId('toast-accion')).toHaveText('Deshacer');
 
     // Pasa a la sección Desactivados (se auto-expande tras desactivar).
     await expect(page.getByRole('button', { name: /Desactivados/ })).toBeVisible();

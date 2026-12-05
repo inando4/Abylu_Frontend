@@ -1125,7 +1125,7 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
   outline: none;
   field-sizing: content;
 }
-.stepper input::placeholder { color: var(--ink-4); font-weight: 500; opacity: 1; }
+.stepper input::placeholder { color: var(--ink-3); font-weight: 500; opacity: 1; }
 .stepper input::-webkit-inner-spin-button,
 .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .stepper:focus-within { box-shadow: 0 0 0 2px var(--focus-ring, #B94A70); }

@@ -19,6 +19,8 @@ export interface Toast {
   accion?: AccionToast;
   /** Momento en que apareció (para retirarlo al cambiar de pantalla). */
   creado: number;
+  /** Ya acompañó a la usuaria a la pantalla siguiente: en el próximo cambio se retira. */
+  viajo?: boolean;
 }
 
 /**
@@ -27,7 +29,8 @@ export interface Toast {
  * Con `accion`, el aviso ofrece el siguiente paso o deshacer y dura más.
  *
  * Como mucho dos a la vez. Al cambiar de pantalla se retiran los que ya se leyeron;
- * se queda el que nació justo antes de navegar (p. ej. «borrador guardado» → detalle).
+ * el que nació justo antes de navegar (p. ej. «borrador guardado» → detalle) acompaña
+ * solo a esa pantalla: en el siguiente cambio (p. ej. «Editar») también se retira.
  */
 @Injectable({ providedIn: 'root' })
 export class ToastService {
@@ -38,7 +41,9 @@ export class ToastService {
   constructor() {
     inject(Router).events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => {
       const limite = Date.now() - 1500;
-      this.toasts().filter(t => t.creado < limite && !t.enCurso).forEach(t => this.cerrar(t.id));
+      const fuera = this.toasts().filter(t => !t.enCurso && (t.viajo || t.creado < limite));
+      fuera.forEach(t => this.cerrar(t.id));
+      this.toasts.update(l => l.map(t => t.enCurso ? t : { ...t, viajo: true }));
     });
   }
 

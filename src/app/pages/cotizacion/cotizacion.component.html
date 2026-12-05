@@ -30,7 +30,7 @@
       <div><dt>Evento</dt><dd>{{ cotizacionForm.get('tipoEvento')?.value || '—' }}</dd></div>
       <div class="doc-wide"><dt>Fecha</dt><dd>{{ fechaElegida ? larga(fechaElegida) : '—' }}</dd></div>
       <div class="doc-wide"><dt>Lugar</dt><dd>{{ cotizacionForm.get('lugarEvento')?.value || '—' }}</dd></div>
-      <div><dt>Servicio</dt><dd>{{ cotizacionForm.get('horasServicio')?.value ? cotizacionForm.get('horasServicio')?.value + ' h' : '—' }}</dd></div>
+      <div><dt>Servicio</dt><dd>{{ horasEfectivas }} h</dd></div>
     </dl>
 
     <div class="doc-table" role="table" aria-label="Productos">
@@ -115,6 +115,7 @@
                      data-testid="cliente-telefono"
                      formControlName="clienteTelefono"
                      (paste)="onPegarTelefono($event)"
+                     (input)="onTelefonoInput($event)"
                      (blur)="onTelefonoBlur()"
                      maxlength="20"
                      placeholder="Ej.: 9xx xxx xxx"
@@ -122,7 +123,7 @@
                      [attr.aria-describedby]="invalido('clienteTelefono') ? 'err-tel' : null" />
             </div>
             @if (invalido('clienteTelefono')) {
-              <span class="crow-err" id="err-tel">{{ errorTelefono }}</span>
+              <span class="crow-err" id="err-tel" data-error="#cot-telefono">{{ errorTelefono }}</span>
             }
           </div>
         </div>
@@ -144,7 +145,10 @@
                    [attr.aria-invalid]="invalido('lugarEvento')"
                    [attr.aria-describedby]="invalido('lugarEvento') ? 'err-lugar' : null" />
             @if (invalido('lugarEvento')) {
-              <span class="crow-err" id="err-lugar">{{ errorLugar }}</span>
+              <span class="crow-err" id="err-lugar" data-error="#cot-lugar">{{ errorLugar }}</span>
+            }
+            @if (cercaDelMaximo(cotizacionForm.get('lugarEvento')?.value)) {
+              <span class="txt-count" aria-live="polite">{{ cotizacionForm.get('lugarEvento')?.value?.length }} de {{ maxTexto }} caracteres{{ cotizacionForm.get('lugarEvento')?.value?.length >= maxTexto ? ': llegaste al máximo' : '' }}</span>
             }
           </div>
         </div>
@@ -172,7 +176,7 @@
                 <button type="button" class="dchip"
                         [class.on]="fechaElegida === a.iso"
                         [attr.aria-pressed]="fechaElegida === a.iso"
-                        (click)="elegirFecha(a.iso)">{{ a.label }}</button>
+                        (click)="elegirFecha(a.iso)">{{ a.label }}@if (a.sub) {<span class="dchip-sub">· {{ a.sub }}</span>}</button>
               }
               <label class="dchip dchip--picker" [class.on]="fechaEsOtra" (click)="abrirSelectorFecha($event)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
@@ -189,7 +193,7 @@
               </label>
             </div>
             @if (invalido('fechaEvento')) {
-              <span class="crow-err" id="err-fecha">{{ errorFecha }}</span>
+              <span class="crow-err" id="err-fecha" data-error>{{ errorFecha }}</span>
             }
           </div>
         </div>
@@ -205,23 +209,27 @@
             <label class="crow-label crow-label--lg" for="cot-horas">Horas de servicio</label>
             <div class="stepper">
               <button type="button" aria-label="Menos horas" (click)="pasoHoras(-1)"
-                      [disabled]="(+cotizacionForm.get('horasServicio')?.value || 0) <= 1">
+                      [disabled]="horasEfectivas <= 1">
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               </button>
               <input id="cot-horas" type="number" inputmode="numeric"
                      data-testid="horas-servicio" formControlName="horasServicio"
-                     min="1" max="24" placeholder="—"
+                     min="1" max="24" [placeholder]="horasPorDefecto"
                      [attr.aria-invalid]="invalido('horasServicio')"
-                     [attr.aria-describedby]="invalido('horasServicio') ? 'err-horas' : null" />
+                     [attr.aria-describedby]="invalido('horasServicio') ? 'err-horas' : (horasAutomaticas ? 'hint-horas' : null)" />
               <span class="unit" aria-hidden="true">h</span>
               <button type="button" aria-label="Más horas" (click)="pasoHoras(1)"
-                      [disabled]="(+cotizacionForm.get('horasServicio')?.value || 0) >= 24">
+                      [disabled]="horasEfectivas >= 24">
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               </button>
             </div>
           </div>
           @if (invalido('horasServicio')) {
-            <span class="crow-err" id="err-horas">Entre 1 y 24 horas, en números enteros</span>
+            <span class="crow-err" id="err-horas" data-error="#cot-horas">Entre 1 y 24 horas, en números enteros</span>
+          } @else if (horasAutomaticas) {
+            <span class="crow-hint" id="hint-horas" data-testid="horas-auto">
+              Automático: {{ horasPorDefecto }} h{{ horasPorDefecto === 4 ? ' (algún producto va para 50 o más)' : '' }}. Cámbialo con − y +.
+            </span>
           }
           </div>
         </div>
@@ -385,8 +393,11 @@
                 }
               }
 
+              @if (item.get('esPersonalizado')?.value && cercaDelMaximo(item.get('descripcionManual')?.value)) {
+                <span class="txt-count" aria-live="polite">{{ item.get('descripcionManual')?.value?.length }} de {{ maxTexto }} caracteres{{ item.get('descripcionManual')?.value?.length >= maxTexto ? ': llegaste al máximo' : '' }}</span>
+              }
               @if (errorItem(item); as e) {
-                <span class="field-err it-err" role="alert">{{ e }}</span>
+                <span class="field-err it-err" role="alert" data-error>{{ e }}</span>
               }
             </div>
 
@@ -412,6 +423,9 @@
         </button>
       </div>
 
+      @if (intentado && items.length === 0) {
+        <p class="field-err ajuste-err" data-error=".add-row" data-testid="falta-producto">Agrega al menos un producto, del catálogo o a medida.</p>
+      }
       @if (mensajeExcesoFilas; as aviso) {
         <div class="warn-banner" data-testid="aviso-filas-pdf" role="alert">{{ aviso }}</div>
       } @else if (items.length > 0) {
@@ -453,10 +467,10 @@
         </div>
       </div>
       @if (verErrorAjuste('movilidad')) {
-        <p class="field-err ajuste-err" id="err-movilidad">La movilidad no puede ser negativa</p>
+        <p class="field-err ajuste-err" id="err-movilidad" data-error="#cot-movilidad">La movilidad no puede ser negativa</p>
       }
       @if (verErrorAjuste('descuento')) {
-        <p class="field-err ajuste-err" id="err-descuento">{{ errorDescuento }}</p>
+        <p class="field-err ajuste-err" id="err-descuento" data-error="#cot-descuento">{{ errorDescuento }}</p>
       }
       <p class="group-note">El descuento va en soles enteros. Con descuento, la movilidad cuenta como un producto más dentro del máximo de 8.</p>
     </section>
@@ -474,7 +488,7 @@
         </div>
       </div>
       @if ((cotizacionForm.get('notas')?.value?.length || 0) > maxTexto - 60) {
-        <p class="group-note notas-count" aria-live="polite">{{ cotizacionForm.get('notas')?.value?.length }} de {{ maxTexto }} caracteres</p>
+        <p class="group-note notas-count" aria-live="polite">{{ cotizacionForm.get('notas')?.value?.length }} de {{ maxTexto }} caracteres{{ cotizacionForm.get('notas')?.value?.length >= maxTexto ? ': llegaste al máximo' : '' }}</p>
       }
     </section>
   </form>
@@ -490,8 +504,9 @@
 
     <div class="compose-bar">
       @if (error) {
-        <div class="error-banner" data-testid="error-banner">{{ error }}</div>
+        <div class="error-banner" data-testid="error-banner" role="alert">{{ error }}</div>
       }
+      <p class="sr-only" aria-live="assertive">{{ anuncio }}</p>
 
       <div class="bar-inner">
         <button type="button" class="bar-draft"
@@ -513,21 +528,23 @@
         </button>
 
         <div class="bar-total">
-          @if (cotizacionForm.dirty && faltantes.length > 0) {
-            <span class="bar-total-lbl is-hint">{{ textoFaltantes }}</span>
+          @if (resumenProblemas && intentado) {
+            <button type="button" class="bar-total-lbl is-hint is-link" data-testid="bar-resumen"
+                    (click)="irAlPrimerError()" [attr.aria-label]="resumenProblemas + '. Ir al primero'">{{ resumenProblemas }}</button>
+          } @else if (resumenProblemas && cotizacionForm.dirty) {
+            <span class="bar-total-lbl is-hint" data-testid="bar-resumen">{{ resumenProblemas }}</span>
           } @else {
             <span class="bar-total-lbl">Total</span>
           }
           <span class="bar-total-val num" aria-live="polite"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</span>
         </div>
 
-        <button type="button" class="btn btn-primary bar-cta" [disabled]="cargando || guardandoBorrador" (click)="generarPdf()"
-                [attr.aria-label]="modoEdicion ? 'Guardar y descargar' : 'Generar cotización'">
+        <button type="button" class="btn btn-primary bar-cta" data-testid="generar-pdf"
+                [disabled]="cargando || guardandoBorrador" (click)="generarPdf()">
           @if (cargando) {
-            <span class="spinner"></span> {{ modoEdicion ? 'Guardando…' : 'Generando…' }}
+            <span class="spinner"></span> Generando…
           } @else {
-            <span class="cta-full">{{ modoEdicion ? 'Guardar y descargar' : 'Generar cotización' }}</span>
-            <span class="cta-short" aria-hidden="true">{{ modoEdicion ? 'Guardar + PDF' : 'Generar' }}</span>
+            Generar PDF
           }
         </button>
       </div>
@@ -645,6 +662,12 @@
               }
             </div>
           }
+          @if (desactivadosBuscados.length > 0) {
+            <p class="group-note pk-off" data-testid="picker-desactivado">
+              {{ desactivadosBuscados.length === 1 ? '«' + desactivadosBuscados[0].nombre + '» también coincide, pero está desactivado.' : desactivadosBuscados.length + ' productos desactivados también coinciden.' }}
+              <button type="button" class="it-origen-btn" (click)="irAProductos()">Ir a Productos</button>
+            </p>
+          }
         } @else {
           <div class="empty">
             <span class="empty-icon" aria-hidden="true">
@@ -654,8 +677,14 @@
                 <path d="M16 16l4 4"/>
               </svg>
             </span>
-            <span class="empty-title">No se encontraron productos</span>
-            <span class="empty-sub">Prueba con otro nombre, o agrégalo a medida con su propio precio.</span>
+            @if (desactivadosBuscados.length > 0) {
+              <span class="empty-title" data-testid="picker-desactivado">«{{ desactivadosBuscados[0].nombre }}» está desactivado</span>
+              <span class="empty-sub">Reactívalo en Productos para cotizarlo con sus precios, o agrégalo a medida con su propio precio.</span>
+              <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="irAProductos()">Ir a Productos</button>
+            } @else {
+              <span class="empty-title">No se encontraron productos</span>
+              <span class="empty-sub">Prueba con otro nombre, o agrégalo a medida con su propio precio.</span>
+            }
             @if (pickerSearch.trim()) {
               <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="agregarDesdeBusqueda()" [disabled]="lleno">
                 Agregar «{{ pickerSearch.trim() }}» a medida
@@ -714,7 +743,7 @@
             @if (confirmAccion === 'borrador') {
               {{ modoEdicion ? 'Guardar cambios' : 'Guardar borrador' }}
             } @else {
-              {{ modoEdicion ? 'Guardar y descargar' : 'Generar cotización' }}
+              Generar PDF
             }
           </h2>
           <p class="confirm-copy">
@@ -724,7 +753,7 @@
                   : 'Se guardará la cotización como borrador, sin descargar el PDF.' }}
             } @else {
               {{ modoEdicion
-                  ? 'Se actualizará la cotización y se descargará el PDF.'
+                  ? 'Se guardarán los cambios de ' + numeroCotizacion + ' y se descargará el PDF.'
                   : 'Se creará la cotización y se descargará el PDF.' }}
             }
           </p>
@@ -738,6 +767,10 @@
           <div class="cell kv">
             <span class="kv-label">Fecha</span>
             <strong class="kv-value">{{ larga(cotizacionForm.get('fechaEvento')?.value) }}</strong>
+          </div>
+          <div class="cell kv">
+            <span class="kv-label">Servicio</span>
+            <strong class="kv-value">{{ horasEfectivas }} h</strong>
           </div>
           <div class="cell kv">
             <span class="kv-label">Productos</span>
@@ -778,11 +811,11 @@
                   [disabled]="cargando || guardandoBorrador"
                   (click)="confirmarGeneracion()">
             @if (cargando || guardandoBorrador) {
-              <span class="spinner"></span> {{ confirmAccion === 'borrador' || modoEdicion ? 'Guardando...' : 'Generando...' }}
+              <span class="spinner"></span> {{ confirmAccion === 'borrador' ? 'Guardando…' : 'Generando…' }}
             } @else if (confirmAccion === 'borrador') {
               {{ modoEdicion ? 'Guardar cambios' : 'Guardar borrador' }}
             } @else {
-              {{ modoEdicion ? 'Guardar y descargar' : 'Generar PDF' }}
+              Generar PDF
             }
           </button>
         </div>

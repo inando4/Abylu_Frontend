@@ -16,7 +16,7 @@ import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
 import { emojiProducto } from '../../shared/ui/emoji';
 import { ToastService } from '../../shared/ui/toast.service';
 import { ConfirmService } from '../../shared/ui/confirm.service';
-import { formatCategoria } from '../../shared/ui/texto';
+import { formatCategoria, paraBuscar } from '../../shared/ui/texto';
 import { ProductoService } from '../../core/services';
 import { CrearProductoRequest, ProductoGestion } from '../../shared/models';
 
@@ -47,7 +47,7 @@ function cantidadesUnicas(control: AbstractControl): ValidationErrors | null {
  * Tres piezas de UI:
  * - Lista de activos agrupada por categoría + sección colapsable de desactivados.
  * - Bottom-sheet con el formulario de crear/editar (patrón del picker de cotización).
- * - Confirmación de desactivar (patrón confirm-dialog global).
+ * - Desactivar al momento, con «Deshacer» en el aviso.
  */
 @Component({
   selector: 'app-productos',
@@ -88,9 +88,8 @@ export class ProductosComponent implements OnInit {
     escalas: this.fb.array([], cantidadesUnicas),
   });
 
-  /** Confirmación de desactivar (soft delete, reversible). */
-  confirmProducto: ProductoGestion | null = null;
-  desactivando = false;
+  /** Producto que se está desactivando (evita el doble toque). */
+  desactivandoId: number | null = null;
 
   /** Sección de desactivados (colapsada por defecto). */
   desactivadosOpen = false;
@@ -149,9 +148,9 @@ export class ProductosComponent implements OnInit {
 
   /** Activos que coinciden con la búsqueda (sin término, todos). */
   get activosFiltrados(): ProductoGestion[] {
-    const termino = this.busqueda.trim().toLowerCase();
+    const termino = paraBuscar(this.busqueda);
     if (!termino) return this.activos;
-    return this.activos.filter(p => p.nombre.toLowerCase().includes(termino));
+    return this.activos.filter(p => paraBuscar(p.nombre).includes(termino));
   }
 
   /** Activos (filtrados) agrupados por categoría, en el orden en que aparecen. */
@@ -326,33 +325,23 @@ export class ProductosComponent implements OnInit {
 
   // ══════════ Desactivar (soft delete) / Reactivar ══════════
 
-  pedirDesactivar(producto: ProductoGestion): void {
-    this.confirmProducto = producto;
-  }
-
-  cancelarDesactivar(): void {
-    if (!this.desactivando) {
-      this.confirmProducto = null;
-    }
-  }
-
-  confirmarDesactivar(): void {
-    if (!this.confirmProducto || this.desactivando) return;
-
-    const producto = this.confirmProducto;
-    this.desactivando = true;
+  /**
+   * Desactivar es reversible (soft delete): se hace al momento y el aviso ofrece «Deshacer».
+   * Una confirmación además del «Deshacer» sería pedir permiso dos veces.
+   */
+  desactivar(producto: ProductoGestion): void {
+    if (this.desactivandoId != null) return;
+    this.desactivandoId = producto.id;
     this.productoService.eliminar(producto.id).subscribe({
       next: () => {
-        this.desactivando = false;
-        this.confirmProducto = null;
+        this.desactivandoId = null;
         this.desactivadosOpen = true; // que se vea a dónde fue
         this.toast.mostrar(`«${producto.nombre}» pasó a Desactivados`, 'ok', 6000,
           { etiqueta: 'Deshacer', ejecutar: () => this.reactivar(producto) });
         this.cargar();
       },
       error: () => {
-        this.desactivando = false;
-        this.confirmProducto = null;
+        this.desactivandoId = null;
         this.error = 'No se pudo desactivar el producto. Inténtalo de nuevo.';
       }
     });

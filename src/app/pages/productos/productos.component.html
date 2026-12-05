@@ -7,7 +7,7 @@
       <svg width="18" height="18" viewBox="0 0 14 14" aria-hidden="true">
         <path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       </svg>
-      <span class="nav-new-lbl">Nuevo producto</span>
+      <span class="nav-new-lbl">Nuevo<span class="nav-new-extra"> producto</span></span>
     </button>
   }
 </app-header>
@@ -15,7 +15,7 @@
 <main class="screen prod-screen">
   <header class="large-title">
     <h1>Productos</h1>
-    <p class="large-sub">Toca un producto para editarlo. Desliza o usa ⋯ para desactivarlo.</p>
+    <p class="large-sub">Toca un producto para editarlo. Desliza o usa ⋯ para desactivarlo (se puede deshacer).</p>
   </header>
 
   @if (!cargando && activos.length > 0) {
@@ -112,7 +112,8 @@
                 <div class="swipe-actions" data-swipe-actions>
                   <button type="button" class="swipe-act act-off"
                           [attr.aria-label]="'Desactivar ' + p.nombre"
-                          (click)="sw.cerrar(); pedirDesactivar(p)">
+                          [disabled]="desactivandoId === p.id"
+                          (click)="sw.cerrar(); desactivar(p)">
                     <svg width="20" height="20" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                       <path d="M8 2v5.5 M4.4 4.8a5.1 5.1 0 1 0 7.2 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
                     </svg>
@@ -306,7 +307,7 @@
                     <label class="escala-field">
                       <span class="escala-lbl" aria-hidden="true">Cantidad</span>
                       <input class="field-input" type="number" min="1" step="1"
-                             inputmode="numeric" placeholder="50"
+                             inputmode="numeric"
                              [attr.aria-label]="'Cantidad de la escala ' + (i + 1)"
                              formControlName="cantidad" />
                     </label>
@@ -316,7 +317,7 @@
                       <span class="field-row">
                         <span class="field-prefix">S/</span>
                         <input class="field-input" type="number" min="0" step="0.5"
-                               inputmode="decimal" placeholder="0"
+                               inputmode="decimal"
                                [attr.aria-label]="'Precio total de la escala ' + (i + 1)"
                                formControlName="precioTotal" />
                       </span>
@@ -342,54 +343,6 @@
           }
         </div>
       </form>
-    </section>
-  </div>
-}
-
-<!-- ══════════ Confirmación · Desactivar ══════════ -->
-@if (confirmProducto; as producto) {
-  <div class="sheet-layer" appSheet (sheetDismiss)="cancelarDesactivar()">
-    <div class="sheet-scrim" (click)="cancelarDesactivar()"></div>
-    <section class="sheet sheet--compact" data-sheet-panel tabindex="-1"
-             role="alertdialog" aria-modal="true"
-             aria-labelledby="confirm-desactivar-title"
-             data-testid="confirm-desactivar">
-      <div class="sheet-head" data-sheet-handle>
-        <span class="grabber" aria-hidden="true"></span>
-      </div>
-      <div class="sheet-body">
-        <div class="confirm-hero">
-          <span class="confirm-icon warn" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 16 16" fill="none">
-              <path d="M8 2v5.5 M4.4 4.8a5.1 5.1 0 1 0 7.2 0"
-                    stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-          </span>
-          <h2 id="confirm-desactivar-title" class="confirm-title">¿Desactivar “{{ producto.nombre }}”?</h2>
-          <p class="confirm-copy">
-            Dejará de aparecer al crear cotizaciones. Las cotizaciones existentes no cambian,
-            y podrás reactivarlo cuando quieras desde la sección Desactivados.
-          </p>
-        </div>
-
-        <div class="confirm-actions">
-          <button type="button" class="btn btn-gray"
-                  [disabled]="desactivando"
-                  (click)="cancelarDesactivar()">
-            Cancelar
-          </button>
-          <button type="button" class="btn btn-danger"
-                  data-testid="confirm-desactivar-btn"
-                  [disabled]="desactivando"
-                  (click)="confirmarDesactivar()">
-            @if (desactivando) {
-              <span class="spinner"></span> Desactivando…
-            } @else {
-              Desactivar
-            }
-          </button>
-        </div>
-      </div>
     </section>
   </div>
 }

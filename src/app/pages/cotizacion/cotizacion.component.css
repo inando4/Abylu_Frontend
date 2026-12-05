@@ -90,6 +90,11 @@
 .crow-value { font-size: 15px; font-weight: 600; text-align: right; color: var(--ink); }
 .crow-value::first-letter { text-transform: uppercase; }
 .crow-value.is-empty { font-weight: 400; color: var(--ink-3); }
+.crow-hint, .txt-count { font-size: 13px; line-height: 1.35; color: var(--ink-2); }
+.crow-hint { margin-top: 4px; }
+.txt-count { display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.dchip-sub { font-weight: 400; opacity: 0.85; }
+.pk-off { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 
 /* Chips dentro de una fila: el scroll llega hasta el borde de la celda. */
 .crow .chip-row { margin: 8px -16px 2px 0; padding: 2px 16px 2px 0; scroll-padding-inline: 0; }
@@ -400,10 +405,10 @@
   white-space: nowrap;
 }
 .bar-cta { flex-shrink: 0; min-height: 50px; padding: 0 20px; }
-.cta-full { display: none; }
-@media (min-width: 1024px) {
-  .cta-full { display: inline; }
-  .cta-short { display: none; }
+/* Tras intentar generar: el resumen lleva al primer dato que falta o hay que corregir. */
+.bar-total-lbl.is-link {
+  padding: 0; border: 0; background: none; font-family: inherit; line-height: inherit; font-weight: 600;
+  text-align: left; text-decoration: underline; text-underline-offset: 2px; color: var(--danger-ink); cursor: pointer;
 }
 
 /* Errores de un ítem del carrito y de los ajustes. */

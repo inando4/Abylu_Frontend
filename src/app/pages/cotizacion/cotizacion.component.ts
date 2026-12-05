@@ -10,13 +10,14 @@ import { emojiProducto } from '../../shared/ui/emoji';
 import { guardarBlob } from '../../shared/ui/descarga';
 import { ToastService } from '../../shared/ui/toast.service';
 import { ConfirmService } from '../../shared/ui/confirm.service';
-import { formatCategoria } from '../../shared/ui/texto';
+import { formatCategoria, paraBuscar } from '../../shared/ui/texto';
 import { ConCambiosSinGuardar } from '../../guards/cambios-sin-guardar.guard';
 import { atajoDia, esCelularValido, fechaCorta, fechaLarga, hoy, isoLocal, normalizarTelefono, sumarDias, telefonoLegible } from '../../shared/ui/fechas';
 import { ProductoService, CotizacionService } from '../../core/services';
 import { AuthService } from '../../core/services/auth.service';
 import { debounceTime } from 'rxjs/operators';
 import { Producto, ProductoPrecioEscala, CrearCotizacionRequest, ItemCotizacionRequest, CotizacionResponse, DetalleResponse } from '../../shared/models';
+import { ProductoGestion } from '../../shared/models';
 
 interface TipoEvento {
   id: string;
@@ -62,6 +63,16 @@ const textoNoVacio: ValidatorFn = (c) =>
 
 const entero: ValidatorFn = (c) =>
   c.value === null || c.value === '' || Number.isInteger(+c.value) ? null : { entero: true };
+
+/** Suma de los ítems cuya cantidad y precio son válidos (los demás aún no cuentan). */
+function subtotalValido(items: AbstractControl[]): number {
+  const suma = items.reduce((s, it) => {
+    const cuenta = it.get('esIlimitado')?.value
+      || (!!it.get('cantidad')?.valid && !!it.get('precioUnitarioManual')?.valid);
+    return s + (cuenta ? Math.max(0, +it.get('subtotalItem')?.value || 0) : 0);
+  }, 0);
+  return Math.round(suma * 100) / 100;
+}
 
 @Component({
   selector: 'app-cotizacion',
@@ -113,6 +124,11 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
   private guardado = false;
   readonly maxTexto = MAX_TEXTO;
 
+  /** Cerca del máximo se muestra el contador (el campo no deja pasar de 255: así no es en silencio). */
+  cercaDelMaximo(valor: string | null | undefined): boolean {
+    return (valor?.length ?? 0) > MAX_TEXTO - 40;
+  }
+
   get modoEdicion(): boolean {
     return this.cotizacionId != null;
   }
@@ -141,18 +157,17 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     return this.cotizacionForm.get('items') as FormArray;
   }
 
+  /**
+   * Suma de los ítems. Un ítem con cantidad o precio inválidos (0, negativo, decimales en
+   * la cantidad) no suma: el total en vivo nunca muestra una cifra que no se podría guardar.
+   */
   get subtotal(): number {
-    return this.items.controls.reduce((sum, item) => {
-      const subtotalItem = item.get('subtotalItem')?.value || 0;
-      return sum + subtotalItem;
-    }, 0);
+    return subtotalValido(this.items.controls);
   }
 
   get total(): number {
-    const descuento = +this.cotizacionForm.get('descuento')?.value || 0;
-    const movilidad = +this.cotizacionForm.get('movilidad')?.value || 0;
-    const total = this.subtotal + movilidad - descuento;
-    return total > 0 ? total : 0;
+    const total = this.subtotal + this.movilidad - this.descuento;
+    return total > 0 ? Math.round(total * 100) / 100 : 0;
   }
 
   /**
@@ -166,6 +181,28 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     const descuento = +this.cotizacionForm.get('descuento')?.value || 0;
     const movilidad = +this.cotizacionForm.get('movilidad')?.value || 0;
     return descuento > 0 && movilidad > 0;
+  }
+
+  /**
+   * Horas que se cotizan si no se escriben: las mismas que pone el backend
+   * (4 si algún producto del catálogo va para 50 o más, si no 3).
+   */
+  get horasPorDefecto(): number {
+    const grande = this.items.controls.some(it =>
+      it.get('productoId')?.value != null && !it.get('esIlimitado')?.value && (+it.get('cantidad')?.value || 0) >= 50);
+    return grande ? 4 : 3;
+  }
+
+  /** Horas que irán en la cotización: las escritas o, si está vacío, las automáticas. */
+  get horasEfectivas(): number {
+    const c = this.cotizacionForm.get('horasServicio')!;
+    const v = c.value;
+    return v !== null && v !== '' && c.valid ? +v : this.horasPorDefecto;
+  }
+
+  get horasAutomaticas(): boolean {
+    const v = this.cotizacionForm.get('horasServicio')?.value;
+    return v === null || v === '';
   }
 
   /**
@@ -212,9 +249,9 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
   get productosVisibles(): Producto[] {
     let lista = this.productos;
 
-    const term = this.pickerSearch.trim().toLowerCase();
+    const term = paraBuscar(this.pickerSearch);
     if (term) {
-      lista = lista.filter(p => p.nombre.toLowerCase().includes(term));
+      lista = lista.filter(p => paraBuscar(p.nombre).includes(term));
     }
 
     return [...lista].sort((a, b) =>
@@ -236,14 +273,6 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
       mq.addEventListener('change', alCambiar);
       this.destroyRef.onDestroy(() => mq.removeEventListener('change', alCambiar));
     }
-
-    // Los avisos de «faltan datos» se van solos cuando ya no aplican.
-    const sub = this.cotizacionForm.valueChanges.subscribe(() => {
-      if ((this.error === 'Completa los campos obligatorios' || this.error === 'Corrige los campos marcados en rojo')
-          && this.cotizacionForm.valid) this.error = '';
-      if (this.error === 'Agrega al menos un producto' && this.items.length > 0) this.error = '';
-    });
-    this.destroyRef.onDestroy(() => sub.unsubscribe());
 
     // Atajos desde la agenda («Cotizar para este día») o desde un cliente.
     const q = this.route.snapshot.queryParamMap;
@@ -372,9 +401,9 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
   private descuentoCabe: ValidatorFn = (g): ValidationErrors | null => {
     const descuento = +g.get('descuento')?.value || 0;
     if (descuento <= 0) return null;
-    const items = (g.get('items') as FormArray).controls;
-    const subtotal = items.reduce((s, it) => s + (+it.get('subtotalItem')?.value || 0), 0);
-    const movilidad = Math.max(0, +g.get('movilidad')?.value || 0);
+    const subtotal = subtotalValido((g.get('items') as FormArray).controls);
+    const mov = g.get('movilidad');
+    const movilidad = mov?.valid ? Math.max(0, +mov.value || 0) : 0;
     return descuento > subtotal + movilidad ? { descuentoMayor: true } : null;
   };
 
@@ -449,6 +478,32 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
   abrirPicker(): void {
     this.pickerSearch = '';
     this.pickerOpen = true;
+    this.cargarDesactivados();
+  }
+
+  /** Productos desactivados del catálogo: si se buscan, se explica por qué no aparecen. */
+  private desactivados: ProductoGestion[] = [];
+  private desactivadosCargados = false;
+
+  private cargarDesactivados(): void {
+    if (this.desactivadosCargados) return;
+    this.desactivadosCargados = true;
+    this.productoService.listarGestion().subscribe({
+      next: (data) => this.desactivados = data.filter(p => !p.activo),
+      error: () => this.desactivadosCargados = false,
+    });
+  }
+
+  /** Desactivados que coinciden con la búsqueda del picker. */
+  get desactivadosBuscados(): ProductoGestion[] {
+    const term = paraBuscar(this.pickerSearch);
+    if (!term) return [];
+    return this.desactivados.filter(p => paraBuscar(p.nombre).includes(term));
+  }
+
+  irAProductos(): void {
+    this.cerrarPicker();
+    this.router.navigate(['/productos']);
   }
   cerrarPicker(): void { this.pickerOpen = false; }
 
@@ -539,14 +594,19 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
       precioUnitarioVista: 0, subtotalItem: 0,
     }));
     // Lleva el foco a la descripción del nuevo ítem: es lo primero que hay que escribir.
+    // Con la descripción ya puesta (desde el buscador), lo siguiente es el precio.
+    // La fila entera queda a la vista, por encima de la barra del total.
     if (this.browser) {
       setTimeout(() => {
         const campos = this.host.querySelectorAll<HTMLTextAreaElement>('.it-name-input');
         const campo = campos[campos.length - 1];
-        if (!campo) return;
-        campo.focus();
-        // Con la descripción ya puesta (desde el buscador), lo siguiente es el precio.
-        if (descripcion) campo.closest('.it')?.querySelector<HTMLInputElement>('input[formcontrolname="precioUnitarioManual"]')?.focus();
+        const fila = campo?.closest<HTMLElement>('.it');
+        if (!campo || !fila) return;
+        const destino = descripcion
+          ? fila.querySelector<HTMLInputElement>('input[formcontrolname="precioUnitarioManual"]') ?? campo
+          : campo;
+        destino.focus({ preventScroll: true });
+        fila.scrollIntoView({ block: 'center', behavior: this.movimiento });
       });
     }
   }
@@ -617,8 +677,9 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const subtotal = +itemGroup.get('subtotalItem')?.value || 0;
 
-    if (cantidad > 0 && subtotal >= 0) {
-      const precioCalculado = subtotal / cantidad;
+    if (cantidad > 0) {
+      // Un subtotal negativo deja el precio negativo: el ítem se marca para corregir.
+      const precioCalculado = Math.round((subtotal / cantidad) * 10000) / 10000;
       itemGroup.patchValue({
         precioUnitarioVista: precioCalculado,
         precioUnitarioManual: precioCalculado,
@@ -633,12 +694,12 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const precio = +itemGroup.get('precioUnitarioManual')?.value || 0;
 
-    if (cantidad > 0 && precio >= 0) {
-      itemGroup.patchValue({
-        precioUnitarioVista: precio,
-        subtotalItem: cantidad * precio,
-      });
-    }
+    // Con un precio o una cantidad inválidos el ítem vale 0 (no se queda el importe anterior).
+    const valido = cantidad > 0 && precio > 0;
+    itemGroup.patchValue({
+      precioUnitarioVista: valido ? precio : 0,
+      subtotalItem: valido ? Math.round(cantidad * precio * 100) / 100 : 0,
+    });
   }
 
   generarPdf(): void {
@@ -649,7 +710,7 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     this.confirmOpen = true;
   }
 
-  /** Validación compartida entre "Generar cotización" y "Guardar borrador". */
+  /** Validación compartida entre «Generar PDF» y «Guardar borrador». */
   private validarFormulario(): boolean {
     this.avisarExcesoFilas = false;
     this.intentado = true;
@@ -666,17 +727,14 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
       return false;
     }
 
-    if (this.cotizacionForm.invalid) {
+    // Lo que falta o hay que corregir se resume en la barra (junto al total) y la vista va
+    // al primer campo marcado: un aviso flotante taparía justo esos mensajes.
+    const resumen = this.resumenProblemas;
+    if (resumen) {
       this.cotizacionForm.markAllAsTouched();
-      this.error = this.faltantes.some(f => f !== 'productos')
-        ? 'Completa los campos obligatorios'
-        : 'Corrige los campos marcados en rojo';
-      this.enfocarPrimerError();
-      return false;
-    }
-
-    if (this.items.length === 0) {
-      this.error = 'Agrega al menos un producto';
+      this.error = '';
+      this.anunciar(resumen);
+      this.irAlPrimerError();
       return false;
     }
 
@@ -709,7 +767,7 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     if (c.hasError('entero')) return 'El descuento va en soles enteros, sin céntimos';
     if (c.hasError('max')) return 'El descuento máximo es S/ 1,000';
     if (this.cotizacionForm.hasError('descuentoMayor')) {
-      return `No puede superar el subtotal más la movilidad (S/ ${(this.subtotal + Math.max(0, this.movilidad)).toFixed(2)})`;
+      return `No puede superar el subtotal más la movilidad (S/ ${(this.subtotal + this.movilidad).toFixed(2)})`;
     }
     return null;
   }
@@ -841,7 +899,8 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
       notas: (formValue.notas || '').trim(),
       descuento: +formValue.descuento || 0,
       movilidad: +formValue.movilidad || 0,
-      horasServicio: formValue.horasServicio?.toString() || '',
+      // Las mismas horas que muestra la pantalla (las automáticas si se dejó vacío).
+      horasServicio: String(this.horasEfectivas),
       items: formValue.items.map(item => this.crearItemRequest(item)),
     };
   }
@@ -881,15 +940,29 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
 
   // ══════════ Compositor: entrada rápida ══════════
 
-  /** Lleva la vista (y el foco) a la primera fila que hay que corregir. */
-  private enfocarPrimerError(): void {
+  /** Texto para lectores de pantalla (región aria-live). */
+  anuncio = '';
+
+  private anunciar(texto: string): void {
+    // Vaciar y volver a poner: repetir el mismo mensaje también se anuncia.
+    this.anuncio = '';
+    setTimeout(() => this.anuncio = texto, 60);
+  }
+
+  /** Lleva la vista (y el foco) al primer mensaje de error, en el orden de la pantalla. */
+  irAlPrimerError(): void {
     if (!this.browser) return;
     setTimeout(() => {
-      const campo = this.host.querySelector<HTMLElement>('.composer .ng-invalid[formcontrolname]');
-      if (!campo) return;
-      campo.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      // La fecha abre su selector al enfocarla en móvil: solo se lleva la vista.
-      if ((campo as HTMLInputElement).type !== 'date') campo.focus({ preventScroll: true });
+      const msg = this.host.querySelector<HTMLElement>('.composer [data-error]');
+      if (!msg) return;
+      const zona = msg.closest<HTMLElement>('.cell') ?? msg.closest<HTMLElement>('.group-block') ?? msg;
+      zona.scrollIntoView({ block: 'center', behavior: this.movimiento });
+      const objetivo = msg.dataset['error'];
+      const campo = objetivo
+        ? this.host.querySelector<HTMLElement>(objetivo)
+        : zona.querySelector<HTMLElement>('.ng-invalid[formcontrolname]');
+      // La fecha abre su selector al enfocarla en móvil: ahí solo se lleva la vista.
+      if (campo && (campo as HTMLInputElement).type !== 'date') campo.focus({ preventScroll: true });
     });
   }
 
@@ -902,20 +975,38 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     return !!c && c.invalid && (this.intentado || (c.touched && c.dirty));
   }
 
-  /** Lo que falta, corto para que quepa en la barra junto al total. */
-  get textoFaltantes(): string {
-    const f = this.faltantes;
-    return f.length <= 2 ? `Falta: ${f.join(' y ')}` : `Faltan ${f.length} datos`;
-  }
-
-  /** Datos obligatorios que faltan, en palabras (para la barra). */
+  /** Datos obligatorios vacíos, en palabras (para la barra). */
   get faltantes(): string[] {
     const f: string[] = [];
-    if (this.cotizacionForm.get('clienteTelefono')?.invalid) f.push('teléfono');
-    if (this.cotizacionForm.get('lugarEvento')?.invalid) f.push('lugar');
-    if (this.cotizacionForm.get('fechaEvento')?.invalid) f.push('fecha');
+    const vacio = (n: string) => !!this.cotizacionForm.get(n)?.hasError('required');
+    if (vacio('clienteTelefono')) f.push('teléfono');
+    if (vacio('lugarEvento')) f.push('lugar');
+    if (vacio('fechaEvento')) f.push('fecha');
     if (this.items.length === 0) f.push('productos');
     return f;
+  }
+
+  /** Campos con un valor que no sirve (teléfono corto, fecha pasada, ítem sin precio…). */
+  get porCorregir(): number {
+    const f = this.cotizacionForm;
+    let n = 0;
+    for (const nombre of ['clienteTelefono', 'lugarEvento', 'fechaEvento', 'horasServicio', 'movilidad', 'descuento', 'notas']) {
+      const c = f.get(nombre)!;
+      if (c.invalid && !c.hasError('required')) n++;
+    }
+    if (f.hasError('descuentoMayor') && !f.get('descuento')!.invalid) n++;
+    n += this.items.controls.filter(it => it.invalid).length;
+    return n;
+  }
+
+  /** Resumen corto para la barra, junto al total; null si todo está bien. */
+  get resumenProblemas(): string | null {
+    const f = this.faltantes;
+    const r = this.porCorregir;
+    if (f.length === 0 && r === 0) return null;
+    if (r === 0) return f.length <= 2 ? `Falta: ${f.join(' y ')}` : `Faltan ${f.length} datos`;
+    if (f.length === 0) return r === 1 ? 'Corrige 1 dato en rojo' : `Corrige ${r} datos en rojo`;
+    return `Completa o corrige ${f.length + r} datos`;
   }
 
   /** Pegar «+51 987 654 321» desde WhatsApp deja solo los 9 dígitos. */
@@ -929,6 +1020,18 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     }
   }
 
+  /** Al escribir solo entran dígitos y separadores (espacio, +, -, paréntesis). */
+  onTelefonoInput(event: Event): void {
+    const campo = event.target as HTMLInputElement;
+    const limpio = campo.value.replace(/[^\d\s+\-()]/g, '');
+    if (limpio !== campo.value) {
+      const pos = (campo.selectionStart ?? limpio.length) - (campo.value.length - limpio.length);
+      this.cotizacionForm.get('clienteTelefono')!.setValue(limpio);
+      campo.value = limpio;
+      campo.setSelectionRange(Math.max(0, pos), Math.max(0, pos));
+    }
+  }
+
   /** Al salir del campo, «987 654 321» o «+51987654321» quedan como 9 dígitos. */
   onTelefonoBlur(): void {
     const c = this.cotizacionForm.get('clienteTelefono')!;
@@ -936,16 +1039,20 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     if (digitos.length === 9 && digitos !== c.value) c.setValue(digitos);
   }
 
-  /** Atajos de fecha: hoy, mañana y el próximo fin de semana. */
-  get atajosFecha(): { iso: string; label: string }[] {
+  /**
+   * Atajos de fecha: hoy, mañana y los dos siguientes días de fin de semana. Cada uno dice
+   * su fecha («Mañana · sáb 5»): si mañana es sábado, se ve que es sábado.
+   */
+  get atajosFecha(): { iso: string; label: string; sub: string }[] {
     const h = hoy();
+    const manana = sumarDias(h, 1);
     const lista = [
-      { iso: isoLocal(h), label: 'Hoy' },
-      { iso: isoLocal(sumarDias(h, 1)), label: 'Mañana' },
+      { iso: isoLocal(h), label: 'Hoy', sub: atajoDia(h).toLowerCase() },
+      { iso: isoLocal(manana), label: 'Mañana', sub: atajoDia(manana).toLowerCase() },
     ];
-    for (let i = 2; i <= 8 && lista.length < 4; i++) {
+    for (let i = 2; i <= 9 && lista.length < 4; i++) {
       const d = sumarDias(h, i);
-      if (d.getDay() === 6 || d.getDay() === 0) lista.push({ iso: isoLocal(d), label: atajoDia(d) });
+      if (d.getDay() === 6 || d.getDay() === 0) lista.push({ iso: isoLocal(d), label: atajoDia(d), sub: '' });
     }
     return lista;
   }
@@ -976,11 +1083,12 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     return fechaCorta(this.fechaElegida);
   }
 
+  /** − y + parten de las horas que se ven (las automáticas si el campo está vacío). */
   pasoHoras(delta: number): void {
     const c = this.cotizacionForm.get('horasServicio')!;
-    const actual = Number(c.value) || 0;
-    const sig = Math.min(24, Math.max(1, (actual || (delta > 0 ? 0 : 2)) + delta));
-    c.setValue(sig);
+    const actual = Math.round(Number(c.value)) || this.horasPorDefecto;
+    c.setValue(Math.min(24, Math.max(1, actual + delta)));
+    c.markAsDirty();
   }
 
   /** Escalas de un producto, de menor a mayor cantidad. */
@@ -1030,12 +1138,22 @@ export class CotizacionComponent implements OnInit, ConCambiosSinGuardar {
     return this.items.length + (this.movilidadEnTabla ? 1 : 0);
   }
 
+  /** Movilidad que cuenta en el total (una negativa o inválida aún no cuenta). */
   get movilidad(): number {
-    return +this.cotizacionForm.get('movilidad')?.value || 0;
+    const c = this.cotizacionForm.get('movilidad');
+    return c?.valid ? Math.max(0, +c.value || 0) : 0;
   }
 
+  /** Descuento que cuenta en el total: solo si es válido y cabe. */
   get descuento(): number {
-    return +this.cotizacionForm.get('descuento')?.value || 0;
+    const c = this.cotizacionForm.get('descuento');
+    if (!c?.valid || this.cotizacionForm.hasError('descuentoMayor')) return 0;
+    return Math.max(0, +c.value || 0);
+  }
+
+  /** Respeta «reducir movimiento» al desplazar la vista. */
+  private get movimiento(): ScrollBehavior {
+    return this.browser && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   }
 
   /** Productos del picker agrupados por categoría (con búsqueda, una sola lista). */

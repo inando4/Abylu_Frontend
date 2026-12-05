@@ -185,7 +185,7 @@ export class DetalleCotizacionComponent implements OnInit {
     return [
       { titulo: 'Creada', detalle: c.numeroCotizacion, estado: 'hecho' },
       enviada
-        ? { titulo: 'Enviada', detalle: 'La marcaste como enviada al cliente.', estado: 'hecho' }
+        ? { titulo: 'Enviada', detalle: c.estado === 'ENVIADA' ? 'La marcaste como enviada al cliente.' : 'El cliente la recibió.', estado: 'hecho' }
         : { titulo: 'Borrador', detalle: 'Aún no se la enviaste al cliente.', estado: 'actual' },
       respuesta,
       {

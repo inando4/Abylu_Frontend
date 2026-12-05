@@ -56,9 +56,12 @@ test.describe('Cotizacion - generacion de PDF', () => {
     // Objetivo: evitar que el usuario avance sin completar los datos minimos.
     await irACotizacion(page);
 
-    await page.getByRole('button', { name: 'Generar cotización' }).click();
+    await page.getByRole('button', { name: 'Generar PDF' }).click();
 
-    await expect(page.getByTestId('error-banner')).toContainText('Completa los campos obligatorios');
+    // Lo que falta se resume junto al total y cada campo dice qué le falta.
+    await expect(page.getByTestId('bar-resumen')).toHaveText('Faltan 4 datos');
+    await expect(page.getByText('Falta el teléfono del cliente')).toBeVisible();
+    await expect(page.getByTestId('falta-producto')).toBeVisible();
     await expect(page.getByTestId('confirm-dialog')).toBeHidden();
   });
 
@@ -68,7 +71,7 @@ test.describe('Cotizacion - generacion de PDF', () => {
     await llenarDatosObligatorios(page);
     await agregarPrimerProducto(page);
 
-    await page.getByRole('button', { name: 'Generar cotización' }).click();
+    await page.getByRole('button', { name: 'Generar PDF' }).click();
 
     const dialogo = page.getByTestId('confirm-dialog');
     await expect(dialogo).toBeVisible();
@@ -83,7 +86,7 @@ test.describe('Cotizacion - generacion de PDF', () => {
     await irACotizacion(page);
     await llenarDatosObligatorios(page);
     await agregarPrimerProducto(page);
-    await page.getByRole('button', { name: 'Generar cotización' }).click();
+    await page.getByRole('button', { name: 'Generar PDF' }).click();
 
     const downloadPromise = page.waitForEvent('download');
     await page.getByTestId('confirm-generate-pdf').click();
@@ -145,7 +148,7 @@ test.describe('Cotizacion - tope de filas del PDF (modo invitado)', () => {
     await expect(page.getByTestId('aviso-filas-pdf')).toHaveText(mensaje);
 
     // Con el aviso a la vista no deja generar (ni lo repite en la barra).
-    await page.getByRole('button', { name: 'Generar cotización' }).click();
+    await page.getByRole('button', { name: 'Generar PDF' }).click();
     await expect(page.getByTestId('confirm-dialog')).toBeHidden();
     await expect(page.getByTestId('aviso-filas-pdf')).toHaveText(mensaje);
 
@@ -163,7 +166,7 @@ test.describe('Cotizacion - tope de filas del PDF (modo invitado)', () => {
     await entrarComoInvitado(page);
     await llenarDatosObligatorios(page);
     await agregarPrimerProducto(page);
-    await page.getByRole('button', { name: 'Generar cotización' }).click();
+    await page.getByRole('button', { name: 'Generar PDF' }).click();
     await page.getByTestId('confirm-generate-pdf').click();
 
     await expect(page.getByTestId('error-banner')).toHaveText(motivo);
