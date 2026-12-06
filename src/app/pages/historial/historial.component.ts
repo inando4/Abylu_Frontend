@@ -1,4 +1,4 @@
-import { rescatarFoco } from '../../shared/ui/foco';
+import { rescatarFoco, vigilarFoco } from '../../shared/ui/foco';
 import { Component, ElementRef, OnDestroy, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -64,6 +64,9 @@ const TAM_BUSQUEDA = 1000;
   styleUrl: './historial.component.css'
 })
 export class HistorialComponent implements OnInit, OnDestroy {
+  /** Tras «Reintentar», el foco no se pierde cuando el botón desaparece. */
+  protected readonly vigilarFoco = vigilarFoco;
+
 
   private cotizacionService = inject(CotizacionService);
   private router = inject(Router);
@@ -132,8 +135,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
     this.subs.push(this.busqueda$.pipe(debounceTime(300), distinctUntilChanged()).subscribe(telefono => {
       const antes = !!this.telefonoBusqueda;
       this.telefonoBusqueda = telefono;
-      // Mientras se busca, el día elegido en la tira no acota (se busca en toda la agenda).
-      if (telefono) this.diaSeleccionado = null;
+      // El día elegido en la tira sigue acotando (igual que al elegirlo con la búsqueda escrita):
+      // la franja «Eventos del …» con «Ver todo» deja claro que la búsqueda va dentro de ese día.
       if (antes !== !!telefono) this.cargar();
       else this.recalcular();
     }));
@@ -302,6 +305,12 @@ export class HistorialComponent implements OnInit, OnDestroy {
 
   moverSemana(delta: number): void {
     this.semanaInicio = sumarDias(this.semanaInicio, delta * 7);
+    // Un día elegido que ya no está en la tira dejaría de verse pero seguiría filtrando.
+    const dia = parseFecha(this.diaSeleccionado);
+    if (dia) {
+      const n = diasEntre(this.semanaInicio, dia);
+      if (n < 0 || n >= 7) this.diaSeleccionado = null;
+    }
     this.recalcular();
   }
 
@@ -332,10 +341,10 @@ export class HistorialComponent implements OnInit, OnDestroy {
   get resumen(): string {
     if (this.cargando && this.cotizaciones.length === 0) return 'Cargando tu agenda…';
     if (this.error && this.cotizaciones.length === 0) return 'No se pudo cargar tu agenda';
-    if (this.telefonoBusqueda) {
-      const n = this.coincidentes.length;
+    if (this.telefonoBusqueda && this.textoBusqueda.trim()) {
+      const n = this.diaSeleccionado ? this.conteo.TODAS : this.coincidentes.length;
       const cuantas = n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`;
-      return `${cuantas} con «${this.textoBusqueda.trim()}»`;
+      return `${cuantas} con «${this.textoBusqueda.trim()}»${this.diaSeleccionado ? ' el ' + this.larga(this.diaSeleccionado) : ''}`;
     }
     if (this.diaSeleccionado) {
       // Con un día elegido, el subtítulo habla de ese día (igual que los contadores de los filtros).
@@ -381,14 +390,19 @@ export class HistorialComponent implements OnInit, OnDestroy {
       if (e.guardado !== isoLocal(hoy())) return;
       const semana = parseFecha(e.semana);
       if (semana) this.semanaInicio = inicioSemana(semana);
-      if (typeof e.dia === 'string' && parseFecha(e.dia) && !this.telefonoBusqueda) this.diaSeleccionado = e.dia;
+      if (typeof e.dia === 'string' && parseFecha(e.dia)) this.diaSeleccionado = e.dia;
     } catch { /* estado guardado ilegible: se ignora */ }
   }
 
   /** Resultado de buscar por teléfono, para lectores de pantalla (región aria-live fija). */
   get anuncioBusqueda(): string {
-    if (!this.telefonoBusqueda || this.cargando) return '';
+    // Al vaciar el buscador, la búsqueda anterior sigue aplicada unos ms (debounce): no se
+    // anuncia «Ningún teléfono contiene «»».
+    if (!this.telefonoBusqueda || !this.textoBusqueda.trim() || this.cargando) return '';
     const n = this.conteo.TODAS;
+    if (this.diaSeleccionado) {
+      return `${n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`} con «${this.textoBusqueda}» el ${this.larga(this.diaSeleccionado)}.`;
+    }
     return n > 0
       ? `${n} ${n === 1 ? 'cotización' : 'cotizaciones'} con «${this.textoBusqueda}»`
       : `Ningún teléfono contiene «${this.textoBusqueda}».`;

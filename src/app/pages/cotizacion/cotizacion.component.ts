@@ -1,4 +1,4 @@
-import { rescatarFoco } from '../../shared/ui/foco';
+import { rescatarFoco, vigilarFoco } from '../../shared/ui/foco';
 import { Title } from '@angular/platform-browser';
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, PLATFORM_ID, inject, OnDestroy } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
@@ -103,6 +103,9 @@ function subtotalValido(items: AbstractControl[]): number {
   styleUrl: './cotizacion.component.css'
 })
 export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuardar {
+  /** Tras «Reintentar», el foco no se pierde cuando el botón desaparece. */
+  protected readonly vigilarFoco = vigilarFoco;
+
 
   private fb = inject(FormBuilder);
   private productoService = inject(ProductoService);
@@ -305,7 +308,14 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const telefono = q.get('telefono');
 
     // Lo que quedó a medias (p. ej. se cortó la conversación) se recupera al volver.
-    if (!this.route.snapshot.paramMap.get('id') && !fecha && !telefono) this.restaurarBorradorLocal();
+    const sinId = !this.route.snapshot.paramMap.get('id');
+    if (sinId && !fecha && !telefono) this.restaurarBorradorLocal();
+    // Un atajo («Otra para este cliente», «Cotizar para este día») con algo a medias: se
+    // pregunta antes de pisarlo (el autoguardado lo reemplazaba sin aviso).
+    else if (sinId && this.leerBorradorLocal()) {
+      this.autoguardadoEnPausa = true;
+      setTimeout(() => this.preguntarPorBorrador(telefono));
+    }
     const auto = this.cotizacionForm.valueChanges.pipe(debounceTime(400))
       .subscribe(() => this.guardarBorradorLocal());
     // Lo anunciado («Corrige 1 dato en rojo») ya se leyó: al seguir editando no queda un texto
@@ -324,7 +334,10 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     if (idParam) {
       const id = Number(idParam);
       if (!Number.isInteger(id) || id <= 0) {
-        this.router.navigate(['/historial']);
+        // Igual que cualquier URL inexistente: se dice por qué se llega a la agenda.
+        // El aviso sale al llegar: creado antes, el cambio de pantalla lo cerraría.
+        this.router.navigate(['/historial'], { replaceUrl: true })
+          .then(() => this.toast.mostrar('Esa página no existe: te llevamos a la agenda.', 'info', 4000));
         return;
       }
       this.cargarCotizacionParaEditar(id);
@@ -337,6 +350,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
    */
   /** La cotización a editar no cargó: en su lugar se ofrece reintentar (nunca crear otra). */
   errorCargaEdicion = false;
+  /** El fallo al abrir la cotización fue de red (no respondió el servidor). */
+  cargaSinRed = false;
   /** Id de la URL de edición (existe aunque la cotización todavía no haya llegado). */
   idRuta: number | null = null;
 
@@ -352,7 +367,10 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     forkJoin([this.cotizacionService.buscarPorId(id), this.escalasListas.pipe(take(1)), this.catalogoListo.pipe(take(1))]).subscribe({
       next: ([cotizacion]) => {
         if (cotizacion.estado === 'ACEPTADA' || cotizacion.estado === 'RECHAZADA') {
-          this.router.navigate(['/historial', id]);
+          // Se llega por un enlace o la URL: se explica por qué no se abre el formulario.
+          const estado = cotizacion.estado === 'ACEPTADA' ? 'aceptadas' : 'rechazadas';
+          this.router.navigate(['/historial', id], { replaceUrl: true })
+            .then(() => this.toast.mostrar(`${cotizacion.numeroCotizacion} ya no se puede editar: las cotizaciones ${estado} quedan como están.`, 'info', 5000));
           return;
         }
         // Guarda: si el backend aún no expone productoId en DetalleResponse,
@@ -366,8 +384,9 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
         this.precargarFormulario(cotizacion);
         this.cargando = false;
       },
-      error: () => {
+      error: (e) => {
         this.errorCargaEdicion = true;
+        this.cargaSinRed = e?.status === 0;
         this.titulo.setTitle('No se pudo abrir la cotización · Abylu');
         this.cargando = false;
       }
@@ -497,6 +516,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
         this.errorCatalogo = false;
         this.cargandoCatalogo = false;
         this.catalogoCargado = true;
+        this.reubicarPorNombre();
         this.catalogoListo.next();
         // Productos desactivados en la cotización: ahora se pueden detectar (y bloquear el guardado).
         this.items.controls.forEach(c => c.updateValueAndValidity({ emitEvent: false }));
@@ -529,6 +549,22 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     if (!this.cargandoEscalas) this.cargarEscalas();
   }
 
+  /**
+   * Lo recuperado del dispositivo puede apuntar a productos que cambiaron de id (el invitado
+   * vuelve a sembrar su catálogo cada vez que entra): se reubican por su nombre. Solo en una
+   * cotización nueva; en edición, un id que falta es un producto que de verdad se desactivó.
+   */
+  private reubicarPorNombre(): void {
+    if (this.modoEdicion) return;
+    for (const g of this.items.controls) {
+      const id = g.get('productoId')?.value;
+      if (g.get('esPersonalizado')?.value || id == null || this.productos.some(p => p.id === +id)) continue;
+      const nombre = paraBuscar(g.get('nombreProducto')?.value);
+      const igual = this.productos.find(p => paraBuscar(p.nombre) === nombre);
+      if (igual) g.patchValue({ productoId: igual.id }, { emitEvent: false });
+    }
+  }
+
   /** Producto del catálogo que ya no está activo (se desactivó después de cotizarlo). */
   private esInactivo(productoId: unknown): boolean {
     return productoId != null && this.catalogoCargado && !this.productos.some(p => p.id === +productoId);
@@ -544,12 +580,18 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const importe = centimos(Math.max(0, +v.subtotalItem || 0));
     const unitario = Math.round(importe / cantidad * 10000) / 10000;
     const fijo = Math.abs(centimos(cantidad * unitario) - importe) > 0.004 ? importe : null;
+    // Las horas automáticas solo cuentan productos del catálogo: si este las subía a 4, se
+    // fijan, para que el cambio no las baje sin avisar.
+    const horasAntes = this.horasAutomaticas ? this.horasPorDefecto : null;
     this.items.setControl(index, this.grupoItem({
       esPersonalizado: true, productoId: null, esIlimitado: false, precioManual: true,
       descripcionManual: v.nombreProducto, nombreProducto: v.nombreProducto,
       cantidad, precioUnitarioManual: unitario, precioUnitarioVista: unitario,
       subtotalItem: importe, subtotalFijo: fijo,
     }));
+    if (horasAntes !== null && this.horasPorDefecto !== horasAntes) {
+      this.cotizacionForm.patchValue({ horasServicio: horasAntes });
+    }
     this.cotizacionForm.markAsDirty();
     this.anunciar(`«${v.nombreProducto}» ahora es un producto a medida, con el mismo importe.`);
   }
@@ -927,6 +969,21 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     this.confirmOpen = true;
   }
 
+  /**
+   * El nombre tiene una palabra larga («personalizada»): pide su propia fila para que, en
+   * pantallas estrechas, el importe baje de línea en vez de partir la palabra por la mitad.
+   */
+  palabraLarga(item: AbstractControl): boolean {
+    const v = item.get('esPersonalizado')?.value ? item.get('descripcionManual')?.value : item.get('nombreProducto')?.value;
+    return String(v ?? '').split(/\s+/).some(w => w.length >= 11);
+  }
+
+  /** Lleva la vista al aviso de lo que no cabe en el PDF (está con los productos, arriba). */
+  irAlAvisoFilas(): void {
+    this.host.querySelector<HTMLElement>('[data-testid="aviso-filas-pdf"]')
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
   /** Validación compartida entre «Generar PDF» y «Guardar borrador». */
   private validarFormulario(): boolean {
     this.avisarExcesoFilas = false;
@@ -937,10 +994,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       // El texto lo calcula el getter: el aviso se va solo en cuanto la cotización vuelve a caber.
       this.error = '';
       this.avisarExcesoFilas = true;
-      if (this.browser) {
-        setTimeout(() => this.host.querySelector<HTMLElement>('[data-testid="aviso-filas-pdf"]')
-          ?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
-      }
+      if (this.browser) setTimeout(() => this.irAlAvisoFilas());
       return false;
     }
 
@@ -1006,7 +1060,9 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   errorItem(item: AbstractControl): string | null {
     if (item.valid) return null;
     if (item.hasError('inactivo')) {
-      return 'Ya no está en tu catálogo (lo desactivaste): pásalo a medida o quítalo para poder guardar';
+      return this.modoEdicion
+        ? 'Ya no está en tu catálogo (lo desactivaste): pásalo a medida o quítalo para poder guardar'
+        : 'Ya no está en tu catálogo: pásalo a medida o quítalo para poder guardar';
     }
     // Cada campo se juzga cuando ya se tocó: escribir la descripción no regaña por el precio.
     const ver = (n: string) => { const c = item.get(n); return !!c && c.invalid && (this.intentado || c.touched || c.dirty); };
@@ -1074,7 +1130,6 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
         this.error = this.mensajeDeError(err, 'No se pudo guardar. Inténtalo de nuevo; lo que escribiste sigue aquí.');
         this.guardandoBorrador = false;
         rescatarFoco('[data-testid="guardar-borrador"]');
-        console.error('Error:', err);
       }
     });
   }
@@ -1129,7 +1184,6 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
           : 'No se pudo guardar la cotización. Inténtalo de nuevo; lo que escribiste sigue aquí.');
         this.cargando = false;
         rescatarFoco('[data-testid="generar-pdf"]');
-        console.error('Error:', err);
       }
     });
   }
@@ -1561,8 +1615,48 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     return `abylu_compositor_${this.auth.usuario() ?? 'anon'}`;
   }
 
+  /** Mientras se pregunta qué hacer con lo que había a medias, no se pisa. */
+  private autoguardadoEnPausa = false;
+
+  /** Lo guardado a medias en el dispositivo (null si no hay o caducó). */
+  private leerBorradorLocal(): { v: CotizacionFormValue & { items: Record<string, unknown>[] } } | null {
+    if (!this.browser) return null;
+    try {
+      const raw = localStorage.getItem(this.claveLocal);
+      if (!raw) return null;
+      const d = JSON.parse(raw) as { t: number; v: CotizacionFormValue & { items: Record<string, unknown>[] } };
+      return d?.v && Date.now() - d.t <= 3 * 86_400_000 ? d : null;
+    } catch { return null; }
+  }
+
+  private async preguntarPorBorrador(telefono: string | null): Promise<void> {
+    const previo = this.leerBorradorLocal()!.v;
+    const n = previo.items?.length ?? 0;
+    const tel = previo.clienteTelefono ? telefonoLegible(String(previo.clienteTelefono)) : '';
+    const que = [tel ? `para el ${tel}` : '', n ? `con ${n} ${n === 1 ? 'producto' : 'productos'}` : ''].filter(Boolean).join(' ');
+    const nueva = await this.confirm.pedir({
+      titulo: 'Tienes una cotización a medias',
+      texto: `Si empiezas otra${telefono ? ` para el ${telefonoLegible(telefono)}` : ''}, se descarta la que tenías a medias${que ? ` (${que})` : ''}.`,
+      confirmar: 'Empezar la nueva',
+      cancelar: 'Seguir con la que tenía',
+      tono: 'aviso',
+    });
+    if (!nueva) {
+      this.items.clear();
+      this.cotizacionForm.reset({
+        clienteTelefono: '', lugarEvento: '', tipoEvento: '', fechaEvento: '',
+        notas: '', descuento: null, movilidad: null, horasServicio: '',
+      });
+      this.restaurarBorradorLocal();
+      // Sin el atajo en la URL: recargar no vuelve a preguntar.
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    }
+    this.autoguardadoEnPausa = false;
+    if (nueva) this.guardarBorradorLocal();
+  }
+
   private guardarBorradorLocal(): void {
-    if (!this.browser || this.modoEdicion) return;
+    if (!this.browser || this.modoEdicion || this.autoguardadoEnPausa) return;
     const v = this.cotizacionForm.getRawValue();
     const vacio = !v.clienteTelefono && !v.lugarEvento && !v.fechaEvento && this.items.length === 0;
     try {

@@ -1,4 +1,4 @@
-import { rescatarFoco } from '../../shared/ui/foco';
+import { rescatarFoco, vigilarFoco } from '../../shared/ui/foco';
 import { Component, ElementRef, OnInit, PLATFORM_ID, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import {
@@ -64,6 +64,9 @@ function cantidadesUnicas(control: AbstractControl): ValidationErrors | null {
   styleUrl: './productos.component.css'
 })
 export class ProductosComponent implements OnInit {
+  /** Tras «Reintentar», el foco no se pierde cuando el botón desaparece. */
+  protected readonly vigilarFoco = vigilarFoco;
+
 
   private productoService = inject(ProductoService);
   private fb = inject(FormBuilder);
@@ -269,6 +272,7 @@ export class ProductosComponent implements OnInit {
     });
     this.escalasApartadas = null;
     this.precioApartado = null;
+    this.intentoGuardar = false;
     this.sheetOpen = true;
   }
 
@@ -289,14 +293,16 @@ export class ProductosComponent implements OnInit {
     }
     this.escalasApartadas = null;
     this.precioApartado = null;
+    this.intentoGuardar = false;
     this.sheetOpen = true;
   }
 
   /** Ya hay otro producto (activo o desactivado) con ese nombre: se confundirían en la lista. */
   private nombreUnico(c: AbstractControl): ValidationErrors | null {
-    const nombre = String((c as FormControl<string>).value ?? '').trim().toLowerCase();
+    // Mismo criterio que la búsqueda: sin tildes, mayúsculas ni espacios de más («Canchita Démo»).
+    const nombre = paraBuscar(String((c as FormControl<string>).value ?? ''));
     if (!nombre) return null;
-    const choca = this.productos.some(p => p.id !== this.editando?.id && p.nombre.trim().toLowerCase() === nombre);
+    const choca = this.productos.some(p => p.id !== this.editando?.id && paraBuscar(p.nombre) === nombre);
     return choca ? { duplicado: true } : null;
   }
 
@@ -339,10 +345,16 @@ export class ProductosComponent implements OnInit {
     });
   }
 
-  /** Error de una celda de escala, visible tras tocarla o intentar guardar. */
+  /** Se pulsó Crear/Guardar con el formulario mal: desde ahí se marcan también las escalas vacías. */
+  private intentoGuardar = false;
+
+  /**
+   * Error de una celda de escala: al escribir algo inválido o tras intentar guardar. Una escala
+   * recién añadida y aún vacía no se marca solo por pasar de largo (al pulsar «Añadir escala» otra vez).
+   */
   verErrorEscala(i: number, campo: 'cantidad' | 'precioTotal'): boolean {
     const c = this.escalas.at(i)?.get(campo);
-    return !!c && c.invalid && (c.touched || c.dirty);
+    return !!c && c.invalid && (c.dirty || this.intentoGuardar);
   }
 
   /** Resumen de lo que está mal en las escalas (vacías, 0, negativas, decimales de más). */
@@ -354,6 +366,23 @@ export class ProductosComponent implements OnInit {
     const decimales = filas.some(({ g }) => g.get('precioTotal')?.hasError('decimales'));
     return `Revisa ${filas.length === 1 ? 'la escala' : 'las escalas'} ${nums}: la cantidad va de 1 en adelante, sin decimales, `
       + `y el precio debe ser mayor a 0${decimales ? ' con como máximo 2 decimales' : ''}.`;
+  }
+
+  /**
+   * Aviso (no bloquea): una escala de más cantidad cuesta menos que otra de menos cantidad
+   * («50 → S/ 600, 100 → S/ 500»). Suele ser un error al teclear, pero puede ser a propósito.
+   */
+  get avisoEscalas(): string | null {
+    const filas = this.escalas.controls
+      .map(g => ({ c: +g.get('cantidad')?.value, p: +g.get('precioTotal')?.value }))
+      .filter(f => f.c >= 1 && f.p > 0)
+      .sort((a, b) => a.c - b.c);
+    for (let i = 1; i < filas.length; i++) {
+      if (filas[i].p < filas[i - 1].p) {
+        return `Ojo: ${filas[i].c} unidades cuestan menos que ${filas[i - 1].c}. Revisa si el precio es correcto.`;
+      }
+    }
+    return null;
   }
 
   /** «S/ 355» o «S/ 355.50»: sin decimales si es entero, si no siempre dos. */
@@ -387,6 +416,7 @@ export class ProductosComponent implements OnInit {
   guardar(): void {
     if (this.guardando) return;
     if (this.form.invalid) {
+      this.intentoGuardar = true;
       this.form.markAllAsTouched();
       // Que se vea qué falta: el primer campo marcado recibe el foco.
       if (this.browser) {

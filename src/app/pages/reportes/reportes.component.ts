@@ -1,3 +1,4 @@
+import { vigilarFoco } from '../../shared/ui/foco';
 import { Component, DestroyRef, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
@@ -46,6 +47,9 @@ const BASE_Y = 92;
   styleUrl: './reportes.component.css'
 })
 export class ReportesComponent implements OnInit {
+  /** Tras «Reintentar», el foco no se pierde cuando el botón desaparece. */
+  protected readonly vigilarFoco = vigilarFoco;
+
 
   private analiticaService = inject(AnaliticaService);
   private router = inject(Router);

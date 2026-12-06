@@ -87,7 +87,7 @@
   @if (error) {
     <div class="error-banner" data-testid="reportes-error" role="alert">
       {{ error }}
-      <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar()">Reintentar</button>
+      <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar(); vigilarFoco($event.currentTarget)">Reintentar</button>
     </div>
   }
 
@@ -225,7 +225,7 @@
               @if (resumen.ticketPromedio !== null) { <span class="cur">S/</span>{{ resumen.ticketPromedio | number:'1.0-0' }} } @else { — }
             </span>
             @if (comparado) {
-              <span class="hcard-sub">@if (comparado.deltaTicket !== null) {<span class="delta-sm" [class]="'delta-sm ' + claseDelta(comparado.deltaTicket)">{{ formatearDelta(comparado.deltaTicket) }}</span> {{ etiquetaComparacion }}} @else {Sin eventos para comparar}</span>
+              <span class="hcard-sub">@if (comparado.deltaTicket !== null) {<span class="delta-sm" [class]="'delta-sm ' + claseDelta(comparado.deltaTicket)">{{ formatearDelta(comparado.deltaTicket) }}</span> {{ etiquetaComparacion }}} @else {Sin eventos {{ etiquetaComparacion.replace('vs ', 'en ') }} para comparar}</span>
             }
           </ng-template>
           <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->

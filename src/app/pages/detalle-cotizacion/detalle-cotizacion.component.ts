@@ -1,4 +1,4 @@
-import { rescatarFoco } from '../../shared/ui/foco';
+import { rescatarFoco, vigilarFoco } from '../../shared/ui/foco';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Title } from '@angular/platform-browser';
@@ -35,6 +35,9 @@ interface Paso {
   styleUrl: './detalle-cotizacion.component.css'
 })
 export class DetalleCotizacionComponent implements OnInit {
+  /** Tras «Reintentar», el foco no se pierde cuando el botón desaparece. */
+  protected readonly vigilarFoco = vigilarFoco;
+
 
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -52,7 +55,10 @@ export class DetalleCotizacionComponent implements OnInit {
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     if (!Number.isInteger(id) || id <= 0) {
-      this.router.navigate(['/historial']);
+      // Igual que cualquier URL inexistente: se dice por qué se llega a la agenda.
+      // El aviso sale al llegar: creado antes, el cambio de pantalla lo cerraría.
+      this.router.navigate(['/historial'], { replaceUrl: true })
+        .then(() => this.toast.mostrar('Esa página no existe: te llevamos a la agenda.', 'info', 4000));
       return;
     }
     this.cargarCotizacion(id);
@@ -60,6 +66,8 @@ export class DetalleCotizacionComponent implements OnInit {
 
   /** Por qué no se pudo abrir la cotización (para el estado vacío). */
   noCargo: 'no-existe' | 'fallo' | null = null;
+  /** El fallo al abrir fue de red: se dice así, en vez de «puede que no exista». */
+  cargaSinRed = false;
 
   reintentarCarga(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -79,6 +87,7 @@ export class DetalleCotizacionComponent implements OnInit {
       },
       error: (e) => {
         this.noCargo = e?.status === 404 ? 'no-existe' : 'fallo';
+        this.cargaSinRed = e?.status === 0;
         this.titulo.setTitle(`${this.noCargo === 'no-existe' ? 'Cotización no encontrada' : 'No se pudo abrir la cotización'} · Abylu`);
         this.error = 'No se pudo cargar la cotización.';
         this.cargando = false;

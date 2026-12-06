@@ -7,6 +7,7 @@ import { ShellComponent } from './components/shell/shell.component';
 import { ToastHostComponent } from './shared/ui/toast-host.component';
 import { ConfirmHostComponent } from './shared/ui/confirm-host.component';
 import { ToastService } from './shared/ui/toast.service';
+import { instalarComaDecimal } from './shared/ui/coma-decimal';
 
 /** Rutas sin estructura de app (pantallas públicas). */
 const SIN_SHELL = ['/', '/login'];
@@ -30,6 +31,7 @@ export class AppComponent {
 
   constructor() {
     if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
+    instalarComaDecimal();
     // Scroll arriba: cada pantalla nueva arranca arriba (como en iOS). Solo con un cambio
     // real de pantalla (NavigationEnd). Abrir y cerrar un sheet usa entradas del historial
     // con la misma URL: el router las ignora (NavigationSkipped) y la página no se mueve.

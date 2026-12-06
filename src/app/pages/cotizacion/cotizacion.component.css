@@ -173,11 +173,14 @@
 }
 .it.is-custom .it-ava { background: var(--peach-soft); color: var(--coral-ink); box-shadow: inset 0 0 0 0.5px rgba(158, 66, 32, 0.12); }
 .it-body { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
-.it-top { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-.it-name { flex: 1; min-width: 0; padding-top: 2px; font-size: 1rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.012em; overflow-wrap: anywhere; }
+/* El nombre se queda con un ancho mínimo legible (crece con la letra): si importe y × no caben
+   al lado, bajan juntos de línea en vez de partir el nombre por la mitad de una palabra. */
+.it-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 10px; min-width: 0; }
+.it-fin { display: flex; flex: none; align-items: flex-start; gap: 10px; margin-left: auto; }
+.it-name { flex: 1 1 7rem; min-width: 0; padding-top: 2px; font-size: 1rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.012em; overflow-wrap: break-word; }
 .it-sub { flex-shrink: 0; margin-left: auto; padding-top: 2px; font-size: 1rem; font-weight: 600; letter-spacing: -0.012em; white-space: nowrap; }
 .it-name-input {
-  flex: 1;
+  flex: 1 1 7rem;
   margin-top: -3px;
   min-width: 0;
   padding: 6px 10px;
@@ -489,7 +492,9 @@
    crecen con su texto en vez de juntarse. */
 .doc-table {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(46px, auto) minmax(78px, auto);
+  /* La primera columna nunca es más estrecha que su palabra más larga («PRODUCTO», «Canchita»):
+     con letra grande no se pisa con «Cant.» ni parte los nombres. */
+  grid-template-columns: minmax(min-content, 1fr) minmax(46px, auto) minmax(78px, auto);
   border-radius: 8px;
   box-shadow: inset 0 0 0 1px var(--separator);
   overflow: hidden;
@@ -512,7 +517,7 @@
   text-transform: uppercase;
 }
 .doc-tr .r { text-align: right; }
-.doc-name { overflow-wrap: anywhere; }
+.doc-name { overflow-wrap: break-word; }
 .doc-empty { display: block; padding: 18px 12px; text-align: center; color: var(--ink-3); }
 .doc-totals { display: flex; flex-direction: column; gap: 4px; width: min(250px, 100%); margin: 12px 0 0 auto; }
 .doc-totals > div { display: flex; justify-content: space-between; gap: 12px; }
@@ -625,9 +630,8 @@ textarea.it-name-input { resize: none; overflow: hidden; field-sizing: content; 
 .add-row:disabled { opacity: 0.45; cursor: not-allowed; }
 .esc:disabled { opacity: 0.45; }
 
-/* Importes largos (5 cifras o más): la descripción conserva un ancho legible y el importe
-   baja de línea. Con importes normales todo va en una fila (la × nunca queda sola abajo). */
-.it-top.is-largo { flex-wrap: wrap; }
+/* Importes largos (5 cifras o más) o palabras largas: la descripción pide más ancho y el
+   importe (con la ×) baja de línea antes. */
 .it-top.is-largo .it-name,
 .it-top.is-largo .it-name-input { flex: 1 1 9rem; }
 /* Letra grande (o barra estrecha): el total va en su propia fila y los botones debajo, cada

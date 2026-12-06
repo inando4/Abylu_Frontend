@@ -61,7 +61,7 @@
   @if (error) {
     <div class="error-banner" role="alert">
       {{ error }}
-      <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar()">Reintentar</button>
+      <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar(); vigilarFoco($event.currentTarget)">Reintentar</button>
     </div>
   }
 
@@ -366,6 +366,8 @@
               }
               @if (escalas.hasError('cantidadesDuplicadas')) {
                 <div class="form-error">Hay dos escalas con la misma cantidad.</div>
+              } @else if (!errorEscalas && avisoEscalas) {
+                <p class="group-note escala-aviso" role="status" data-testid="aviso-escalas">{{ avisoEscalas }}</p>
               }
             </section>
           }

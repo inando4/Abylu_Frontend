@@ -3,13 +3,13 @@
             [volverLabel]="modoEdicion ? 'Detalle' : 'Agenda'"
             [soloMovil]="!modoEdicion">
   @if (!esDesktop) {
-    <button navTrail type="button" class="nav-btn" (click)="previewAbierta = true">
+    <button navTrail type="button" class="nav-btn" aria-label="Vista previa" (click)="previewAbierta = true">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"/>
         <path d="M14 3v5h5M9 13h6M9 17h4"/>
       </svg>
-      Vista previa
+      <span class="nav-btn-lbl">Vista previa</span>
     </button>
   }
 </app-header>
@@ -78,9 +78,9 @@
     <div class="group no-cargo" role="alert" data-testid="error-carga-edicion">
       <div class="empty">
         <h1 class="empty-title">No se pudo abrir la cotización para editarla</h1>
-        <span class="empty-sub">Puede que no exista o que se haya cortado la conexión. No se creará ninguna cotización nueva.</span>
+        <span class="empty-sub">{{ cargaSinRed ? 'No hay conexión: revisa tu red y vuelve a intentarlo.' : 'Puede que ya no exista o que el servidor haya fallado.' }} No se creará ninguna cotización nueva.</span>
         <div class="no-cargo-acc">
-          <button type="button" class="btn btn-tinted btn-sm" (click)="reintentarCargaEdicion()">Reintentar</button>
+          <button type="button" class="btn btn-tinted btn-sm" (click)="reintentarCargaEdicion(); vigilarFoco($event.currentTarget)">Reintentar</button>
           <a routerLink="/historial" class="btn btn-gray btn-sm">Ir a la agenda</a>
         </div>
       </div>
@@ -207,7 +207,7 @@
               </label>
             </div>
             @if (invalido('fechaEvento')) {
-              <span class="crow-err" id="err-fecha" data-error>{{ errorFecha }}</span>
+              <span class="crow-err" id="err-fecha" data-error=".date-chips button.dchip">{{ errorFecha }}</span>
             }
           </div>
         </div>
@@ -229,6 +229,7 @@
               <input id="cot-horas" type="number" inputmode="numeric"
                      data-testid="horas-servicio" formControlName="horasServicio"
                      min="1" max="24" [placeholder]="horasPorDefecto"
+                     [attr.aria-valuetext]="horasAutomaticas ? horasPorDefecto + ' horas, automático' : null"
                      [attr.aria-invalid]="invalido('horasServicio')"
                      [attr.aria-describedby]="invalido('horasServicio') ? 'err-horas' : (horasAutomaticas ? 'hint-horas' : null)" />
               <span class="unit" aria-hidden="true">h</span>
@@ -297,7 +298,7 @@
             </span>
 
             <div class="it-body">
-              <div class="it-top" [class.is-largo]="(importeFila(item) ?? 0) >= 10000">
+              <div class="it-top" [class.is-largo]="(importeFila(item) ?? 0) >= 10000 || palabraLarga(item)">
                 @if (item.get('esPersonalizado')?.value) {
                   <textarea class="it-name-input" rows="1"
                             formControlName="descripcionManual"
@@ -310,14 +311,17 @@
                 } @else {
                   <span class="it-name">{{ item.get('nombreProducto')?.value }}</span>
                 }
-                <span class="it-sub num">@if (importeFila(item) === null) {—} @else {<span class="cur">S/</span>{{ importeFila(item) | number:'1.2-2' }}}</span>
-                <button type="button" class="it-del"
-                        (click)="$event.detail > 1 || eliminarItem(i)"
-                        [attr.aria-label]="'Eliminar ' + nombreItem(item)">
-                  <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
-                    <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
-                  </svg>
-                </button>
+                <!-- Importe y × van juntos: si no caben junto al nombre, bajan de línea los dos. -->
+                <span class="it-fin">
+                  <span class="it-sub num">@if (importeFila(item) === null) {—} @else {<span class="cur">S/</span>{{ importeFila(item) | number:'1.2-2' }}}</span>
+                  <button type="button" class="it-del"
+                          (click)="$event.detail > 1 || eliminarItem(i)"
+                          [attr.aria-label]="'Eliminar ' + nombreItem(item)">
+                    <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
+                      <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                    </svg>
+                  </button>
+                </span>
               </div>
 
               @if (item.get('esIlimitado')?.value) {
@@ -458,8 +462,8 @@
 
       @if (errorEscalas) {
         <div class="warn-banner" role="alert" data-testid="error-escalas">
-          No se pudieron cargar los precios por cantidad: los productos con escalas salen sin precio.
-          <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="reintentarEscalas()" [disabled]="cargandoEscalas">
+          No se pudieron cargar los precios por cantidad: {{ modoEdicion ? 'los productos guardados conservan su precio; los que agregues salen sin precio.' : 'los productos con escalas salen sin precio.' }}
+          <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="reintentarEscalas(); vigilarFoco($event.currentTarget, '.add-row')" [disabled]="cargandoEscalas">
             {{ cargandoEscalas ? 'Cargando…' : 'Reintentar' }}
           </button>
         </div>
@@ -478,7 +482,7 @@
           } @else {
             {{ filasPdf }} de {{ maxFilasPdf }} líneas · caben {{ maxFilasPdf - filasPdf }} más
           }
-          @if (movilidadEnTabla) { (con descuento, la movilidad usa una) }
+          @if (movilidadEnTabla) { (con descuento, la movilidad cuenta como una) }
         </p>
       }
     </section>
@@ -516,7 +520,13 @@
       @if (verErrorAjuste('descuento')) {
         <p class="field-err ajuste-err" id="err-descuento" data-error="#cot-descuento">{{ errorDescuento }}</p>
       }
-      <p class="group-note">@if (!verErrorAjuste('descuento')) {El descuento va en soles enteros, hasta S/ 1,000. }Con descuento, la movilidad usa una de las 8 líneas.</p>
+      @if (mensajeExcesoFilas && movilidadEnTabla) {
+        <p class="field-err ajuste-err" data-testid="aviso-filas-ajustes">
+          Con descuento, la movilidad sale en el PDF como un producto más y ya no cabe ({{ filasPdf }} de {{ maxFilasPdf }}).
+          Quita un producto o el descuento.
+        </p>
+      }
+      <p class="group-note">@if (!verErrorAjuste('descuento')) {El descuento va en soles enteros, hasta S/ 1,000. }Con descuento, la movilidad sale en el PDF como un producto más (cuenta dentro de los {{ maxFilasPdf }}).</p>
     </section>
 
     <!-- ══════════ Notas ══════════ -->
@@ -572,7 +582,10 @@
         </button>
 
         <div class="bar-total">
-          @if (resumenProblemas && intentado) {
+          @if (mensajeExcesoFilas) {
+            <button type="button" class="bar-total-lbl is-hint is-link" data-testid="bar-resumen"
+                    (click)="irAlAvisoFilas()" aria-label="No cabe en el PDF. Ver qué quitar">No cabe en el PDF</button>
+          } @else if (resumenProblemas && intentado) {
             <button type="button" class="bar-total-lbl is-hint is-link" data-testid="bar-resumen"
                     (click)="irAlPrimerError()" [attr.aria-label]="resumenProblemas + '. Ir al primero'">{{ resumenProblemas }}</button>
           } @else if (resumenFaltantes && cotizacionForm.dirty) {
@@ -727,7 +740,7 @@
               <span class="empty-title" role="status">{{ cargandoCatalogo ? 'Cargando el catálogo…' : 'No se pudo cargar el catálogo' }}</span>
               @if (!cargandoCatalogo) {
                 <span class="empty-sub">Revisa tu conexión. Mientras tanto puedes agregar un producto a medida.</span>
-                <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="reintentarCatalogo()">Reintentar</button>
+                <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="reintentarCatalogo(); vigilarFoco($event.currentTarget, '[data-testid=&quot;picker-search&quot;]', '.sheet-layer [role=dialog]')">Reintentar</button>
               }
             } @else if (desactivadosBuscados.length > 0) {
               <span class="empty-title" data-testid="picker-desactivado">«{{ desactivadosBuscados[0].nombre }}» está desactivado</span>

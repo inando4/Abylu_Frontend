@@ -240,11 +240,11 @@
         <span class="empty-sub">
           {{ noCargo === 'no-existe'
               ? 'Puede que el enlace esté mal escrito. Búscala en tu agenda.'
-              : 'Puede que no exista o que se haya cortado la conexión.' }}
+              : cargaSinRed ? 'No hay conexión: revisa tu red y vuelve a intentarlo.' : 'Puede que ya no exista o que el servidor haya fallado.' }}
         </span>
         <div class="no-cargo-acc">
           @if (noCargo === 'fallo') {
-            <button type="button" class="btn btn-tinted btn-sm" (click)="reintentarCarga()">Reintentar</button>
+            <button type="button" class="btn btn-tinted btn-sm" (click)="reintentarCarga(); vigilarFoco($event.currentTarget)">Reintentar</button>
           }
           <a routerLink="/historial" class="btn btn-gray btn-sm">Ir a la agenda</a>
         </div>

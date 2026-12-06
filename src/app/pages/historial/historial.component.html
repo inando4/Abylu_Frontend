@@ -154,7 +154,7 @@
     @if (error) {
       <div class="error-banner" role="alert">
         {{ error }}
-        <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar()">Reintentar</button>
+        <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar(); vigilarFoco($event.currentTarget)">Reintentar</button>
       </div>
     }
 
@@ -292,7 +292,11 @@
                 <path d="M3.5 10h17M8 3v4M16 3v4"/>
               </svg>
             </span>
-            @if (diaSeleccionado && filtro !== 'TODAS') {
+            @if (diaSeleccionado && telefonoBusqueda && conteo.TODAS === 0) {
+              <span class="empty-title">Ninguna con «{{ textoBusqueda }}» ese día</span>
+              <span class="empty-sub">La búsqueda va dentro del día elegido. Quítalo para buscar en toda la agenda.</span>
+              <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="elegirDia(diaSeleccionado)">Buscar en toda la agenda</button>
+            } @else if (diaSeleccionado && filtro !== 'TODAS') {
               <span class="empty-title">Ninguna en {{ filtroEnTexto }} ese día</span>
               <span class="empty-sub">Ese día hay cotizaciones con otro estado.</span>
               <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="verTodas()">Ver todas</button>
@@ -466,7 +470,7 @@
       <div class="error-banner" role="alert">
         {{ errorPreview }}
         @if (seleccionadaId != null) {
-          <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="reintentarPreview()">Reintentar</button>
+          <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="reintentarPreview(); vigilarFoco($event.currentTarget, '.pv-hero', '#contenido h1')">Reintentar</button>
         }
       </div>
     } @else {
