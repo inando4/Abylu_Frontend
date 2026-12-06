@@ -115,6 +115,9 @@ export class ShellComponent implements OnInit {
     const el = e.target as HTMLElement | null;
     if (!this.browser || !el || el === document.body) return;
     if (el.closest('.sheet-layer, .tabbar, .compose-bar, .navbar, .toast-stack, .skip-link')) return;
+    // El título que recibe el foco al cambiar de pantalla no mueve la página (al volver a la
+    // agenda, la lista se queda donde estaba).
+    if (el.matches('h1, h2')) return;
     requestAnimationFrame(() => this.despejarFoco(el));
   }
 

@@ -279,14 +279,13 @@ export class SwipeRowDirective implements AfterViewInit, OnDestroy {
     const desde = this.offsetEnPantalla();
     fg.getAnimations().forEach(a => a.cancel());
     this.aplicar(destino);
-    if (Math.abs(destino - desde) < 0.5) {
+    // «Reducir movimiento»: la fila salta a su sitio, sin deslizarse.
+    if (Math.abs(destino - desde) < 0.5 || movimientoReducido()) {
       alTerminar?.();
       return;
     }
     let opciones: KeyframeAnimationOptions;
-    if (movimientoReducido()) {
-      opciones = { duration: 160, easing: 'ease-out' };
-    } else {
+    {
       // Velocidad del dedo normalizada por lo que falta: sin costura gesto → animación.
       const v0 = (v * 1000) / (destino - desde);
       // Al abrir tras un lanzamiento, un leve rebote (había inercia); al cerrar, sin rebote.

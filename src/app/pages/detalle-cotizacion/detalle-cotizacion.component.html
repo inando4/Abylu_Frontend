@@ -83,13 +83,14 @@
           <div class="error-banner" role="alert">
             {{ error }}
             @if (errorPdf) {
-              <button type="button" class="btn btn-tinted btn-sm banner-retry" [disabled]="descargandoPdf" (click)="descargarPdf()">Reintentar</button>
+              <button type="button" class="btn btn-tinted btn-sm banner-retry" [attr.aria-disabled]="descargandoPdf || null" (click)="descargarPdf()">Reintentar</button>
             }
           </div>
         }
 
         <div class="tiles" role="group" aria-label="Acciones">
-          <button type="button" class="tile" [disabled]="descargandoPdf" (click)="descargarPdf()">
+          <!-- aria-disabled (no disabled): mientras se genera, el foco se queda en el botón. -->
+          <button type="button" class="tile" [attr.aria-disabled]="descargandoPdf || null" (click)="descargarPdf()">
             <span class="tile-ico" aria-hidden="true">
               @if (descargandoPdf) {
                 <span class="spinner"></span>

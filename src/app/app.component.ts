@@ -37,7 +37,31 @@ export class AppComponent {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe(() => setTimeout(() => window.scrollTo(0, 0)));
+      .subscribe(e => {
+        setTimeout(() => window.scrollTo(0, 0));
+        if (e.id > 1) this.enfocarPantalla();
+      });
+  }
+
+  /**
+   * Tras cambiar de pantalla (sobre todo cuando se espera al servidor: entrar, guardar), el foco
+   * no se queda en <body>: pasa al título de la pantalla nueva. Si la pantalla aún carga su
+   * título, se reintenta un poco más tarde. Si algo ya tiene el foco, no se toca.
+   */
+  private enfocarPantalla(intento = 0): void {
+    setTimeout(() => {
+      const a = document.activeElement as HTMLElement | null;
+      const perdido = !a || a === document.body || !a.isConnected;
+      if (!perdido) return;
+      const titulo = [...document.querySelectorAll<HTMLElement>('#contenido h1, main h1, h1')]
+        .find(h => h.getClientRects().length > 0 && !h.closest('[aria-hidden="true"], [inert]'));
+      if (!titulo) {
+        if (intento < 4) this.enfocarPantalla(intento + 1);
+        return;
+      }
+      if (!titulo.hasAttribute('tabindex')) titulo.setAttribute('tabindex', '-1');
+      titulo.focus({ preventScroll: true });
+    }, intento === 0 ? 120 : 300);
   }
 
   /** Enlace «Saltar al contenido»: lleva el foco a la pantalla sin pasar por la navegación. */

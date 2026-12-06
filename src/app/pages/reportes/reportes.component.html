@@ -50,6 +50,10 @@
       <p class="field-err rango-err" role="alert" data-testid="rango-invertido">
         «Desde» es posterior a «Hasta»: cambia una de las dos fechas. Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
       </p>
+    } @else if (fechaVacia) {
+      <p class="field-err rango-err" role="alert" data-testid="rango-incompleto">
+        Falta la fecha «{{ fechaVacia === 'desde' ? 'Desde' : 'Hasta' }}»: elígela para ver ese periodo. Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
+      </p>
     }
 
     @if (presetActivo !== 'todo') {

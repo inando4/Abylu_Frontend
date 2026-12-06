@@ -39,7 +39,7 @@
       </div>
       <p class="catalog-meta">
         <span>{{ activosFiltrados.length }} producto{{ activosFiltrados.length !== 1 ? 's' : '' }}</span>
-        <span aria-hidden="true"> · </span>
+        <span aria-hidden="true"> · </span><span class="sr-only">, </span>
         <span>{{ grupos.length }} {{ grupos.length === 1 ? 'categoría' : 'categorías' }}</span>
       </p>
     </div>
@@ -83,6 +83,7 @@
     </div>
   }
 
+  <p class="sr-only" aria-live="polite">{{ anuncioBusqueda }}</p>
   @if (!cargando && activos.length > 0) {
     @if (busqueda && grupos.length === 0) {
       <div class="group-block">
@@ -331,6 +332,7 @@
                       <input class="field-input" type="number" min="1" step="1"
                              inputmode="numeric"
                              [attr.aria-invalid]="verErrorEscala(i, 'cantidad')"
+                             [attr.aria-describedby]="verErrorEscala(i, 'cantidad') ? 'err-escalas' : null"
                              [attr.aria-label]="'Cantidad de la escala ' + (i + 1)"
                              formControlName="cantidad" />
                     </label>
@@ -342,14 +344,15 @@
                         <input class="field-input" type="number" min="0" step="0.01"
                                inputmode="decimal"
                                [attr.aria-invalid]="verErrorEscala(i, 'precioTotal')"
+                             [attr.aria-describedby]="verErrorEscala(i, 'precioTotal') ? 'err-escalas' : null"
                                [attr.aria-label]="'Precio total de la escala ' + (i + 1)"
                                formControlName="precioTotal" />
                       </span>
                     </label>
                   </div>
                 }
-                <button type="button" class="cell add-row" (click)="agregarEscala()">
-                  <span class="add-ico">+</span> Añadir escala
+                <button type="button" class="cell add-row add-escala" (click)="agregarEscala()">
+                  <span class="add-ico" aria-hidden="true">+</span> Añadir escala
                 </button>
               </div>
 
@@ -357,7 +360,7 @@
                 <p class="group-note">Cada fila es cantidad → precio del paquete.</p>
               }
               @if (errorEscalas; as e) {
-                <div class="form-error" role="alert" data-testid="error-escalas">{{ e }}</div>
+                <div class="form-error" role="alert" id="err-escalas" data-testid="error-escalas">{{ e }}</div>
               }
               @if (escalas.hasError('cantidadesDuplicadas')) {
                 <div class="form-error">Hay dos escalas con la misma cantidad.</div>

@@ -39,7 +39,7 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
 
     await page.getByRole('textbox', { name: 'Nombre *' }).fill('Churros E2E');
     await page.getByLabel('Categoría').selectOption('snack');
-    await page.getByRole('button', { name: '+ Añadir escala' }).click();
+    await page.getByRole('button', { name: 'Añadir escala' }).click();
     await page.getByLabel('Cantidad de la escala 1').fill('50');
     await page.getByLabel('Precio total de la escala 1').fill('320');
 
@@ -56,10 +56,10 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await page.getByTestId('btn-nuevo-producto').click();
     await page.getByRole('textbox', { name: 'Nombre *' }).fill('Duplicado E2E');
     await page.getByLabel('Categoría').selectOption('snack');
-    await page.getByRole('button', { name: '+ Añadir escala' }).click();
+    await page.getByRole('button', { name: 'Añadir escala' }).click();
     await page.getByLabel('Cantidad de la escala 1').fill('50');
     await page.getByLabel('Precio total de la escala 1').fill('100');
-    await page.getByRole('button', { name: '+ Añadir escala' }).click();
+    await page.getByRole('button', { name: 'Añadir escala' }).click();
     await page.getByLabel('Cantidad de la escala 2').fill('50');
     await page.getByLabel('Precio total de la escala 2').fill('200');
 
@@ -107,20 +107,20 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     // Por defecto: categoría con escalas (no Ilimitado) y sin campo de precio fijo.
     await expect(page.getByLabel('Categoría')).toHaveValue('snack');
     await expect(page.getByLabel(/Precio fijo/)).toBeHidden();
-    await page.getByRole('button', { name: '+ Añadir escala' }).click();
+    await page.getByRole('button', { name: 'Añadir escala' }).click();
     await page.getByLabel('Cantidad de la escala 1').fill('50');
 
     // Cambiar a Ilimitado: aparece el precio fijo y las escalas se apartan (avisa que se quitarían).
     await page.getByLabel('Categoría').selectOption('ilimitado');
     await expect(page.getByLabel(/Precio fijo/)).toBeVisible();
-    await expect(page.getByRole('button', { name: '+ Añadir escala' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Añadir escala' })).toBeHidden();
     await expect(page.getByText('no llevan escalas')).toBeVisible();
     await expect(page.getByText('se quita su escala')).toBeVisible();
 
     // Volver a snack: se oculta el precio fijo y la escala apartada reaparece intacta.
     await page.getByLabel('Categoría').selectOption('snack');
     await expect(page.getByLabel(/Precio fijo/)).toBeHidden();
-    await expect(page.getByRole('button', { name: '+ Añadir escala' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Añadir escala' })).toBeVisible();
     await expect(page.getByLabel('Cantidad de la escala 1')).toHaveValue('50');
   });
 

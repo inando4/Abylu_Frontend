@@ -396,6 +396,11 @@
 .bar-total { display: flex; flex-direction: column; flex: 1; min-width: 0; padding-left: 4px; line-height: 1.15; }
 .bar-total-lbl { overflow: hidden; font-size: 0.75rem; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; color: var(--ink-2); }
 .bar-total-lbl.is-hint { color: var(--coral-ink); font-weight: 600; }
+/* El aviso puede ocupar dos líneas: «Corrige 2 datos en rojo» no se corta en «en r…». */
+.bar-total-lbl.is-hint {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  white-space: normal; line-height: 1.15;
+}
 /* El total nunca se recorta: lo que cede es el botón (texto corto en móvil) y el aviso. */
 .bar-total-val {
   flex-shrink: 0;
@@ -478,10 +483,19 @@
 .doc-meta dt { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
 .doc-meta dd { margin: 2px 0 0; font-size: 0.8438rem; font-weight: 500; overflow-wrap: anywhere; }
 .doc-meta dd::first-letter { text-transform: uppercase; }
-.doc-table { border-radius: 8px; box-shadow: inset 0 0 0 1px var(--separator); overflow: hidden; }
-.doc-tr {
+/* Columnas compartidas por todas las filas (subgrid): con letra grande «Cant.» e «Importe»
+   crecen con su texto en vez de juntarse. */
+.doc-table {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 46px 78px;
+  grid-template-columns: minmax(0, 1fr) minmax(46px, auto) minmax(78px, auto);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--separator);
+  overflow: hidden;
+}
+.doc-tr {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   gap: 8px;
   padding: 8px 12px;
   border-top: 1px solid var(--separator);
@@ -497,7 +511,7 @@
 }
 .doc-tr .r { text-align: right; }
 .doc-name { overflow-wrap: anywhere; }
-.doc-empty { grid-template-columns: 1fr; padding: 18px 12px; text-align: center; color: var(--ink-3); }
+.doc-empty { display: block; padding: 18px 12px; text-align: center; color: var(--ink-3); }
 .doc-totals { display: flex; flex-direction: column; gap: 4px; width: min(250px, 100%); margin: 12px 0 0 auto; }
 .doc-totals > div { display: flex; justify-content: space-between; gap: 12px; }
 .doc-disc { color: var(--success-ink); }
@@ -613,6 +627,17 @@ textarea.it-name-input { resize: none; overflow: hidden; field-sizing: content; 
    baja de línea. Con importes normales todo va en una fila (la × nunca queda sola abajo). */
 .it-top.is-largo { flex-wrap: wrap; }
 .it-top.is-largo .it-name { flex: 1 1 9rem; }
+/* Letra grande (o barra estrecha): el total va en su propia fila y los botones debajo, cada
+   uno con su texto en una línea; si aún no caben, bajan de fila en vez de pisarse. */
+.compose-bar { container-type: inline-size; }
+@container (max-width: 18rem) {
+  .bar-inner { flex-wrap: wrap; border-radius: 26px; }
+  .bar-inner .bar-total { order: -1; flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 0 6px 4px; }
+  .bar-total-lbl { white-space: normal; }
+  .bar-draft { flex: 1 1 auto; flex-direction: row; gap: 6px; width: auto; height: auto; min-height: 50px; padding: 6px 16px; }
+  .bar-draft-lbl { max-width: none; }
+  .bar-cta { flex: 1 1 auto; height: auto; }
+}
 /* Totales de 6 cifras o más: el total pasa a su propia fila sobre los botones (como en desktop). */
 .bar-inner.is-largo { flex-wrap: wrap; }
 .bar-inner.is-largo .bar-total { order: -1; flex: 1 0 100%; flex-direction: row; align-items: baseline; justify-content: space-between; padding: 0 6px 4px; }

@@ -118,6 +118,15 @@
   min-height: 40px;
 }
 .form-bar .sheet-title { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.016em; text-align: center; white-space: nowrap; }
+/* Sin sitio para «Cancelar · título · Guardar» en una fila (320 px o letra grande): el título
+   sube a su propia fila y los botones quedan debajo, sin pisarse. */
+.sheet-head { container-type: inline-size; }
+@container (max-width: 21rem) {
+  .form-bar { grid-template-columns: auto auto; grid-template-areas: "titulo titulo" "cancelar guardar"; row-gap: 6px; }
+  .form-bar .sheet-title { grid-area: titulo; white-space: normal; text-wrap: balance; }
+  .form-bar > .bar-btn:first-child { grid-area: cancelar; }
+  .form-bar > .bar-btn--primary { grid-area: guardar; }
+}
 .bar-btn {
   justify-self: start;
   min-height: 40px;

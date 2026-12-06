@@ -173,9 +173,12 @@ export class ReportesComponent implements OnInit {
   get etiquetaComparacion(): string {
     const c = this.comparado;
     if (!c) return '';
-    return this.modoComparacion === 'anterior'
-      ? `vs ${this.rangoCorto(c.desde, c.hasta)}`
-      : `vs ${new Date(c.desde + 'T00:00:00').getFullYear()}`;
+    // Un año natural completo se nombra por su número («vs 2025»); cualquier otro periodo, con
+    // sus fechas («vs dic 2025»), también al comparar con el año pasado.
+    const anioCompleto = c.desde.endsWith('-01-01') && c.hasta.endsWith('-12-31') && c.desde.slice(0, 4) === c.hasta.slice(0, 4);
+    return this.modoComparacion === 'anio' && anioCompleto
+      ? `vs ${c.desde.slice(0, 4)}`
+      : `vs ${this.rangoCorto(c.desde, c.hasta)}`;
   }
 
   /** '+23%' / '−12%' / '—' si no hay base con la que comparar. */
@@ -316,7 +319,7 @@ export class ReportesComponent implements OnInit {
   }
 
   irPendientes(): void {
-    this.router.navigate(['/historial']);
+    this.router.navigate(['/historial'], { queryParams: { filtro: 'ENVIADA' } });
   }
 
   // ══════════ Navegación ══════════
@@ -380,6 +383,12 @@ export class ReportesComponent implements OnInit {
   }
 
   /** «Desde» posterior a «Hasta»: no se pide nada y se avisa junto a las fechas. */
+  /** Rango a medida con una fecha borrada: se avisa (las cifras siguen siendo del rango anterior). */
+  get fechaVacia(): 'desde' | 'hasta' | null {
+    if (this.presetActivo !== 'custom') return null;
+    return !this.desde ? 'desde' : !this.hasta ? 'hasta' : null;
+  }
+
   get rangoInvertido(): boolean {
     return !!this.desde && !!this.hasta && this.desde > this.hasta;
   }

@@ -1,5 +1,5 @@
 import { rescatarFoco } from '../../shared/ui/foco';
-import { Component, DestroyRef, ElementRef, HostListener, OnInit, PLATFORM_ID, inject, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, PLATFORM_ID, inject, OnDestroy } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -80,14 +80,19 @@ const centimos = (n: number) => Math.round(n * 100) / 100;
 const MAX_CANTIDAD = 10_000;
 const MAX_PRECIO_UNITARIO = 100_000;
 
+/**
+ * Importe con el que una fila cuenta en el total, al céntimo; `null` si aún no cuenta
+ * (cantidad o precio inválidos). La fila, la vista previa y el total usan esta misma regla.
+ */
+function importeDeFila(it: AbstractControl): number | null {
+  const cuenta = it.get('esIlimitado')?.value
+    || (!!it.get('cantidad')?.valid && !!it.get('precioUnitarioManual')?.valid);
+  return cuenta ? centimos(Math.max(0, +it.get('subtotalItem')?.value || 0)) : null;
+}
+
 /** Suma de los ítems cuya cantidad y precio son válidos (los demás aún no cuentan). */
 function subtotalValido(items: AbstractControl[]): number {
-  const suma = items.reduce((s, it) => {
-    const cuenta = it.get('esIlimitado')?.value
-      || (!!it.get('cantidad')?.valid && !!it.get('precioUnitarioManual')?.valid);
-    return s + (cuenta ? Math.max(0, +it.get('subtotalItem')?.value || 0) : 0);
-  }, 0);
-  return Math.round(suma * 100) / 100;
+  return centimos(items.reduce((s, it) => s + (importeDeFila(it) ?? 0), 0));
 }
 
 @Component({
@@ -108,6 +113,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
   private browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly cantidadDefault = 50;
 
@@ -670,18 +676,19 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     // Lleva el foco a la descripción del nuevo ítem: es lo primero que hay que escribir.
     // Con la descripción ya puesta (desde el buscador), lo siguiente es el precio.
     // La fila entera queda a la vista, por encima de la barra del total.
+    // Se pinta y se enfoca en el acto: si no, lo que se teclea enseguida le llega al botón
+    // (un espacio lo volvía a pulsar y salía otra fila vacía).
     if (this.browser) {
-      setTimeout(() => {
-        const campos = this.host.querySelectorAll<HTMLTextAreaElement>('.it-name-input');
-        const campo = campos[campos.length - 1];
-        const fila = campo?.closest<HTMLElement>('.it');
-        if (!campo || !fila) return;
-        const destino = descripcion
-          ? fila.querySelector<HTMLInputElement>('input[formcontrolname="precioUnitarioManual"]') ?? campo
-          : campo;
-        destino.focus({ preventScroll: true });
-        fila.scrollIntoView({ block: 'center', behavior: this.movimiento });
-      });
+      this.cdr.detectChanges();
+      const campos = this.host.querySelectorAll<HTMLTextAreaElement>('.it-name-input');
+      const campo = campos[campos.length - 1];
+      const fila = campo?.closest<HTMLElement>('.it');
+      if (!campo || !fila) return;
+      const destino = descripcion
+        ? fila.querySelector<HTMLInputElement>('input[formcontrolname="precioUnitarioManual"]') ?? campo
+        : campo;
+      destino.focus({ preventScroll: true });
+      fila.scrollIntoView({ block: 'center', behavior: this.movimiento });
     }
   }
 
@@ -689,9 +696,40 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const grupo = this.items.at(index);
     const nombre = this.nombreItem(grupo);
     this.items.removeAt(index);
+    this.enfocarTrasQuitar(index);
     this.toast.mostrar(`Quitaste ${nombre}`, 'ok', 6000, {
       etiqueta: 'Deshacer',
-      ejecutar: () => this.items.insert(Math.min(index, this.items.length), grupo),
+      ejecutar: () => {
+        const destino = Math.min(index, this.items.length);
+        this.items.insert(destino, grupo);
+        this.enfocarFila(destino);
+      },
+    });
+  }
+
+  /** Tras quitar una fila el foco no se pierde: pasa a la «×» de la que ocupa su lugar. */
+  private enfocarTrasQuitar(index: number): void {
+    if (!this.browser) return;
+    this.cdr.detectChanges();
+    setTimeout(() => {
+      const borrar = this.host.querySelectorAll<HTMLElement>('.cart .it .it-del');
+      const destino = borrar[Math.min(index, borrar.length - 1)]
+        ?? this.host.querySelector<HTMLElement>('.cart .add-row:not(:disabled)');
+      destino?.focus({ preventScroll: true });
+      destino?.scrollIntoView({ block: 'nearest', behavior: this.movimiento });
+    });
+  }
+
+  /** Lleva el foco al primer campo de una fila (al deshacer, vuelve a donde estaba). */
+  private enfocarFila(index: number): void {
+    if (!this.browser) return;
+    this.cdr.detectChanges();
+    setTimeout(() => {
+      const fila = this.host.querySelectorAll<HTMLElement>('.cart .it')[index];
+      const campo = fila?.querySelector<HTMLElement>('textarea, input, .it-del');
+      if (!fila || !campo) return;
+      campo.focus({ preventScroll: true });
+      fila.scrollIntoView({ block: 'center', behavior: this.movimiento });
     });
   }
 
@@ -749,6 +787,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   origenPrecio(item: AbstractControl): { texto: string; manual: boolean; aviso?: boolean } | null {
     const productoId = item.get('productoId')?.value;
     if (productoId == null || item.get('esIlimitado')?.value || item.get('esPersonalizado')?.value) return null;
+    // Con la cantidad inválida manda su error: una pista de precio lo contradiría.
+    if (!item.get('cantidad')?.valid) return null;
     const cantidad = +item.get('cantidad')?.value || 0;
     const escala = this.tramoEscala(+productoId, cantidad);
     if (!escala) return null;
@@ -787,7 +827,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const precio = +itemGroup.get('precioUnitarioManual')?.value || 0;
 
     // Con un precio o una cantidad inválidos el ítem vale 0 (no se queda el importe anterior).
-    const valido = cantidad > 0 && precio > 0;
+    const valido = cantidad > 0 && precio > 0 && precio <= MAX_PRECIO_UNITARIO;
     itemGroup.patchValue({
       precioUnitarioVista: valido ? precio : 0,
       subtotalItem: valido ? Math.round(cantidad * precio * 100) / 100 : 0,
@@ -872,6 +912,12 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   /** Qué corregir en un ítem del carrito (null si está bien). */
+  /** Un campo de la fila con error visible: lleva aria-invalid y apunta al mensaje de la fila. */
+  campoConError(item: AbstractControl, nombre: string): boolean {
+    const c = item.get(nombre);
+    return !!c && c.invalid && (this.intentado || c.touched || c.dirty);
+  }
+
   errorItem(item: AbstractControl): string | null {
     if (item.valid) return null;
     // Cada campo se juzga cuando ya se tocó: escribir la descripción no regaña por el precio.
@@ -1005,7 +1051,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       lugarEvento: formValue.lugarEvento.trim(),
       notas: (formValue.notas || '').trim(),
       descuento: +formValue.descuento || 0,
-      movilidad: +formValue.movilidad || 0,
+      movilidad: centimos(Math.max(0, +formValue.movilidad || 0)),
       // Las mismas horas que muestra la pantalla (las automáticas si se dejó vacío).
       horasServicio: String(this.horasEfectivas),
       items: formValue.items.map(item => this.crearItemRequest(item)),
@@ -1051,14 +1097,56 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   /**
-   * El backend guarda cantidad × precio sin redondear: con un subtotal escrito a mano se envía
-   * subtotal / cantidad exacto, así lo guardado es lo que se vio (1000 / 150 → 1000.00, no 1000.01).
+   * El backend guarda cantidad × precio sin redondear. Si ese producto no cae en céntimos se
+   * envía importe / cantidad, así lo guardado es exactamente la fila que se vio: un subtotal
+   * escrito (1000 / 150 → 1000.00, no 1000.01), un precio con más decimales (3 × 0.335 → 1.01)
+   * o un precio recortado al reabrir una edición (73 × 6.8493 → 500.00, no 499.9989).
    */
   private precioAEnviar(item: CotizacionFormItem): number {
     const cantidad = +item.cantidad! || 0;
-    const fijo = item.subtotalFijo;
-    if (item.precioManual !== false && fijo != null && fijo > 0 && cantidad > 0) return fijo / cantidad;
-    return +item.precioUnitarioManual!;
+    const precio = +item.precioUnitarioManual!;
+    const fijo = item.precioManual !== false && item.subtotalFijo != null && item.subtotalFijo > 0 ? item.subtotalFijo : null;
+    const fila = fijo ?? centimos(cantidad * precio);
+    return cantidad > 0 && Math.abs(cantidad * precio - fila) > 1e-9 ? fila / cantidad : precio;
+  }
+
+  /** Importe con el que cuenta la fila (`null` = aún no cuenta: se muestra «—»). */
+  importeFila(item: AbstractControl): number | null {
+    return importeDeFila(item);
+  }
+
+  /** Precio por unidad que no cabe en céntimos (salió de pactar el total): se muestra «≈». */
+  aprox(n: unknown): boolean {
+    const v = Number(n);
+    return Number.isFinite(v) && Math.abs(Math.round(v * 100) - v * 100) > 1e-6;
+  }
+
+  /** Un precio tecleado con más de 2 decimales se lleva al céntimo al salir del campo. */
+  normalizarPrecio(index: number): void {
+    const g = this.items.at(index) as FormGroup;
+    if (g.get('subtotalFijo')?.value != null) return; // 4 decimales que reproducen un subtotal pactado
+    const c = g.get('precioUnitarioManual')!;
+    const n = Number(c.value);
+    if (c.value === null || c.value === '' || !Number.isFinite(n) || !this.aprox(n)) return;
+    c.setValue(centimos(n));
+    this.onPrecioManualCambiado(index);
+  }
+
+  /** El subtotal tecleado también va al céntimo. */
+  normalizarSubtotal(index: number): void {
+    const c = (this.items.at(index) as FormGroup).get('subtotalItem')!;
+    const n = Number(c.value);
+    if (c.value === null || c.value === '' || !Number.isFinite(n) || !this.aprox(n)) return;
+    c.setValue(centimos(n));
+    this.onSubtotalCambiado(index);
+  }
+
+  /** Mensaje del error de movilidad según lo que falla. */
+  get errorMovilidad(): string {
+    const c = this.cotizacionForm.get('movilidad');
+    return c?.hasError('max')
+      ? 'La movilidad no puede pasar de S/ 100,000'
+      : 'La movilidad no puede ser negativa';
   }
 
   // ══════════ Compositor: entrada rápida ══════════
@@ -1162,7 +1250,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     if (c.value === null || c.value === '') return;
     const n = Number(c.value);
     if (!Number.isFinite(n)) return;
-    c.setValue(n === 0 ? null : n);
+    c.setValue(n === 0 ? null : centimos(n));
   }
 
   seleccionarAlTocar(event: MouseEvent): void {
@@ -1304,7 +1392,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   /** Movilidad que cuenta en el total (una negativa o inválida aún no cuenta). */
   get movilidad(): number {
     const c = this.cotizacionForm.get('movilidad');
-    return c?.valid ? Math.max(0, +c.value || 0) : 0;
+    return c?.valid ? centimos(Math.max(0, +c.value || 0)) : 0;
   }
 
   /** Descuento que cuenta en el total: solo si es válido y cabe. */

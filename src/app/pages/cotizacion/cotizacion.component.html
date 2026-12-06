@@ -43,7 +43,7 @@
         <div class="doc-tr" role="row">
           <span role="cell" class="doc-name">{{ nombreItem(item) }}</span>
           <span role="cell" class="r num">{{ item.get('esIlimitado')?.value ? 'Ilim.' : (item.get('cantidad')?.valid ? item.get('cantidad')?.value : '—') }}</span>
-          <span role="cell" class="r num">{{ (+item.get('subtotalItem')?.value || 0) | number:'1.2-2' }}</span>
+          <span role="cell" class="r num">{{ importeFila(item) === null ? '—' : (importeFila(item) | number:'1.2-2') }}</span>
         </div>
       }
       @if (items.length === 0) {
@@ -296,18 +296,20 @@
             </span>
 
             <div class="it-body">
-              <div class="it-top" [class.is-largo]="(+item.get('subtotalItem')?.value || 0) >= 10000">
+              <div class="it-top" [class.is-largo]="(importeFila(item) ?? 0) >= 10000">
                 @if (item.get('esPersonalizado')?.value) {
                   <textarea class="it-name-input" rows="1"
                             formControlName="descripcionManual"
                             [attr.maxlength]="maxTexto"
                             (input)="autoAltura($event)"
                             [attr.aria-label]="'Descripción del producto a medida, línea ' + (i + 1)"
+                            [attr.aria-invalid]="campoConError(item, 'descripcionManual')"
+                            [attr.aria-describedby]="campoConError(item, 'descripcionManual') ? 'err-item-' + i : null"
                             placeholder="¿Qué incluye?"></textarea>
                 } @else {
                   <span class="it-name">{{ item.get('nombreProducto')?.value }}</span>
                 }
-                <span class="it-sub num"><span class="cur">S/</span>{{ (+item.get('subtotalItem')?.value || 0) | number:'1.2-2' }}</span>
+                <span class="it-sub num">@if (importeFila(item) === null) {—} @else {<span class="cur">S/</span>{{ importeFila(item) | number:'1.2-2' }}}</span>
                 <button type="button" class="it-del"
                         (click)="$event.detail > 1 || eliminarItem(i)"
                         [attr.aria-label]="'Eliminar ' + nombreItem(item)">
@@ -334,6 +336,8 @@
                     <input type="number" inputmode="numeric" formControlName="cantidad" min="1" max="10000"
                            [style.width.ch]="anchoCantidad(item.get('cantidad')?.value)"
                            [attr.aria-label]="'Cantidad de ' + nombreItem(item)"
+                           [attr.aria-invalid]="campoConError(item, 'cantidad')"
+                           [attr.aria-describedby]="campoConError(item, 'cantidad') ? 'err-item-' + i : null"
                            (input)="onCantidadCambiada(i)" />
                     <button type="button" [attr.aria-label]="'Más cantidad de ' + nombreItem(item)" (click)="pasoCantidad(i, 1)">
                       <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -346,15 +350,17 @@
                       <input type="number" inputmode="decimal" formControlName="precioUnitarioManual"
                              step="0.10" min="0" placeholder="0.00"
                              [attr.aria-label]="'Precio unitario de ' + nombreItem(item)"
-                             (input)="onPrecioManualCambiado(i)" />
+                             [attr.aria-invalid]="campoConError(item, 'precioUnitarioManual')"
+                             [attr.aria-describedby]="campoConError(item, 'precioUnitarioManual') ? 'err-item-' + i : null"
+                             (input)="onPrecioManualCambiado(i)" (blur)="normalizarPrecio(i)" />
                       <span class="it-cu" aria-hidden="true">c/u</span>
                     </label>
                   } @else {
                     <button type="button" class="it-price"
                             [attr.aria-expanded]="estaAbierto(item)"
-                            [attr.aria-label]="'Ajustar precio de ' + nombreItem(item)"
+                            [attr.aria-label]="(aprox(item.get('precioUnitarioManual')?.value) ? '≈ ' : '') + 'S/ ' + ((+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2') + ' c/u. Ajustar precio de ' + nombreItem(item)"
                             (click)="toggleAbierto(item)">
-                      S/ {{ (+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2' }} c/u
+                      {{ aprox(item.get('precioUnitarioManual')?.value) ? '≈ ' : '' }}S/ {{ (+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2' }} c/u
                       <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                         <path d="M11 2.5l2.5 2.5M2.5 13.5l1-3.5 7-7 2.5 2.5-7 7-3.5 1z" stroke="currentColor"
                               stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -390,7 +396,7 @@
                           <span class="cur" aria-hidden="true">S/</span>
                           <input type="number" inputmode="decimal" formControlName="precioUnitarioManual"
                                  step="0.10" min="0" placeholder="0.00"
-                                 (input)="onPrecioManualCambiado(i)" />
+                                 (input)="onPrecioManualCambiado(i)" (blur)="normalizarPrecio(i)" />
                         </span>
                       </label>
                       <label class="it-ef">
@@ -399,7 +405,7 @@
                           <span class="cur" aria-hidden="true">S/</span>
                           <input type="number" inputmode="decimal" formControlName="subtotalItem"
                                  step="0.10" min="0" placeholder="0.00"
-                                 (input)="onSubtotalCambiado(i)" />
+                                 (input)="onSubtotalCambiado(i)" (blur)="normalizarSubtotal(i)" />
                         </span>
                       </label>
                     </div>
@@ -411,7 +417,7 @@
                 <span class="txt-count" aria-live="polite">{{ item.get('descripcionManual')?.value?.length }} de {{ maxTexto }} caracteres{{ item.get('descripcionManual')?.value?.length >= maxTexto ? ': llegaste al máximo' : '' }}</span>
               }
               @if (errorItem(item); as e) {
-                <span class="field-err it-err" role="alert" data-error>{{ e }}</span>
+                <span class="field-err it-err" role="alert" [id]="'err-item-' + i" data-error>{{ e }}</span>
               }
             </div>
 
@@ -484,7 +490,7 @@
         </div>
       </div>
       @if (verErrorAjuste('movilidad')) {
-        <p class="field-err ajuste-err" id="err-movilidad" data-error="#cot-movilidad">La movilidad no puede ser negativa</p>
+        <p class="field-err ajuste-err" id="err-movilidad" data-error="#cot-movilidad">{{ errorMovilidad }}</p>
       }
       @if (verErrorAjuste('descuento')) {
         <p class="field-err ajuste-err" id="err-descuento" data-error="#cot-descuento">{{ errorDescuento }}</p>

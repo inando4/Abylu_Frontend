@@ -1,5 +1,5 @@
 import { rescatarFoco } from '../../shared/ui/foco';
-import { Component, ElementRef, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { Component, ElementRef, OnInit, PLATFORM_ID, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import {
   AbstractControl,
@@ -70,6 +70,7 @@ export class ProductosComponent implements OnInit {
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
   private host: HTMLElement = inject(ElementRef).nativeElement;
+  private cdr = inject(ChangeDetectorRef);
   private browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   /** Producto recién creado o editado: se lleva a la vista y se resalta un momento. */
@@ -142,7 +143,8 @@ export class ProductosComponent implements OnInit {
       next: (data) => {
         this.productos = data;
         this.cargando = false;
-        if (alTerminar) setTimeout(alTerminar);
+        // Con la lista ya pintada (la detección de cambios puede ir después de un setTimeout).
+        if (alTerminar) { this.cdr.detectChanges(); setTimeout(alTerminar); }
       },
       error: () => {
         this.error = 'No se pudo cargar el catálogo. Revisa tu conexión e inténtalo de nuevo.';
@@ -181,6 +183,17 @@ export class ProductosComponent implements OnInit {
   }
 
   /** Activos (filtrados) agrupados por categoría, en orden alfabético (igual que el catálogo al cotizar). */
+  /** Resultado de la búsqueda para lectores de pantalla (región aria-live siempre presente). */
+  get anuncioBusqueda(): string {
+    if (!this.busqueda || this.cargando) return '';
+    const n = this.activosFiltrados.length, off = this.desactivadosFiltrados.length;
+    if (n > 0) return `${n} ${n === 1 ? 'producto coincide' : 'productos coinciden'}`;
+    // Texto propio (no el del estado vacío) para no leerlo dos veces al recorrer la página.
+    return off > 0
+      ? `Sin resultados activos para «${this.busqueda}»; ${off === 1 ? '1 desactivado' : `${off} desactivados`} abajo.`
+      : `Sin resultados para «${this.busqueda}».`;
+  }
+
   get grupos(): GrupoCategoria[] {
     const mapa = new Map<string, ProductoGestion[]>();
     for (const p of this.activosFiltrados) {
@@ -217,6 +230,8 @@ export class ProductosComponent implements OnInit {
     if (!this.browser) return;
     const fila = this.host.querySelector<HTMLElement>(`[data-testid="producto-${id}"]`);
     if (!fila) return;
+    // La lista se volvió a pintar: el foco (que estaba en la hoja o en «Reactivar») pasa a la fila.
+    rescatarFoco(`[data-testid="producto-${id}"] .prod-main`, '[data-testid="btn-nuevo-producto"]');
     const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     fila.scrollIntoView({ block: 'center', behavior: reducido ? 'auto' : 'smooth' });
     this.resaltadoId = id;
@@ -242,6 +257,10 @@ export class ProductosComponent implements OnInit {
     this.editando = null;
     this.errorGuardar = '';
     this.escalas.clear();
+    // Antes del reset: si no, cambiar la categoría en el reset devolvería escalas apartadas
+    // de un producto anterior (filas fantasma al abrir otro).
+    this.escalasApartadas = null;
+    this.precioApartado = null;
     this.form.reset({
       nombre: '',
       precioUnitario: 0,
@@ -257,6 +276,8 @@ export class ProductosComponent implements OnInit {
     this.editando = producto;
     this.errorGuardar = '';
     this.escalas.clear();
+    this.escalasApartadas = null;
+    this.precioApartado = null;
     // El reset va ANTES de poblar las escalas: resetear después las dejaría en null.
     this.form.reset({
       nombre: producto.nombre,
@@ -306,6 +327,9 @@ export class ProductosComponent implements OnInit {
       if (!descartar || this.guardando) return;
     }
     this.sheetOpen = false;
+    // El foco vuelve al producto que se editaba (o a «Nuevo» si era uno nuevo).
+    rescatarFoco(...(this.editando ? [`[data-testid="producto-${this.editando.id}"] .prod-main`] : []),
+      '[data-testid="btn-nuevo-producto"]');
   }
 
   private crearGrupoEscala(cantidad: number | null = null, precioTotal: number | null = null): FormGroup {
@@ -345,6 +369,13 @@ export class ProductosComponent implements OnInit {
   quitarEscala(index: number): void {
     this.escalas.removeAt(index);
     this.form.markAsDirty();
+    // El foco pasa a la «−» de la escala que ocupa su lugar (o a «Añadir escala»).
+    if (this.browser) {
+      setTimeout(() => {
+        const quitar = this.host.querySelectorAll<HTMLElement>('.escala-quitar');
+        (quitar[Math.min(index, quitar.length - 1)] ?? this.host.querySelector<HTMLElement>('.add-escala'))?.focus();
+      });
+    }
   }
 
   guardar(): void {
@@ -406,13 +437,19 @@ export class ProductosComponent implements OnInit {
   desactivar(producto: ProductoGestion): void {
     if (this.desactivandoId != null) return;
     this.desactivandoId = producto.id;
+    // Tras desactivar, el foco pasa al producto vecino (el de abajo o, si era el último, el de arriba).
+    const orden = this.grupos.flatMap(g => g.productos);
+    const i = orden.findIndex(p => p.id === producto.id);
+    const vecino = orden[i + 1] ?? orden[i - 1];
     this.productoService.eliminar(producto.id).subscribe({
       next: () => {
         this.desactivandoId = null;
         this.desactivadosOpen = true; // que se vea a dónde fue
         this.toast.mostrar(`«${producto.nombre}» pasó a Desactivados`, 'ok', 6000,
           { etiqueta: 'Deshacer', ejecutar: () => this.reactivar(producto) });
-        this.cargar();
+        this.cargar(() => rescatarFoco(
+          ...(vecino ? [`[data-testid="producto-${vecino.id}"] .prod-main`] : []),
+          '.toggle-desactivados', '[data-testid="btn-nuevo-producto"]'));
       },
       error: () => {
         this.desactivandoId = null;

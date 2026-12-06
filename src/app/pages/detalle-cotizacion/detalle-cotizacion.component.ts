@@ -206,12 +206,11 @@ export class DetalleCotizacionComponent implements OnInit {
       : { titulo: 'Respuesta del cliente', detalle: 'Después de enviarla.', estado: 'pendiente' };
 
     // Toda respuesta pasa por «enviada» (también «El cliente ya aceptó» desde un borrador,
-    // que registra los dos pasos): con respuesta, el envío ya ocurrió.
-    const envio: Paso[] = c.estado === 'ENVIADA'
-      ? [{ titulo: 'Enviada', detalle: 'La marcaste como enviada al cliente.', estado: 'hecho' }]
-      : c.estado === 'BORRADOR'
-        ? [{ titulo: 'Borrador', detalle: 'Aún no se la enviaste al cliente.', estado: 'actual' }]
-        : [{ titulo: 'Enviada', detalle: 'Le llegó al cliente.', estado: 'hecho' }];
+    // que registra los dos pasos). La app no sabe cómo llegó a enviada (marcada a mano, creada
+    // con «Generar PDF» o al registrar la respuesta): el texto dice solo lo que consta.
+    const envio: Paso[] = c.estado === 'BORRADOR'
+      ? [{ titulo: 'Borrador', detalle: 'Aún no se la enviaste al cliente.', estado: 'actual' }]
+      : [{ titulo: 'Enviada', detalle: 'Quedó registrada como enviada.', estado: 'hecho' }];
     return [
       { titulo: 'Creada', detalle: c.numeroCotizacion, estado: 'hecho' },
       ...envio,

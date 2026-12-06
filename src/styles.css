@@ -514,6 +514,8 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
 }
 .btn:active:not(:disabled) { transform: scale(0.97); transition-duration: 90ms, 0ms, 180ms, 180ms; transition-timing-function: ease-out; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Ocupado sin perder el foco (aria-disabled en vez de disabled): mismo aspecto. */
+.btn[aria-disabled="true"] { opacity: 0.45; cursor: progress; }
 .btn-block { width: 100%; }
 .btn-sm { min-height: 36px; padding: 0 16px; font-size: 0.9375rem; letter-spacing: -0.006em; }
 
@@ -676,10 +678,10 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
   font-size: 0.8125rem;
   font-weight: 500;
   letter-spacing: -0.004em;
+  line-height: 1.15;
   color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Con letra grande el texto pasa a dos líneas («6 / meses») en vez de cortarse en «6 m…». */
+  text-wrap: balance;
   cursor: pointer;
   transition: transform var(--spring-snappy-dur) var(--spring), color 160ms ease;
 }

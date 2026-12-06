@@ -41,6 +41,8 @@ interface DiaSemana {
 
 const TAM_PAGINA = 100;
 const CLAVE_ESTADO = 'abylu.agenda';
+/** Posición de la lista al abrir una cotización: al volver, la agenda sigue donde estaba. */
+const CLAVE_SCROLL = 'abylu.agenda.scroll';
 /** Al buscar se trae todo de una vez: el backend filtra por prefijo y aquí se busca en cualquier parte. */
 const TAM_BUSQUEDA = 1000;
 
@@ -138,15 +140,21 @@ export class HistorialComponent implements OnInit, OnDestroy {
 
     // ?telefono=987654321 → llega desde «Clientes que repiten» en /reportes.
     // Se siembra la búsqueda antes de la primera carga para no pedir dos veces.
+    // ?filtro=ENVIADA → llega desde «Esperando respuesta» en /reportes: se ven las pendientes.
     const telefono = this.route.snapshot.queryParamMap.get('telefono');
+    const filtro = this.route.snapshot.queryParamMap.get('filtro') as Filtro | null;
     if (telefono) {
       this.telefonoBusqueda = normalizarTelefono(telefono);
       this.textoBusqueda = telefonoLegible(telefono);
+    } else if (filtro && this.filtros.some(f => f.id === filtro)) {
+      this.filtro = filtro;
     } else {
       this.restaurarEstado();
+      this.scrollPendiente = this.leerScroll();
     }
 
     if (this.browser) {
+      addEventListener('scroll', this.alDesplazar, { passive: true });
       const mq = window.matchMedia('(min-width: 1024px)');
       this.esDesktop = mq.matches;
       const alCambiar = () => {
@@ -161,6 +169,12 @@ export class HistorialComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.browser) {
+      const nav = this.router.getCurrentNavigation();
+      const destino = (nav?.finalUrl ?? nav?.extractedUrl)?.toString() ?? '';
+      try { sessionStorage.setItem(CLAVE_SCROLL, JSON.stringify({ y: this.ultimoScroll, destino })); } catch { /* sin almacenamiento */ }
+      removeEventListener('scroll', this.alDesplazar);
+    }
     this.subs.forEach(s => s.unsubscribe());
     this.previewSub?.unsubscribe();
     this.quitarMedia?.();
@@ -191,12 +205,43 @@ export class HistorialComponent implements OnInit, OnDestroy {
         this.cargando = false;
         this.recalcular();
         if (this.esDesktop) this.seleccionarPorDefecto(true);
+        this.trasPintar();
       },
       error: () => {
         this.error = 'No se pudieron cargar las cotizaciones. Revisa tu conexión e inténtalo de nuevo.';
         this.cargando = false;
       }
     });
+  }
+
+  /** Al volver de una cotización: posición de antes. */
+  private scrollPendiente: number | null = null;
+  /** Última posición vista en la agenda (al salir, el router ya puede haber subido la página). */
+  private ultimoScroll = 0;
+  private readonly alDesplazar = () => { this.ultimoScroll = window.scrollY; };
+
+  private leerScroll(): number | null {
+    if (!this.browser) return null;
+    try {
+      const s = JSON.parse(sessionStorage.getItem(CLAVE_SCROLL) ?? 'null');
+      sessionStorage.removeItem(CLAVE_SCROLL);
+      return s && /^\/historial\/\d+/.test(s.destino) && s.y > 0 ? s.y : null;
+    } catch { return null; }
+  }
+
+  /** Con la lista ya pintada: vuelve a la posición guardada y deja a la vista el filtro activo. */
+  private trasPintar(): void {
+    if (!this.browser) return;
+    const y = this.scrollPendiente;
+    this.scrollPendiente = null;
+    setTimeout(() => requestAnimationFrame(() => {
+      if (y != null) window.scrollTo(0, y);
+      const chip = this.host.querySelector<HTMLElement>('.ag-filtros .fchip.on');
+      const fila = chip?.parentElement;
+      if (chip && fila && (chip.offsetLeft < fila.scrollLeft || chip.offsetLeft + chip.offsetWidth > fila.scrollLeft + fila.clientWidth)) {
+        fila.scrollLeft = chip.offsetLeft - 16;
+      }
+    }));
   }
 
   cargarMas(): void {
@@ -311,6 +356,15 @@ export class HistorialComponent implements OnInit, OnDestroy {
       if (semana) this.semanaInicio = inicioSemana(semana);
       if (typeof e.dia === 'string' && parseFecha(e.dia) && !this.telefonoBusqueda) this.diaSeleccionado = e.dia;
     } catch { /* estado guardado ilegible: se ignora */ }
+  }
+
+  /** Resultado de buscar por teléfono, para lectores de pantalla (región aria-live fija). */
+  get anuncioBusqueda(): string {
+    if (!this.telefonoBusqueda || this.cargando) return '';
+    const n = this.conteo.TODAS;
+    return n > 0
+      ? `${n} ${n === 1 ? 'cotización' : 'cotizaciones'} con «${this.textoBusqueda}»`
+      : `Ningún teléfono contiene «${this.textoBusqueda}».`;
   }
 
   /** Lo que la lista muestra ahora mismo, en orden (riel de pendientes incluido). */

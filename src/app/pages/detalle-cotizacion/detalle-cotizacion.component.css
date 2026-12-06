@@ -83,7 +83,7 @@
   transition: transform var(--spring-snappy-dur) var(--spring), background-color 160ms ease;
 }
 .tile:active:not(:disabled) { transform: scale(0.96); background: var(--fill-quiet); transition-duration: 90ms, 0ms; }
-.tile:disabled { cursor: default; opacity: 0.7; }
+.tile:disabled, .tile[aria-disabled="true"] { cursor: default; opacity: 0.7; }
 .tile-ico {
   display: grid;
   place-items: center;
@@ -153,17 +153,21 @@
 /* ═══════════ Desktop ═══════════ */
 @media (min-width: 1024px) {
   .detail-screen { max-width: 1120px; padding-top: calc(var(--nav-h) + 16px); }
+  .detail { max-width: 680px; padding-top: 0; }
+  .detail-main > .group-block:first-child { margin-top: 0; }
+  .hero { padding: 24px 24px 26px; }
+  .hero-date { font-size: 1.75rem; }
+  .hero-total { font-size: 2.75rem; }
+}
+/* Dos columnas solo cuando la derecha tiene sitio: a 1024 partía «Quinceañe/ro» y el teléfono. */
+@media (min-width: 1200px) {
   .detail {
     display: grid;
     grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
     gap: 32px;
     align-items: start;
-    padding-top: 0;
+    max-width: none;
   }
-  .detail-main > .group-block:first-child { margin-top: 0; }
-  .hero { padding: 24px 24px 26px; }
-  .hero-date { font-size: 1.75rem; }
-  .hero-total { font-size: 2.75rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

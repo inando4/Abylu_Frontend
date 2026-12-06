@@ -62,7 +62,7 @@ export class LoginComponent {
     this.error.set(null);
 
     this.auth.login(this.form.getRawValue()).subscribe({
-      next: () => this.router.navigate(['/historial'], { replaceUrl: true }),
+      next: () => this.router.navigateByUrl(this.destino(), { replaceUrl: true }),
       error: (err: HttpErrorResponse) => {
         this.fallo(
           err.status === 401
@@ -74,6 +74,13 @@ export class LoginComponent {
         );
       },
     });
+  }
+
+  /** Tras entrar: la pantalla que se pidió con un enlace directo (solo rutas internas) o la agenda. */
+  private destino(): string {
+    const volver = this.router.parseUrl(this.router.url).queryParams['volver'];
+    return typeof volver === 'string' && volver.startsWith('/') && !volver.startsWith('//') && !volver.startsWith('/login')
+      ? volver : '/historial';
   }
 
   /** Muestra u oculta la contraseña en el campo correspondiente. */
@@ -92,7 +99,7 @@ export class LoginComponent {
     this.error.set(null);
 
     this.auth.guestLogin().subscribe({
-      next: () => this.router.navigate(['/historial'], { replaceUrl: true }),
+      next: () => this.router.navigateByUrl(this.destino(), { replaceUrl: true }),
       error: (err: HttpErrorResponse) => this.fallo(
         err?.status === 0
           ? 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.'

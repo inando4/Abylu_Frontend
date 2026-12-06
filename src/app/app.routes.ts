@@ -1,4 +1,6 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { ToastService } from './shared/ui/toast.service';
 import { authGuard, sinSesionGuard } from './guards/auth.guard';
 import { cambiosSinGuardarGuard } from './guards/cambios-sin-guardar.guard';
 
@@ -71,6 +73,13 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/detalle-cotizacion/detalle-cotizacion.component')
       .then(m => m.DetalleCotizacionComponent),
   },
-  // Cualquier otra URL lleva a la agenda (o al login, por el guard) en vez de una pantalla en blanco.
-  { path: '**', redirectTo: 'historial' },
+  // Cualquier otra URL lleva a la agenda (o al login, por el guard) en vez de una pantalla en
+  // blanco, y lo dice: sin el aviso parecía que el enlace había funcionado.
+  {
+    path: '**',
+    redirectTo: () => {
+      inject(ToastService).mostrar('Esa página no existe: te llevamos a la agenda.', 'info', 4000);
+      return 'historial';
+    },
+  },
 ];
