@@ -188,6 +188,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
     const limpio = campo.value.replace(/[^\d\s+\-()]/g, '');
     if (limpio !== campo.value) campo.value = limpio;
     this.textoBusqueda = limpio;
+    this.anuncioFiltro = '';
     this.busqueda$.next(normalizarTelefono(this.textoBusqueda));
   }
 
@@ -268,12 +269,27 @@ export class HistorialComponent implements OnInit, OnDestroy {
   elegirFiltro(f: Filtro): void {
     this.filtro = f;
     this.recalcular();
+    this.anunciarLista();
   }
 
   /** Tocar un día filtra la agenda a ese día; volver a tocarlo lo quita. */
   elegirDia(iso: string): void {
     this.diaSeleccionado = this.diaSeleccionado === iso ? null : iso;
     this.recalcular();
+    this.anunciarLista();
+  }
+
+  /** Lo que se anuncia al cambiar filtro o día (la lista cambia sin que el foco se mueva). */
+  anuncioFiltro = '';
+  private anunciarLista(): void {
+    const n = this.conteo[this.filtro];
+    const etiqueta = this.filtros.find(f => f.id === this.filtro)?.label ?? '';
+    const donde = this.diaSeleccionado ? `${this.larga(this.diaSeleccionado)}: ` : this.filtro === 'TODAS' ? 'Toda la agenda: ' : '';
+    const cuantas = n === 0 ? 'ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`;
+    const texto = `${donde}${this.filtro === 'TODAS' ? '' : etiqueta.toLowerCase() + ', '}${cuantas}.`;
+    // Vaciar y volver a poner: repetir el mismo texto también se anuncia.
+    this.anuncioFiltro = '';
+    setTimeout(() => this.anuncioFiltro = texto.charAt(0).toUpperCase() + texto.slice(1), 60);
   }
 
   /** Cotizaciones cuyo teléfono contiene lo buscado (en cualquier parte del número). */
@@ -321,6 +337,14 @@ export class HistorialComponent implements OnInit, OnDestroy {
       const cuantas = n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`;
       return `${cuantas} con «${this.textoBusqueda.trim()}»`;
     }
+    if (this.diaSeleccionado) {
+      // Con un día elegido, el subtítulo habla de ese día (igual que los contadores de los filtros).
+      const n = this.conteo.TODAS;
+      const pend = this.conteo.ENVIADA;
+      const dia = this.larga(this.diaSeleccionado);
+      return `${dia.charAt(0).toUpperCase() + dia.slice(1)}: ${n === 0 ? 'nada agendado' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`}`
+        + (pend > 0 ? ` · ${pend} ${pend === 1 ? 'pendiente' : 'pendientes'}` : '');
+    }
     const partes: string[] = [];
     const p = this.pendientesTotal;
     partes.push(p === 0 ? 'Nada pendiente de respuesta'
@@ -337,7 +361,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
     try {
       sessionStorage.setItem(CLAVE_ESTADO, JSON.stringify({
         texto: this.textoBusqueda, filtro: this.filtro, dia: this.diaSeleccionado,
-        semana: isoLocal(this.semanaInicio),
+        semana: isoLocal(this.semanaInicio), guardado: isoLocal(hoy()),
       }));
     } catch { /* sin almacenamiento: la agenda arranca limpia */ }
   }
@@ -352,6 +376,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
         this.textoBusqueda = e.texto;
         this.telefonoBusqueda = normalizarTelefono(e.texto);
       }
+      // La semana y el día elegidos solo se recuerdan en el mismo día: si la pestaña sigue
+      // abierta de un día para otro, la agenda vuelve a la semana de hoy.
+      if (e.guardado !== isoLocal(hoy())) return;
       const semana = parseFecha(e.semana);
       if (semana) this.semanaInicio = inicioSemana(semana);
       if (typeof e.dia === 'string' && parseFecha(e.dia) && !this.telefonoBusqueda) this.diaSeleccionado = e.dia;
@@ -619,7 +646,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (this.ocupadoId != null) return;
     this.ocupadoId = c.id;
     fila?.cerrar();
-    const aviso = this.toast.enCurso(`Generando PDF de ${c.numeroCotizacion}…`);
+    const aviso = this.toast.enCurso(`Generando PDF de ${c.numeroCotizacion}… puede tardar hasta medio minuto`);
     this.cotizacionService.descargarPdf(c.id).subscribe({
       next: (blob) => {
         guardarBlob(blob, `Cotizacion-${c.numeroCotizacion}.pdf`);

@@ -57,7 +57,9 @@ import { SheetDirective } from './sheet.directive';
             }
 
             <div class="confirm-actions">
-              <button type="button" class="btn btn-gray" (click)="confirm.responder(false)">{{ c.cancelar ?? 'Cancelar' }}</button>
+              <!-- Foco inicial en la opción que no cambia nada (lo habitual en un diálogo de aviso). -->
+              <button type="button" class="btn btn-gray" data-sheet-autofocus="siempre"
+                      (click)="confirm.responder(false)">{{ c.cancelar ?? 'Cancelar' }}</button>
               <button type="button" data-testid="confirmacion-ok"
                       [class]="'btn ' + (c.tono === 'ok' ? 'btn-success-solid' : c.tono === 'peligro' ? 'btn-danger-solid' : 'btn-primary')"
                       (click)="confirm.responder(true)">{{ c.confirmar }}</button>

@@ -38,6 +38,9 @@ export class ToastService {
   readonly toasts = signal<Toast[]>([]);
   private siguiente = 1;
   private timers = new Map<number, ReturnType<typeof setTimeout>>();
+  /** Cuándo se cierra cada aviso (para pausarlo y reanudarlo con el tiempo que le quedaba). */
+  private fin = new Map<number, number>();
+  private pausados = new Map<number, number>();
 
   constructor() {
     inject(Router).events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => {
@@ -75,22 +78,47 @@ export class ToastService {
     t.accion?.ejecutar();
   }
 
+  /**
+   * Con el foco o el puntero encima, el aviso no se va: quien va a pulsar «Deshacer» con el
+   * teclado (o lo está leyendo) no lo pierde a mitad de camino.
+   */
+  pausar(id: number): void {
+    if (!this.timers.has(id) || this.pausados.has(id)) return;
+    clearTimeout(this.timers.get(id));
+    this.timers.delete(id);
+    this.pausados.set(id, Math.max(0, (this.fin.get(id) ?? Date.now()) - Date.now()));
+  }
+
+  reanudar(id: number): void {
+    const resto = this.pausados.get(id);
+    if (resto === undefined) return;
+    this.pausados.delete(id);
+    if (this.toasts().some(t => t.id === id)) this.programar(id, Math.max(resto, 3000));
+  }
+
   cerrar(id: number): void {
     clearTimeout(this.timers.get(id));
     this.timers.delete(id);
+    this.fin.delete(id);
+    this.pausados.delete(id);
     this.toasts.update(l => l.filter(t => t.id !== id));
   }
 
   private reemplazar(nuevo: Toast): void {
     const enCurso = this.toasts().filter(t => t.enCurso).slice(-1);
     for (const t of this.toasts()) {
-      if (!t.enCurso) { clearTimeout(this.timers.get(t.id)); this.timers.delete(t.id); }
+      if (!t.enCurso) {
+        clearTimeout(this.timers.get(t.id));
+        this.timers.delete(t.id); this.fin.delete(t.id); this.pausados.delete(t.id);
+      }
     }
     this.toasts.set([...enCurso, nuevo]);
   }
 
   private programar(id: number, ms: number): void {
     clearTimeout(this.timers.get(id));
+    this.pausados.delete(id);
+    this.fin.set(id, Date.now() + ms);
     this.timers.set(id, setTimeout(() => this.cerrar(id), ms));
   }
 }

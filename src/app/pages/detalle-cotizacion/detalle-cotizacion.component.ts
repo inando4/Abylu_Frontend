@@ -1,6 +1,7 @@
 import { rescatarFoco } from '../../shared/ui/foco';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HeaderComponent } from '../../components/header/header.component';
 import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
@@ -39,6 +40,7 @@ export class DetalleCotizacionComponent implements OnInit {
   private router = inject(Router);
   private cotizacionService = inject(CotizacionService);
   private toast = inject(ToastService);
+  private titulo = inject(Title);
   private confirm = inject(ConfirmService);
 
   cotizacion: CotizacionResponse | null = null;
@@ -73,9 +75,11 @@ export class DetalleCotizacionComponent implements OnInit {
       next: (data) => {
         this.cotizacion = data;
         this.cargando = false;
+        this.titulo.setTitle(`${data.numeroCotizacion} · Abylu`);
       },
       error: (e) => {
         this.noCargo = e?.status === 404 ? 'no-existe' : 'fallo';
+        this.titulo.setTitle(`${this.noCargo === 'no-existe' ? 'Cotización no encontrada' : 'No se pudo abrir la cotización'} · Abylu`);
         this.error = 'No se pudo cargar la cotización.';
         this.cargando = false;
       }
@@ -150,7 +154,7 @@ export class DetalleCotizacionComponent implements OnInit {
     this.errorPdf = false;
     this.descargandoPdf = true;
     const numero = this.cotizacion.numeroCotizacion;
-    const aviso = this.toast.enCurso(`Generando PDF de ${numero}…`);
+    const aviso = this.toast.enCurso(`Generando PDF de ${numero}… puede tardar hasta medio minuto`);
 
     this.cotizacionService.descargarPdf(this.cotizacion.id).subscribe({
       next: (blob) => {

@@ -27,7 +27,9 @@
 
 .navbar-inner {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* Los lados nunca miden menos que su contenido («Vista previa», «Detalle»): si falta sitio,
+     cede el título del centro (se corta con «…»), no se pisan. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
   gap: 12px;
   height: var(--nav-h);
@@ -57,6 +59,7 @@
 .nav-back:active { opacity: 0.45; transition-duration: 0ms; }
 
 .nav-title {
+  min-width: 0;
   max-width: 52vw;
   overflow: hidden;
   font-size: 1.0625rem;

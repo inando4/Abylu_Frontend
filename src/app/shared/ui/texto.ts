@@ -19,7 +19,10 @@ export function plural(n: number, singular: string, pluralForma = `${singular}s`
   return `${n} ${n === 1 ? singular : pluralForma}`;
 }
 
-/** Para buscar sin que importen tildes ni mayúsculas: «Algodón» encuentra «algodon». */
+/**
+ * Para buscar sin que importen tildes, mayúsculas ni espacios de más: «Algodón» encuentra
+ * «algodon» y «mini  pizzas» (doble espacio) encuentra «Mini Pizzas».
+ */
 export function paraBuscar(texto: string | null | undefined): string {
-  return (texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  return (texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }

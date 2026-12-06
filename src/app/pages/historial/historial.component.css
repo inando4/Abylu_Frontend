@@ -142,7 +142,8 @@
   transition: box-shadow 160ms ease;
 }
 .pend-card:only-child { flex-basis: 100%; }
-.pend-card.is-sel { box-shadow: var(--shadow-card), inset 0 0 0 2px var(--accent-strong); }
+/* Borde de selección como contorno (se pinta encima del fondo del hover del botón interior). */
+.pend-card.is-sel { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
 .pend-open {
   display: grid;
   gap: 1px;

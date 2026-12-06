@@ -1,11 +1,12 @@
 import { Component, PLATFORM_ID, inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, NavigationError, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ShellComponent } from './components/shell/shell.component';
 import { ToastHostComponent } from './shared/ui/toast-host.component';
 import { ConfirmHostComponent } from './shared/ui/confirm-host.component';
+import { ToastService } from './shared/ui/toast.service';
 
 /** Rutas sin estructura de app (pantallas públicas). */
 const SIN_SHELL = ['/', '/login'];
@@ -40,6 +41,19 @@ export class AppComponent {
       .subscribe(e => {
         setTimeout(() => window.scrollTo(0, 0));
         if (e.id > 1) this.enfocarPantalla();
+      });
+    // Sin conexión, la pantalla pedida (se carga aparte) no llega: el menú «no hacía nada».
+    // Se avisa y se ofrece reintentar cuando vuelva la red.
+    const toast = inject(ToastService);
+    this.router.events
+      .pipe(filter((e): e is NavigationError => e instanceof NavigationError))
+      .subscribe(e => {
+        const msg = String((e.error as Error | undefined)?.message ?? e.error ?? '');
+        if (!/dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk/i.test(msg)) return;
+        toast.mostrar(navigator.onLine === false
+          ? 'Sin conexión: no se pudo abrir esa pantalla.'
+          : 'No se pudo abrir esa pantalla. Revisa tu conexión.', 'error', 8000,
+          { etiqueta: 'Reintentar', ejecutar: () => this.router.navigateByUrl(e.url) });
       });
   }
 

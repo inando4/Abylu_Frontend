@@ -100,7 +100,12 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
 
     const activo = document.activeElement as HTMLElement | null;
     this.disparador = activo && activo !== document.body && !this.el.contains(activo) ? activo : null;
-    this.panel?.focus({ preventScroll: true });
+    // Foco inicial: el control marcado (el buscador del catálogo con ratón y teclado; en táctil
+    // abriría el teclado en pantalla) o, si no, el panel.
+    const auto = this.panel?.querySelector<HTMLElement>('[data-sheet-autofocus]');
+    const usarAuto = !!auto && (auto.dataset['sheetAutofocus'] === 'siempre'
+      || window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+    (usarAuto ? auto : this.panel)?.focus({ preventScroll: true });
 
     this.zone.runOutsideAngular(() => {
       this.entrar();

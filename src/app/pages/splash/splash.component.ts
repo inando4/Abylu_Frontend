@@ -39,10 +39,13 @@ export class SplashComponent implements OnInit, OnDestroy {
     // Activar las animaciones (un tick después para garantizar el reflow inicial)
     this.timers.push(setTimeout(() => this.started = true, 50));
 
-    // Fundido global antes de navegar, con tiempo para leer la firma
-    this.timers.push(setTimeout(() => this.fadeOut = true, 2000));
+    // Fundido global antes de navegar, con tiempo para leer la firma. Con «reducir
+    // movimiento» la bienvenida es breve: sin animación, no hay nada que esperar.
+    const reducido = isPlatformBrowser(this.platformId)
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.timers.push(setTimeout(() => this.fadeOut = true, reducido ? 700 : 2000));
 
-    this.timers.push(setTimeout(() => this.salir(), 2400));
+    this.timers.push(setTimeout(() => this.salir(), reducido ? 900 : 2400));
   }
 
   ngOnDestroy(): void {
@@ -56,12 +59,14 @@ export class SplashComponent implements OnInit, OnDestroy {
     this.timers.push(setTimeout(() => this.salir(), 220));
   }
 
-  /** sessionStorage: la bienvenida no se repite en la misma pestaña. */
+  /** La bienvenida se ve una vez al día en el dispositivo (y nunca dos veces en la misma pestaña). */
   private yaVista(): boolean {
     if (!isPlatformBrowser(this.platformId)) return false;
     try {
-      if (sessionStorage.getItem('abylu.splash') === '1') return true;
+      const hoy = new Date().toDateString();
+      if (sessionStorage.getItem('abylu.splash') === '1' || localStorage.getItem('abylu.splash.dia') === hoy) return true;
       sessionStorage.setItem('abylu.splash', '1');
+      localStorage.setItem('abylu.splash.dia', hoy);
     } catch { /* sin almacenamiento: se muestra siempre */ }
     return false;
   }

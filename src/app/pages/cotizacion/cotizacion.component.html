@@ -77,7 +77,7 @@
   @if (errorCargaEdicion) {
     <div class="group no-cargo" role="alert" data-testid="error-carga-edicion">
       <div class="empty">
-        <span class="empty-title">No se pudo abrir la cotización para editarla</span>
+        <h1 class="empty-title">No se pudo abrir la cotización para editarla</h1>
         <span class="empty-sub">Puede que no exista o que se haya cortado la conexión. No se creará ninguna cotización nueva.</span>
         <div class="no-cargo-acc">
           <button type="button" class="btn btn-tinted btn-sm" (click)="reintentarCargaEdicion()">Reintentar</button>
@@ -189,6 +189,7 @@
                         [class.on]="fechaElegida === a.iso"
                         [attr.aria-pressed]="fechaElegida === a.iso"
                         [attr.aria-label]="a.sub ? a.label + ', ' + a.sub : null"
+                        [attr.aria-describedby]="invalido('fechaEvento') ? 'err-fecha' : null"
                         (click)="elegirFecha(a.iso)">{{ a.label }}@if (a.sub) {<span class="dchip-sub">· {{ a.sub }}</span>}</button>
               }
               <label class="dchip dchip--picker" [class.on]="fechaEsOtra" [class.is-error]="fechaEsOtra && invalido('fechaEvento')" (click)="abrirSelectorFecha($event)">
@@ -326,6 +327,11 @@
                   </svg>
                   Ilimitado · precio fijo
                 </div>
+                @if (precioAnteriorDe(item); as antes) {
+                  <p class="it-aviso" data-testid="aviso-precio-catalogo">
+                    Su precio en el catálogo cambió (antes S/ {{ antes | number:'1.2-2' }}): al guardar se usa el actual.
+                  </p>
+                }
               } @else {
                 <div class="it-ctrl">
                   <div class="stepper">
@@ -339,7 +345,8 @@
                            [attr.aria-invalid]="campoConError(item, 'cantidad')"
                            [attr.aria-describedby]="campoConError(item, 'cantidad') ? 'err-item-' + i : null"
                            (input)="onCantidadCambiada(i)" />
-                    <button type="button" [attr.aria-label]="'Más cantidad de ' + nombreItem(item)" (click)="pasoCantidad(i, 1)">
+                    <button type="button" [attr.aria-label]="'Más cantidad de ' + nombreItem(item)" (click)="pasoCantidad(i, 1)"
+                            [disabled]="(+item.get('cantidad')?.value || 0) >= maxCantidad">
                       <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                     </button>
                   </div>
@@ -419,12 +426,17 @@
               @if (errorItem(item); as e) {
                 <span class="field-err it-err" role="alert" [id]="'err-item-' + i" data-error>{{ e }}</span>
               }
+              @if (item.hasError('inactivo')) {
+                <button type="button" class="btn btn-tinted btn-sm it-fix" data-testid="pasar-a-medida"
+                        [attr.aria-describedby]="'err-item-' + i" (click)="pasarAMedida(i)">Pasar a medida</button>
+              }
             </div>
 
           </div>
         }
 
-        <button type="button" class="cell add-row" (click)="abrirPicker()" [disabled]="lleno">
+        <button type="button" class="cell add-row" (click)="abrirPicker()" [disabled]="lleno"
+                [attr.aria-describedby]="intentado && items.length === 0 ? 'err-productos' : null">
           <svg class="add-svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="12" fill="currentColor"/>
             <path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
@@ -433,6 +445,7 @@
         </button>
         <button type="button" class="cell add-row add-row--custom"
                 (click)="agregarItemPersonalizado()" [disabled]="lleno"
+                [attr.aria-describedby]="intentado && items.length === 0 ? 'err-productos' : null"
                 aria-label="Agregar producto a medida">
           <span class="add-pencil" aria-hidden="true">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
@@ -443,8 +456,16 @@
         </button>
       </div>
 
+      @if (errorEscalas) {
+        <div class="warn-banner" role="alert" data-testid="error-escalas">
+          No se pudieron cargar los precios por cantidad: los productos con escalas salen sin precio.
+          <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="reintentarEscalas()" [disabled]="cargandoEscalas">
+            {{ cargandoEscalas ? 'Cargando…' : 'Reintentar' }}
+          </button>
+        </div>
+      }
       @if (intentado && items.length === 0) {
-        <p class="field-err ajuste-err" data-error=".add-row" data-testid="falta-producto">Agrega al menos un producto, del catálogo o a medida.</p>
+        <p class="field-err ajuste-err" id="err-productos" data-error=".add-row" data-testid="falta-producto">Agrega al menos un producto, del catálogo o a medida.</p>
       }
       @if (mensajeExcesoFilas; as aviso) {
         <div class="warn-banner" data-testid="aviso-filas-pdf" role="alert">{{ aviso }}</div>
@@ -495,7 +516,7 @@
       @if (verErrorAjuste('descuento')) {
         <p class="field-err ajuste-err" id="err-descuento" data-error="#cot-descuento">{{ errorDescuento }}</p>
       }
-      <p class="group-note">@if (!verErrorAjuste('descuento')) {El descuento va en soles enteros. }Con descuento, la movilidad usa una de las 8 líneas.</p>
+      <p class="group-note">@if (!verErrorAjuste('descuento')) {El descuento va en soles enteros, hasta S/ 1,000. }Con descuento, la movilidad usa una de las 8 líneas.</p>
     </section>
 
     <!-- ══════════ Notas ══════════ -->
@@ -622,7 +643,7 @@
             <path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           </svg>
           <input type="text"
-                 data-testid="picker-search"
+                 data-testid="picker-search" data-sheet-autofocus
                  [(ngModel)]="pickerSearch"
                  [ngModelOptions]="{ standalone: true }"
                  aria-label="Buscar producto"

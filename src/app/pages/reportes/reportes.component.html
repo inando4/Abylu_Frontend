@@ -37,22 +37,30 @@
       <label class="range-pill" [class.is-custom]="presetActivo === 'custom'">
         <span class="range-lbl">Desde</span>
         <input class="range-input" type="date" data-testid="rango-desde"
+               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'desde' ? true : null"
+               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaVacia === 'desde' ? 'err-rango-vacio' : null"
                [value]="desde" (change)="onFechaCambiada('desde', $event)" />
       </label>
       <span class="range-sep" aria-hidden="true">→</span>
       <label class="range-pill" [class.is-custom]="presetActivo === 'custom'">
         <span class="range-lbl">Hasta</span>
         <input class="range-input" type="date" data-testid="rango-hasta"
+               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'hasta' ? true : null"
+               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaVacia === 'hasta' ? 'err-rango-vacio' : null"
                [value]="hasta" (change)="onFechaCambiada('hasta', $event)" />
       </label>
     </div>
     @if (rangoInvertido) {
-      <p class="field-err rango-err" role="alert" data-testid="rango-invertido">
+      <p class="field-err rango-err" role="alert" id="err-rango" data-testid="rango-invertido">
         «Desde» es posterior a «Hasta»: cambia una de las dos fechas. Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
       </p>
     } @else if (fechaVacia) {
-      <p class="field-err rango-err" role="alert" data-testid="rango-incompleto">
+      <p class="field-err rango-err" role="alert" id="err-rango-vacio" data-testid="rango-incompleto">
         Falta la fecha «{{ fechaVacia === 'desde' ? 'Desde' : 'Hasta' }}»: elígela para ver ese periodo. Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
+      </p>
+    } @else if (presetActivo === 'todo' && resumen && !cargando && resumen.desde === resumen.hasta) {
+      <p class="rango-nota" data-testid="rango-todo-un-dia">
+        «Todo» va del primer al último evento de tu agenda, y por ahora todos son del {{ formatearFecha(resumen.desde) }}.
       </p>
     }
 
@@ -153,9 +161,23 @@
                           rx="2.5" [attr.class]="'bar bar-' + b.tipo"
                           [class.sel]="barraSeleccionada?.clave === b.clave"
                           [style.animation-delay.ms]="i * 22"
-                          (click)="seleccionarBarra(b)" />
+                          (click)="seleccionarBarra(b)"><title>{{ b.etiqueta }}: S/ {{ b.ingreso | number:'1.2-2' }}</title></rect>
                   }
                 </svg>
+                <!-- Los mismos datos, en tabla, para lectores de pantalla (el gráfico es solo visual). -->
+                <table class="sr-only">
+                  <caption>Ingresos por {{ porAnio ? 'año' : 'mes' }} de cotizaciones aceptadas</caption>
+                  <thead><tr><th scope="col">{{ porAnio ? 'Año' : 'Mes' }}</th><th scope="col">Ingreso</th><th scope="col">Eventos</th></tr></thead>
+                  <tbody>
+                    @for (b of barras; track b.clave) {
+                      <tr>
+                        <th scope="row">{{ b.etiqueta }}{{ b.tipo === 'actual' ? (porAnio ? ' (año en curso)' : ' (mes en curso)') : b.tipo === 'futuro' ? ' (por venir)' : '' }}</th>
+                        <td>S/ {{ b.ingreso | number:'1.2-2' }}</td>
+                        <td>{{ b.cantidad }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
                 <div class="x-labels" aria-hidden="true">
                   @for (b of barras; track b.clave) {
                     @if (b.mostrarEtiqueta) {
@@ -173,7 +195,7 @@
                 · {{ barraSeleccionada.cantidad }} evento{{ barraSeleccionada.cantidad !== 1 ? 's' : '' }}
               </div>
             } @else {
-              <div class="chart-legend">
+              <div class="chart-legend" aria-hidden="true">
                 <span><i class="sw sw-pasado"></i>Realizado</span>
                 <span><i class="sw sw-actual"></i>{{ porAnio ? 'Año' : 'Mes' }} en curso</span>
                 <span><i class="sw sw-futuro"></i>Por venir</span>

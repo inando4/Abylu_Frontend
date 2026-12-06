@@ -141,7 +141,7 @@
                   [class.is-sel]="diaSeleccionado === d.iso"
                   [class.has-ev]="d.cantidad > 0"
                   [attr.aria-pressed]="diaSeleccionado === d.iso"
-                  [attr.aria-label]="larga(d.iso) + (d.esHoy ? ', hoy' : '') + ', ' + (d.cantidad ? d.cantidad + (d.cantidad === 1 ? ' cotización' : ' cotizaciones') : 'sin cotizaciones')"
+                  [attr.aria-label]="d.inicial + ' ' + d.numero + ': ' + larga(d.iso) + (d.esHoy ? ', hoy' : '') + ', ' + (d.cantidad ? d.cantidad + (d.cantidad === 1 ? ' cotización' : ' cotizaciones') : 'sin cotizaciones')"
                   (click)="elegirDia(d.iso)">
             <span class="wd-l" aria-hidden="true">{{ d.inicial }}</span>
             <span class="wd-n num" aria-hidden="true">{{ d.numero }}</span>
@@ -333,7 +333,7 @@
     }
   </section>
 
-  <p class="sr-only" aria-live="polite">{{ anuncioBusqueda }}</p>
+  <p class="sr-only" aria-live="polite">{{ anuncioFiltro || anuncioBusqueda }}</p>
 
   <!-- ══════════════ Vista previa (desktop) ══════════════ -->
   <section class="ag-preview" aria-label="Vista previa de la cotización">

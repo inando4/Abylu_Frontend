@@ -163,8 +163,10 @@ body {
   overscroll-behavior-y: contain;
 }
 
-html.sheet-open,
-html.sheet-open body { overflow: hidden; }
+/* Solo el documento deja de desplazarse. Si también se bloquea <body>, este pasa a ser su
+   propio contenedor de scroll y lo «sticky» (la columna de la vista previa en escritorio)
+   salta de sitio detrás del velo. */
+html.sheet-open { overflow: hidden; }
 /* El canal reservado de la barra de scroll queda fuera del scrim fijo: se oscurece igual. */
 html { transition: background-color 340ms ease; }
 html.sheet-open { background-color: #BCB3B5; }
@@ -783,6 +785,7 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
   box-shadow: inset 0 0 0 1px var(--accent-soft);
   color: var(--accent-ink);
 }
+h1.empty-title { margin: 0; }
 .empty-title { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.012em; color: var(--ink); }
 .empty-sub { max-width: 34ch; font-size: 0.9375rem; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
 
@@ -915,11 +918,24 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
   text-wrap: pretty;
 }
 .confirm-actions {
-  display: grid;
-  grid-template-columns: 1fr 1.45fr;
+  display: flex;
+  /* Si los dos textos no caben lado a lado (pantalla angosta, letra grande), se apilan: la
+     acción principal arriba y «Cancelar» debajo. Ningún botón se sale de la hoja. */
+  flex-wrap: wrap-reverse;
   gap: 12px;
   margin-top: 20px;
 }
+.confirm-actions > .btn {
+  flex: 1 1 auto;
+  width: max-content;
+  min-width: 0;
+  padding-inline: 18px;
+  white-space: normal;
+  text-wrap: balance;
+  text-align: center;
+  line-height: 1.2;
+}
+.confirm-actions > .btn:last-child { flex-grow: 1.45; }
 
 @media (min-width: 640px) {
   .sheet-layer { justify-content: center; padding: 24px; }
@@ -1199,7 +1215,8 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
   gap: 10px;
   max-width: min(440px, 100%);
   padding: 11px 18px 11px 14px;
-  border-radius: 999px;
+  /* En una línea se ve como píldora; con dos o tres (nombres largos) no recorta las esquinas. */
+  border-radius: 22px;
   background: rgba(36, 28, 32, 0.92);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
@@ -1213,7 +1230,18 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
 .toast--ok svg { color: #5FD08F; }
 .toast--error svg { color: #FF7A72; }
 .toast-spin { width: 16px; height: 16px; color: #fff; }
-.toast-txt { min-width: 0; overflow-wrap: anywhere; }
+.toast > svg, .toast-spin { flex: none; }
+/* Como mucho tres líneas: un nombre larguísimo no convierte el aviso en un bloque que tapa la
+   lista (el lector de pantalla lo lee entero). */
+.toast-txt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
 .toast.has-action { pointer-events: auto; padding-right: 6px; }
 /* Con un diálogo abierto los avisos se apartan: no tapan lo que se está confirmando. */
 .toast-stack { transition: opacity 160ms ease; }
@@ -1314,9 +1342,13 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
 }
 
 /* «Reintentar» dentro de un aviso de error. */
-.error-banner .banner-retry { display: flex; margin-top: 10px; }
+.error-banner .banner-retry, .warn-banner .banner-retry { display: flex; margin-top: 10px; }
 
 /* Solo para lectores de pantalla. */
+/* Títulos que reciben el foco al cambiar de pantalla (para lectores de pantalla): no son
+   controles, así que no se dibuja el anillo de foco sobre ellos. */
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
+
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;

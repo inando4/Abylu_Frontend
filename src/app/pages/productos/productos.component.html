@@ -306,6 +306,8 @@
               @if (escalasApartadas?.length) {
                 <strong class="nota-apartadas">@if (escalasApartadas!.length === 1) {Si guardas así, se quita su escala; si vuelves a otra categoría, reaparece.} @else {Si guardas así, se quitan sus {{ escalasApartadas!.length }} escalas; si vuelves a otra categoría, reaparecen.}</strong>
               }
+            } @else if (escalas.length === 0) {
+              El precio se define por las escalas, según la cantidad. <strong class="nota-apartadas" data-testid="nota-sin-escalas">Sin escalas, tendrás que poner el precio a mano en cada cotización.</strong>
             } @else {
               El precio se define por las escalas, según la cantidad.
             }

@@ -364,6 +364,12 @@ export class ProductosComponent implements OnInit {
   agregarEscala(): void {
     this.escalas.push(this.crearGrupoEscala());
     this.form.markAsDirty();
+    // El foco va a la cantidad de la escala nueva (lo siguiente que hay que escribir).
+    if (this.browser) {
+      this.cdr.detectChanges();
+      const n = this.escalas.length;
+      this.host.querySelector<HTMLElement>(`[aria-label="Cantidad de la escala ${n}"]`)?.focus();
+    }
   }
 
   quitarEscala(index: number): void {

@@ -418,6 +418,8 @@
 
 /* Errores de un ítem del carrito y de los ajustes. */
 .it-err { margin-top: 6px; }
+.it-fix { align-self: flex-start; margin-top: 8px; }
+.it-aviso { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.35; color: var(--coral-ink); }
 .ajuste-err { margin: 8px 16px 0; }
 .notas-count { text-align: right; }
 
@@ -626,7 +628,8 @@ textarea.it-name-input { resize: none; overflow: hidden; field-sizing: content; 
 /* Importes largos (5 cifras o más): la descripción conserva un ancho legible y el importe
    baja de línea. Con importes normales todo va en una fila (la × nunca queda sola abajo). */
 .it-top.is-largo { flex-wrap: wrap; }
-.it-top.is-largo .it-name { flex: 1 1 9rem; }
+.it-top.is-largo .it-name,
+.it-top.is-largo .it-name-input { flex: 1 1 9rem; }
 /* Letra grande (o barra estrecha): el total va en su propia fila y los botones debajo, cada
    uno con su texto en una línea; si aún no caben, bajan de fila en vez de pisarse. */
 .compose-bar { container-type: inline-size; }

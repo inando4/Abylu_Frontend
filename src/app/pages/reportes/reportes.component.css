@@ -94,7 +94,9 @@
 .ico-green { background: var(--success-soft); color: var(--success-ink); }
 .ico-ink   { background: var(--fill); color: var(--ink); }
 .ico-peach { background: #FFF0E6; color: #9E4220; }
-.hcard-t { flex: 1; min-width: 0; font-size: 0.875rem; font-weight: 600; letter-spacing: -0.006em; color: var(--ink); }
+/* Base = su texto: si título y periodo no caben juntos, el periodo baja de línea (con letra
+   grande no se pisan). */
+.hcard-t { flex: 1 1 auto; min-width: 0; font-size: 0.875rem; font-weight: 600; letter-spacing: -0.006em; color: var(--ink); }
 .hcard-when { font-size: 0.8125rem; color: var(--ink-2); white-space: nowrap; }
 .hcard-chev { position: absolute; top: 18px; right: 14px; color: var(--ink-4); transition: transform var(--spring-dur) var(--spring); }
 .hcard-btn .hcard-head { align-items: flex-start; padding-right: 14px; }
@@ -190,7 +192,8 @@
   .bar:hover { fill: var(--accent-press); }
 }
 .bar-actual { fill: var(--accent-strong); }
-.bar-futuro { fill: var(--peach); }
+/* «Por venir» no se distingue solo por el color: lleva borde punteado (igual en la leyenda). */
+.bar-futuro { fill: var(--peach); stroke: var(--coral-ink); stroke-width: 1.2; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
 .bar.sel { fill: var(--accent-ink); }
 .x-labels { position: absolute; inset: auto 0 0; height: 18px; }
 .xl {
@@ -210,7 +213,7 @@
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 .sw-pasado { background: var(--accent); }
 .sw-actual { background: var(--accent-strong); }
-.sw-futuro { background: var(--peach); }
+.sw-futuro { background: var(--peach); outline: 1.2px dashed var(--coral-ink); outline-offset: -1.2px; }
 
 /* ── Rankings ── */
 .rank-row, .tipo-row { align-items: flex-start; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
@@ -331,13 +334,14 @@
 .cli-vacio { margin: 0; font-size: 0.9375rem; color: var(--ink-2); }
 
 /* «En corto»: lo más vendido y los clientes que repiten, arriba (solo móvil). */
-.rep-corto { display: flex; flex-direction: column; margin-bottom: 16px; }
+.rep-corto { display: flex; flex-direction: column; margin: 20px 0 16px; }
 .corto-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; }
 .corto-lbl { flex-shrink: 0; color: var(--ink-2); }
 .corto-val { min-width: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 @media (min-width: 1024px) { .rep-corto { display: none; } }
 
 .rango-err { margin: 8px 4px 0; }
+.rango-nota { margin: 8px 4px 0; font-size: 0.8125rem; line-height: 1.35; color: var(--ink-2); }
 
 /* Escritorio: cabecera de la tarjeta sin comportamiento de botón. */
 .hcard-static { cursor: default; }

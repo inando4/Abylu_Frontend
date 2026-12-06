@@ -86,7 +86,41 @@ export class ReportesComponent implements OnInit {
       mq.addEventListener('change', alCambiar);
       this.destroyRef.onDestroy(() => mq.removeEventListener('change', alCambiar));
     }
-    this.aplicarPreset('anio');
+    // Al volver con Atrás (p. ej. desde «Ver en la agenda»), el periodo elegido sigue ahí.
+    const previo = this.leerPeriodo();
+    if (previo?.preset === 'custom' && previo.desde && previo.hasta) {
+      this.presetActivo = 'custom';
+      this.desde = previo.desde;
+      this.hasta = previo.hasta;
+      if (previo.comparar) this.modoComparacion = previo.comparar;
+      this.cargar();
+    } else {
+      if (previo?.comparar) this.modoComparacion = previo.comparar;
+      this.aplicarPreset(previo?.preset && previo.preset !== 'custom' ? previo.preset : 'anio');
+    }
+  }
+
+  private static readonly CLAVE_PERIODO = 'abylu.reportes.periodo';
+
+  private leerPeriodo(): { preset: PresetPeriodo; desde?: string; hasta?: string; comparar?: ModoComparacion } | null {
+    if (!this.browser) return null;
+    try {
+      const p = JSON.parse(sessionStorage.getItem(ReportesComponent.CLAVE_PERIODO) ?? 'null');
+      const presets: PresetPeriodo[] = ['mes', 'meses6', 'anio', 'todo', 'custom'];
+      if (!p || !presets.includes(p.preset)) return null;
+      const iso = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined;
+      return { preset: p.preset, desde: iso(p.desde), hasta: iso(p.hasta),
+        comparar: p.comparar === 'anterior' || p.comparar === 'anio' ? p.comparar : undefined };
+    } catch { return null; }
+  }
+
+  private guardarPeriodo(): void {
+    if (!this.browser) return;
+    try {
+      sessionStorage.setItem(ReportesComponent.CLAVE_PERIODO, JSON.stringify({
+        preset: this.presetActivo, desde: this.desde, hasta: this.hasta, comparar: this.modoComparacion,
+      }));
+    } catch { /* sin almacenamiento: vuelve a «Año» */ }
   }
 
   // ══════════ Periodo ══════════
@@ -128,6 +162,7 @@ export class ReportesComponent implements OnInit {
     this.cargando = true;
     this.error = '';
     this.barraSeleccionada = null;
+    this.guardarPeriodo();
 
     // Si falta alguna fecha, el backend la resuelve y se adopta lo que conteste:
     // así los inputs nunca quedan vacíos mostrando datos de un rango invisible
@@ -167,6 +202,7 @@ export class ReportesComponent implements OnInit {
   cambiarComparacion(modo: ModoComparacion): void {
     // Los dos periodos ya vienen en la misma respuesta: no hay que recargar.
     this.modoComparacion = modo;
+    this.guardarPeriodo();
   }
 
   /** Etiqueta del periodo con el que se compara, para no dejar el delta sin contexto. */

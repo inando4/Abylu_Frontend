@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { ToastService } from './toast.service';
+import { rescatarFoco } from './foco';
 
 /** Pila de avisos sobre la tab bar (móvil) o abajo al centro del contenido (desktop). */
 @Component({
@@ -8,7 +9,9 @@ import { ToastService } from './toast.service';
   template: `
     <div class="toast-stack" role="status" aria-live="polite">
       @for (t of toasts(); track t.id) {
-        <div class="toast" [class]="'toast toast--' + t.tipo" [class.has-action]="!!t.accion">
+        <div class="toast" [class]="'toast toast--' + t.tipo" [class.has-action]="!!t.accion"
+             (focusin)="entrar(t.id, $event)" (focusout)="salir(t.id, $event)"
+             (mouseenter)="servicio.pausar(t.id)" (mouseleave)="dentroConFoco(t.id) || servicio.reanudar(t.id)">
           @if (t.enCurso) {
             <span class="spinner toast-spin" aria-hidden="true"></span>
           } @else if (t.tipo === 'error') {
@@ -37,4 +40,49 @@ import { ToastService } from './toast.service';
 export class ToastHostComponent {
   readonly servicio = inject(ToastService);
   readonly toasts = this.servicio.toasts;
+  /** Dónde estaba el foco antes de entrar al aviso (adonde vuelve si el aviso desaparece). */
+  private focoPrevio: HTMLElement | null = null;
+  private conFoco: number | null = null;
+
+  constructor() {
+    effect(() => {
+      const ids = this.toasts().map(t => t.id);
+      if (this.conFoco === null || ids.includes(this.conFoco)) return;
+      // El aviso que tenía el foco se cerró (pulsado o por tiempo): el foco no se queda en <body>.
+      this.conFoco = null;
+      const previo = this.focoPrevio;
+      this.focoPrevio = null;
+      setTimeout(() => {
+        const a = document.activeElement;
+        if (a && a !== document.body && a.isConnected) return;
+        if (previo?.isConnected && previo.getClientRects().length > 0 && !previo.closest('[inert]')) previo.focus();
+        else rescatarFoco('#contenido h1', 'main h1', 'h1');
+      }, 120);
+    });
+  }
+
+  entrar(id: number, e: FocusEvent): void {
+    if (this.conFoco === null) {
+      const desde = e.relatedTarget as HTMLElement | null;
+      this.focoPrevio = desde && !desde.closest('.toast-stack') ? desde : this.focoPrevio;
+    }
+    this.conFoco = id;
+    this.servicio.pausar(id);
+  }
+
+  salir(id: number, e: FocusEvent): void {
+    const el = e.currentTarget as HTMLElement;
+    const hacia = e.relatedTarget as Node | null;
+    if (hacia && el.contains(hacia)) return;
+    setTimeout(() => {
+      // Si el aviso se quitó con el foco dentro, de devolverlo se encarga el effect.
+      if (!el.isConnected) return;
+      if (this.conFoco === id) this.conFoco = null;
+      this.servicio.reanudar(id);
+    });
+  }
+
+  dentroConFoco(id: number): boolean {
+    return this.conFoco === id;
+  }
 }

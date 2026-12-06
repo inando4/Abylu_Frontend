@@ -1,4 +1,5 @@
 import { rescatarFoco } from '../../shared/ui/foco';
+import { Title } from '@angular/platform-browser';
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, PLATFORM_ID, inject, OnDestroy } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -111,6 +112,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   private auth = inject(AuthService);
   private host: HTMLElement = inject(ElementRef).nativeElement;
   private toast = inject(ToastService);
+  private titulo = inject(Title);
   private confirm = inject(ConfirmService);
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
@@ -145,6 +147,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   /** Ya se guardó: salir no pide confirmación. */
   private guardado = false;
   readonly maxTexto = MAX_TEXTO;
+  readonly maxCantidad = MAX_CANTIDAD;
 
   /** Cerca del máximo se muestra el contador (el campo no deja pasar de 255: así no es en silencio). */
   cercaDelMaximo(valor: string | null | undefined): boolean {
@@ -305,13 +308,17 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     if (!this.route.snapshot.paramMap.get('id') && !fecha && !telefono) this.restaurarBorradorLocal();
     const auto = this.cotizacionForm.valueChanges.pipe(debounceTime(400))
       .subscribe(() => this.guardarBorradorLocal());
+    // Lo anunciado («Corrige 1 dato en rojo») ya se leyó: al seguir editando no queda un texto
+    // oculto que contradiga la barra.
+    const limpiarAnuncio = this.cotizacionForm.valueChanges.subscribe(() => { if (this.anuncio) this.anuncio = ''; });
+    this.destroyRef.onDestroy(() => limpiarAnuncio.unsubscribe());
     // Al salir (Atrás, otra pestaña de la app) se guarda lo último aunque no haya pasado el debounce.
     this.destroyRef.onDestroy(() => {
       auto.unsubscribe();
       if (!this.guardado) this.guardarBorradorLocal();
     });
     if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) this.cotizacionForm.patchValue({ fechaEvento: fecha });
-    if (telefono) this.cotizacionForm.patchValue({ clienteTelefono: telefono });
+    if (telefono) this.cotizacionForm.patchValue({ clienteTelefono: telefonoLegible(telefono) });
 
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
@@ -342,7 +349,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     this.cargando = true;
     // Con las escalas aún sin llegar, cada producto parecería «precio puesto a mano» y al
     // cambiar la cantidad conservaría el precio viejo: se precarga cuando están las dos cosas.
-    forkJoin([this.cotizacionService.buscarPorId(id), this.escalasListas.pipe(take(1))]).subscribe({
+    forkJoin([this.cotizacionService.buscarPorId(id), this.escalasListas.pipe(take(1)), this.catalogoListo.pipe(take(1))]).subscribe({
       next: ([cotizacion]) => {
         if (cotizacion.estado === 'ACEPTADA' || cotizacion.estado === 'RECHAZADA') {
           this.router.navigate(['/historial', id]);
@@ -361,6 +368,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       },
       error: () => {
         this.errorCargaEdicion = true;
+        this.titulo.setTitle('No se pudo abrir la cotización · Abylu');
         this.cargando = false;
       }
     });
@@ -369,9 +377,11 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   private precargarFormulario(cotizacion: CotizacionResponse): void {
     this.cotizacionId = cotizacion.id;
     this.numeroCotizacion = cotizacion.numeroCotizacion;
+    this.titulo.setTitle(`Editar ${cotizacion.numeroCotizacion} · Abylu`);
 
     this.cotizacionForm.patchValue({
-      clienteTelefono: cotizacion.clienteTelefono,
+      // Igual que en la agenda y la vista previa: «987 654 321».
+      clienteTelefono: telefonoLegible(cotizacion.clienteTelefono),
       lugarEvento:     cotizacion.lugarEvento,
       tipoEvento:      cotizacion.tipoEvento || '',
       fechaEvento:     cotizacion.fechaEvento,
@@ -387,7 +397,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     this.cotizacionForm.get('fechaEvento')!.updateValueAndValidity();
     this.valorInicial = JSON.stringify(this.cotizacionForm.getRawValue());
     // Datos guardados que hoy no pasan la validación (p. ej. un teléfono viejo): se ven ya.
-    const marcar = (g: FormGroup) => Object.values(g.controls).forEach(c => { if (c.invalid) c.markAsTouched(); });
+    const marcar = (g: FormGroup) => Object.values(g.controls).forEach(c => { if (c.invalid) { c.markAsTouched(); c.markAsDirty(); } });
     marcar(this.cotizacionForm);
     this.items.controls.forEach(g => marcar(g as FormGroup));
   }
@@ -409,7 +419,14 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const unitario = det.esIlimitado || exacto == null ? exacto : Math.round(exacto * 10000) / 10000;
     const subtotalFijo = !det.esIlimitado && det.cantidad && unitario != null
       && Math.abs(Math.round(det.cantidad * unitario * 100) / 100 - det.subtotal) > 0.004 ? det.subtotal : null;
-    return this.grupoItem({
+    // Un ilimitado siempre se guarda con el precio que hoy tiene en el catálogo (así lo calcula
+    // el servidor): si cambió, el formulario muestra ese precio y avisa del anterior, para que
+    // lo que se ve sea lo que se guarda.
+    const enCatalogo = det.esIlimitado && det.productoId != null
+      ? this.productos.find(p => p.id === det.productoId) : undefined;
+    const precioNuevo = enCatalogo && Math.abs(enCatalogo.precioUnitario - det.subtotal) > 0.004
+      ? enCatalogo.precioUnitario : null;
+    const grupo = this.grupoItem({
       subtotalFijo,
       precioManual: manual,
       productoId: det.productoId,
@@ -419,9 +436,11 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       descripcionManual: esPersonalizado ? (det.descripcionManual ?? det.productoNombre) : null,
       esPersonalizado,
       nombreProducto: det.productoNombre,
-      precioUnitarioVista: unitario,
-      subtotalItem: det.subtotal,
+      precioUnitarioVista: precioNuevo ?? unitario,
+      subtotalItem: precioNuevo ?? det.subtotal,
     });
+    if (precioNuevo != null) this.precioAnterior.set(grupo, det.subtotal);
+    return grupo;
   }
 
   private initForm(): void {
@@ -466,11 +485,24 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   errorCatalogo = false;
   cargandoCatalogo = false;
 
+  /** Catálogo activo recibido: con él se sabe qué productos de una cotización ya no se ofrecen. */
+  catalogoCargado = false;
+  private catalogoListo = new ReplaySubject<void>(1);
+
   private cargarProductos(): void {
     this.cargandoCatalogo = true;
     this.productoService.listarActivos().subscribe({
-      next: (data) => { this.productos = data; this.errorCatalogo = false; this.cargandoCatalogo = false; },
-      error: () => { this.errorCatalogo = true; this.cargandoCatalogo = false; }
+      next: (data) => {
+        this.productos = data;
+        this.errorCatalogo = false;
+        this.cargandoCatalogo = false;
+        this.catalogoCargado = true;
+        this.catalogoListo.next();
+        // Productos desactivados en la cotización: ahora se pueden detectar (y bloquear el guardado).
+        this.items.controls.forEach(c => c.updateValueAndValidity({ emitEvent: false }));
+        this.cotizacionForm.updateValueAndValidity({ emitEvent: false });
+      },
+      error: () => { this.errorCatalogo = true; this.cargandoCatalogo = false; this.catalogoListo.next(); }
     });
   }
 
@@ -481,12 +513,51 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   /** Avisa cuando las escalas llegaron (o fallaron): la edición las necesita para precargar. */
   private escalasListas = new ReplaySubject<void>(1);
+  /** Las escalas no llegaron: los precios por cantidad no se conocen (se avisa y se puede reintentar). */
+  errorEscalas = false;
+  cargandoEscalas = false;
 
   private cargarEscalas(): void {
+    this.cargandoEscalas = true;
     this.productoService.listarEscalas().subscribe({
-      next: (data) => { this.escalas = data; this.escalasListas.next(); },
-      error: () => { console.warn('No se pudieron cargar las escalas de precio'); this.escalasListas.next(); }
+      next: (data) => { this.escalas = data; this.errorEscalas = false; this.cargandoEscalas = false; this.escalasListas.next(); },
+      error: () => { this.errorEscalas = true; this.cargandoEscalas = false; this.escalasListas.next(); }
     });
+  }
+
+  reintentarEscalas(): void {
+    if (!this.cargandoEscalas) this.cargarEscalas();
+  }
+
+  /** Producto del catálogo que ya no está activo (se desactivó después de cotizarlo). */
+  private esInactivo(productoId: unknown): boolean {
+    return productoId != null && this.catalogoCargado && !this.productos.some(p => p.id === +productoId);
+  }
+
+  /**
+   * Un producto desactivado no se puede volver a guardar (el servidor lo rechaza): se pasa a
+   * producto a medida con su mismo nombre, cantidad e importe.
+   */
+  pasarAMedida(index: number): void {
+    const v = (this.items.at(index) as FormGroup).getRawValue();
+    const cantidad = v.esIlimitado ? 1 : (+v.cantidad || 1);
+    const importe = centimos(Math.max(0, +v.subtotalItem || 0));
+    const unitario = Math.round(importe / cantidad * 10000) / 10000;
+    const fijo = Math.abs(centimos(cantidad * unitario) - importe) > 0.004 ? importe : null;
+    this.items.setControl(index, this.grupoItem({
+      esPersonalizado: true, productoId: null, esIlimitado: false, precioManual: true,
+      descripcionManual: v.nombreProducto, nombreProducto: v.nombreProducto,
+      cantidad, precioUnitarioManual: unitario, precioUnitarioVista: unitario,
+      subtotalItem: importe, subtotalFijo: fijo,
+    }));
+    this.cotizacionForm.markAsDirty();
+    this.anunciar(`«${v.nombreProducto}» ahora es un producto a medida, con el mismo importe.`);
+  }
+
+  /** Ilimitado cuyo precio de catálogo cambió desde que se cotizó: precio que tenía. */
+  private precioAnterior = new WeakMap<AbstractControl, number>();
+  precioAnteriorDe(item: AbstractControl): number | null {
+    return this.precioAnterior.get(item) ?? null;
   }
 
   /**
@@ -631,6 +702,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   private grupoItem(v: ValoresItem): FormGroup {
     const esIlimitado = !!v.esIlimitado;
     const esPersonalizado = !!v.esPersonalizado;
+    const activo: ValidatorFn = (g) =>
+      !g.get('esPersonalizado')?.value && this.esInactivo(g.get('productoId')?.value) ? { inactivo: true } : null;
     return this.fb.group({
       precioManual:         [!!v.precioManual],
       productoId:           [v.productoId ?? null, esPersonalizado ? [] : Validators.required],
@@ -645,7 +718,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       subtotalItem:         [v.subtotalItem ?? 0],
       // Subtotal escrito a mano: se envía el precio exacto que lo reproduce (no uno redondeado).
       subtotalFijo:         [v.subtotalFijo ?? null],
-    });
+    }, { validators: activo });
   }
 
   private crearGrupoProducto(producto: Producto, cantidadElegida?: number): FormGroup {
@@ -752,6 +825,9 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const itemGroup = this.items.at(index) as FormGroup;
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const productoId = itemGroup.get('productoId')?.value;
+    // Importe escrito a mano (p. ej. S/ 10 por 3): su precio exacto (10/3) sigue valiendo para
+    // la cantidad nueva; el redondeado a 4 decimales daría 9,999.90 en vez de 10,000 por 3000.
+    const fijoAntes = +itemGroup.get('subtotalFijo')?.value || 0;
 
     itemGroup.patchValue({ subtotalFijo: null });
     // Cantidad inválida (decimal, fuera de rango): la fila vale 0, igual que en el total.
@@ -774,7 +850,16 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     }
 
     const precio = +itemGroup.get('precioUnitarioManual')?.value || 0;
-    itemGroup.patchValue({ subtotalItem: Math.round(cantidad * precio * 100) / 100 });
+    const redondeado = Math.round(cantidad * precio * 100) / 100;
+    const cantidadAntes = fijoAntes > 0 && precio > 0 ? Math.round(fijoAntes / precio) : 0;
+    if (cantidadAntes > 0) {
+      const exacto = centimos(cantidad * fijoAntes / cantidadAntes);
+      if (Math.abs(exacto - redondeado) > 0.004) {
+        itemGroup.patchValue({ subtotalItem: exacto, subtotalFijo: exacto });
+        return;
+      }
+    }
+    itemGroup.patchValue({ subtotalItem: redondeado });
   }
 
   /** Vuelve al precio de la escala tras haberlo cambiado a mano. */
@@ -920,6 +1005,9 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   errorItem(item: AbstractControl): string | null {
     if (item.valid) return null;
+    if (item.hasError('inactivo')) {
+      return 'Ya no está en tu catálogo (lo desactivaste): pásalo a medida o quítalo para poder guardar';
+    }
     // Cada campo se juzga cuando ya se tocó: escribir la descripción no regaña por el precio.
     const ver = (n: string) => { const c = item.get(n); return !!c && c.invalid && (this.intentado || c.touched || c.dirty); };
     const errores: string[] = [];
@@ -1017,16 +1105,19 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
           .join(', ');
         // En modo invitado el archivo no debe llevar la marca real del negocio.
         const prefijo = this.auth.esInvitado() ? 'Cotizacion' : 'Cotizacion ABYLU';
+        const aviso = this.toast.enCurso(`${cotizacion.numeroCotizacion} guardada. Generando el PDF… puede tardar hasta medio minuto`);
 
         this.cotizacionService.descargarPdf(cotizacion.id).subscribe({
           next: (pdfBlob) => {
             guardarBlob(pdfBlob, `${prefijo} - ${itemsDesc}.pdf`);
             this.cargando = false;
+            this.toast.cerrar(aviso);
             this.toast.mostrar(`${cotizacion.numeroCotizacion} · PDF descargado`);
             this.router.navigate(['/historial', cotizacion.id]);
           },
           error: () => {
             this.cargando = false;
+            this.toast.cerrar(aviso);
             this.toast.mostrar(`${cotizacion.numeroCotizacion} se guardó, pero el PDF falló: tócalo en «Descargar PDF» para reintentar.`, 'error', 7000);
             this.router.navigate(['/historial', cotizacion.id]);
           }
@@ -1171,7 +1262,18 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       const msg = this.host.querySelector<HTMLElement>('.composer [data-error]');
       if (!msg) return;
       const zona = msg.closest<HTMLElement>('.cell') ?? msg.closest<HTMLElement>('.group-block') ?? msg;
-      zona.scrollIntoView({ block: 'center', behavior: this.movimiento });
+      // Se centra en el hueco que dejan la cabecera fija y la barra del total (con su etiqueta
+      // a la vista); si el bloque no cabe, se alinea su borde de arriba bajo la cabecera.
+      const nav = document.querySelector<HTMLElement>('app-header .navbar');
+      const navRect = nav?.getBoundingClientRect();
+      const arriba = navRect && navRect.height > 0 ? navRect.bottom + 8 : 8;
+      const barra = this.host.querySelector<HTMLElement>('.compose-bar');
+      const abajo = barra && getComputedStyle(barra).position === 'fixed'
+        ? barra.getBoundingClientRect().top - 8 : window.innerHeight - 8;
+      const r = zona.getBoundingClientRect();
+      const libre = abajo - arriba;
+      const delta = r.height <= libre ? r.top - (arriba + (libre - r.height) / 2) : r.top - arriba;
+      window.scrollBy({ top: delta, behavior: this.movimiento });
       const objetivo = msg.dataset['error'];
       const campo = objetivo
         ? this.host.querySelector<HTMLElement>(objetivo)
@@ -1239,7 +1341,10 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   seleccionarTodo(event: FocusEvent): void {
     const input = event.target as HTMLInputElement;
     this.recienEnfocado = input;
-    setTimeout(() => input.select());
+    // Si ya se tecleó algo (tecleo muy rápido tras el clic), no se selecciona: lo escrito se
+    // reemplazaría con la tecla siguiente («25» quedaba en «5»).
+    const valor = input.value;
+    setTimeout(() => { if (input.value === valor && document.activeElement === input) input.select(); });
     setTimeout(() => { if (this.recienEnfocado === input) this.recienEnfocado = null; }, 800);
   }
 
@@ -1255,8 +1360,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   seleccionarAlTocar(event: MouseEvent): void {
     if (event.target !== this.recienEnfocado) return;
-    (event.target as HTMLInputElement).select();
     this.recienEnfocado = null;
+    (event.target as HTMLInputElement).select();
   }
   private recienEnfocado: HTMLInputElement | null = null;
 
@@ -1266,7 +1371,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     if (digitos.length === 9) {
       event.preventDefault();
       const c = this.cotizacionForm.get('clienteTelefono')!;
-      c.setValue(digitos);
+      c.setValue(telefonoLegible(digitos));
       c.markAsDirty();
     }
   }
@@ -1283,11 +1388,11 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     }
   }
 
-  /** Al salir del campo, «987 654 321» o «+51987654321» quedan como 9 dígitos. */
+  /** Al salir del campo, «987654321» o «+51987654321» quedan como «987 654 321» (como en la agenda). */
   onTelefonoBlur(): void {
     const c = this.cotizacionForm.get('clienteTelefono')!;
-    const digitos = normalizarTelefono(c.value);
-    if (digitos.length === 9 && digitos !== c.value) c.setValue(digitos);
+    const legible = telefonoLegible(c.value);
+    if (normalizarTelefono(c.value).length === 9 && legible !== c.value) c.setValue(legible);
   }
 
   /**
@@ -1366,6 +1471,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       const paso = g.get('esPersonalizado')?.value ? 1 : 10;
       sig = Math.max(1, actual + delta * paso);
     }
+    sig = Math.min(MAX_CANTIDAD, sig);
     g.patchValue({ cantidad: sig });
     this.onCantidadCambiada(index);
   }
@@ -1498,8 +1604,23 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     try { localStorage.removeItem(this.claveLocal); } catch { /* sin almacenamiento */ }
   }
 
-  /** «Empezar de cero»: limpia el formulario y olvida lo guardado. */
+  /** «Empezar de cero»: limpia el formulario y olvida lo guardado (con «Deshacer» unos segundos). */
   empezarDeCero(): void {
+    const { items: itemsAntes, ...camposAntes } = this.cotizacionForm.getRawValue();
+    this.vaciarFormulario();
+    this.toast.mostrar('Empezaste una cotización nueva', 'info', 6000, {
+      etiqueta: 'Deshacer',
+      ejecutar: () => {
+        this.cotizacionForm.patchValue(camposAntes);
+        (itemsAntes ?? []).forEach((item: Record<string, unknown>) => this.items.push(this.grupoItem(item as ValoresItem)));
+        this.cotizacionForm.markAsDirty();
+        this.borradorRecuperado = true;
+        this.guardarBorradorLocal();
+      },
+    });
+  }
+
+  private vaciarFormulario(): void {
     this.items.clear();
     this.cotizacionForm.reset({
       clienteTelefono: '', lugarEvento: '', tipoEvento: '', fechaEvento: '',

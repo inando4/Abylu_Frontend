@@ -236,7 +236,7 @@
   @if (!cargando && !cotizacion && noCargo) {
     <div class="group no-cargo" role="alert">
       <div class="empty">
-        <span class="empty-title">{{ noCargo === 'no-existe' ? 'Esta cotización no existe' : 'No se pudo abrir esta cotización' }}</span>
+        <h1 class="empty-title">{{ noCargo === 'no-existe' ? 'Esta cotización no existe' : 'No se pudo abrir esta cotización' }}</h1>
         <span class="empty-sub">
           {{ noCargo === 'no-existe'
               ? 'Puede que el enlace esté mal escrito. Búscala en tu agenda.'
