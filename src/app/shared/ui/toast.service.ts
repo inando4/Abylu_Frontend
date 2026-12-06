@@ -42,7 +42,9 @@ export class ToastService {
   constructor() {
     inject(Router).events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => {
       const limite = Date.now() - 1500;
-      const fuera = this.toasts().filter(t => !t.enCurso && (t.viajo || t.creado < limite));
+      // Un aviso con botón («Marcar enviada», «Deshacer», «Reintentar») habla de la pantalla que
+      // se deja: nunca viaja a la siguiente, donde taparía otros controles sin contexto.
+      const fuera = this.toasts().filter(t => !t.enCurso && (t.viajo || t.accion || t.creado < limite));
       fuera.forEach(t => this.cerrar(t.id));
       this.toasts.update(l => l.map(t => t.enCurso ? t : { ...t, viajo: true }));
     });

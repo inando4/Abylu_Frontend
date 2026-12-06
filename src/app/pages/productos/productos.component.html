@@ -15,7 +15,7 @@
 <main class="screen prod-screen">
   <header class="large-title">
     <h1 tabindex="-1">Productos</h1>
-    <p class="large-sub">Toca un producto para editarlo. <span class="solo-tactil">Desliza o usa</span><span class="solo-raton">Usa</span> ⋯ para desactivarlo (se puede deshacer).</p>
+    <p class="large-sub"><span class="solo-tactil">Toca</span><span class="solo-raton">Haz clic en</span> un producto para editarlo. <span class="solo-tactil">Desliza o usa</span><span class="solo-raton">Usa</span> ⋯ para desactivarlo (se puede deshacer).</p>
   </header>
 
   @if (!cargando && activos.length > 0) {
@@ -95,7 +95,13 @@
                 <path d="M16 16l4 4"/>
               </svg>
             </span>
-            <span class="empty-sub">No hay productos que coincidan con “{{ busqueda }}”.</span>
+            <span class="empty-sub">
+              @if (desactivadosFiltrados.length > 0) {
+                Ningún producto activo coincide con “{{ busqueda }}”; {{ desactivadosFiltrados.length === 1 ? 'hay 1 desactivado' : 'hay ' + desactivadosFiltrados.length + ' desactivados' }} abajo.
+              } @else {
+                No hay productos que coincidan con “{{ busqueda }}”.
+              }
+            </span>
           </div>
         </div>
       </div>
@@ -168,7 +174,7 @@
   }
 
   <!-- ══════════ Desactivados ══════════ -->
-  @if (!cargando && desactivados.length > 0) {
+  @if (!cargando && desactivadosFiltrados.length > 0) {
     <section class="group-block off-block">
       <div class="group">
         <button type="button" class="cell toggle-desactivados"
@@ -180,7 +186,7 @@
             </svg>
           </span>
           Desactivados
-          <span class="count">({{ desactivados.length }})</span>
+          <span class="count">({{ desactivadosFiltrados.length }})</span>
           <svg class="chev chev-rot" [class.open]="desactivadosOpen"
                width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
             <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8"
@@ -189,7 +195,7 @@
         </button>
 
         @if (desactivadosOpen) {
-          @for (p of desactivados; track p.id) {
+          @for (p of desactivadosFiltrados; track p.id) {
             <div class="cell prod-row inactiva">
               <span class="prod-ava is-off" aria-hidden="true">{{ emoji(p) }}</span>
               <div class="prod-text">
@@ -202,6 +208,7 @@
                 </div>
               </div>
               <button type="button" class="btn btn-tinted btn-sm btn-reactivar"
+                      [attr.aria-label]="'Reactivar ' + p.nombre"
                       [disabled]="reactivandoId === p.id"
                       (click)="reactivar(p)">
                 {{ reactivandoId === p.id ? 'Reactivando…' : 'Reactivar' }}
@@ -295,6 +302,9 @@
           <p class="group-note">
             @if (esIlimitado) {
               Los ilimitados cobran solo el precio fijo — no llevan escalas.
+              @if (escalasApartadas?.length) {
+                <strong class="nota-apartadas">@if (escalasApartadas!.length === 1) {Si guardas así, se quita su escala; si vuelves a otra categoría, reaparece.} @else {Si guardas así, se quitan sus {{ escalasApartadas!.length }} escalas; si vuelves a otra categoría, reaparecen.}</strong>
+              }
             } @else {
               El precio se define por las escalas, según la cantidad.
             }

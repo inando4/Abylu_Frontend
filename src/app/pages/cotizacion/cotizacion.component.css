@@ -375,7 +375,7 @@
   justify-content: center;
   gap: 1px;
   flex-shrink: 0;
-  width: 56px;
+  width: 64px;
   height: 50px;
   padding: 0;
   border: 0;
@@ -388,8 +388,8 @@
 }
 .bar-draft:active:not(:disabled) { transform: scale(0.92); transition-duration: 90ms, 0ms; transition-timing-function: ease-out; }
 .bar-draft:disabled { opacity: 0.45; cursor: not-allowed; }
-.bar-draft svg { width: 18px; height: 18px; }
-.bar-draft-lbl { font-size: 0.625rem; font-weight: 600; letter-spacing: 0.01em; }
+.bar-draft svg { width: 16px; height: 16px; flex-shrink: 0; }
+.bar-draft-lbl { max-width: 58px; font-size: 0.6875rem; font-weight: 600; line-height: 1.05; letter-spacing: 0; text-align: center; }
 @media (hover: hover) and (pointer: fine) {
   .bar-draft:hover:not(:disabled) { background: var(--fill-2); }
 }
@@ -470,12 +470,12 @@
 }
 .doc-logo { display: block; width: auto; height: 30px; }
 .doc-id { display: flex; flex-direction: column; align-items: flex-end; }
-.doc-kind { font-size: 0.6562rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-ink); }
+.doc-kind { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-ink); }
 .doc-num { font-size: 0.9375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .doc-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 16px 0; }
 .doc-meta > div { min-width: 0; }
 .doc-meta .doc-wide { grid-column: 1 / -1; }
-.doc-meta dt { font-size: 0.625rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+.doc-meta dt { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
 .doc-meta dd { margin: 2px 0 0; font-size: 0.8438rem; font-weight: 500; overflow-wrap: anywhere; }
 .doc-meta dd::first-letter { text-transform: uppercase; }
 .doc-table { border-radius: 8px; box-shadow: inset 0 0 0 1px var(--separator); overflow: hidden; }
@@ -490,7 +490,7 @@
   border-top: 0;
   background: var(--accent-wash);
   color: var(--accent-ink);
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -598,7 +598,7 @@
 
 /* De dónde sale el precio de un ítem del catálogo. */
 .it-origen { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 0.8125rem; color: var(--ink-2); }
-.it-origen.is-manual { color: var(--coral-ink); }
+.it-origen.is-manual, .it-origen.is-aviso { color: var(--coral-ink); }
 .it-origen-btn {
   min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px;
   background: var(--accent-soft); color: var(--accent-ink);
@@ -609,9 +609,10 @@ textarea.it-name-input { resize: none; overflow: hidden; field-sizing: content; 
 .add-row:disabled { opacity: 0.45; cursor: not-allowed; }
 .esc:disabled { opacity: 0.45; }
 
-/* Importes largos: la descripción conserva un ancho legible y el importe baja de línea. */
-.it-top { flex-wrap: wrap; }
-.it-name { flex: 1 1 9rem; }
+/* Importes largos (5 cifras o más): la descripción conserva un ancho legible y el importe
+   baja de línea. Con importes normales todo va en una fila (la × nunca queda sola abajo). */
+.it-top.is-largo { flex-wrap: wrap; }
+.it-top.is-largo .it-name { flex: 1 1 9rem; }
 /* Totales de 6 cifras o más: el total pasa a su propia fila sobre los botones (como en desktop). */
 .bar-inner.is-largo { flex-wrap: wrap; }
 .bar-inner.is-largo .bar-total { order: -1; flex: 1 0 100%; flex-direction: row; align-items: baseline; justify-content: space-between; padding: 0 6px 4px; }

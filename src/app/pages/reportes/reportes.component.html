@@ -95,7 +95,7 @@
       @if (hayDatos) {
         <section class="group rep-corto" aria-label="En corto">
           <a class="cell corto-row" href="#sec-top" (click)="irA($event, 'sec-top')">
-            <span class="corto-lbl">Lo más vendido</span>
+            <span class="corto-lbl">Lo más vendido del catálogo</span>
             <span class="corto-val">{{ masVendido }}</span>
           </a>
           <a class="cell corto-row" href="#sec-clientes" (click)="irA($event, 'sec-clientes')">
@@ -177,7 +177,7 @@
             }
           }
           @if (resumen.periodoEnCurso && hayDatos && comparado) {
-            <p class="hcard-note">Este periodo aún no termina, así que la comparación va en desventaja.</p>
+            <p class="hcard-note">{{ presetActivo === 'anio' ? 'El año' : presetActivo === 'mes' ? 'El mes' : 'Este periodo' }} todavía no termina: se compara lo vendido hasta hoy con el periodo anterior completo.</p>
           }
         </article>
 

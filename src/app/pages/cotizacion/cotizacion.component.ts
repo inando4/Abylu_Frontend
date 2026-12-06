@@ -63,6 +63,10 @@ export const MAX_TEXTO = 255;
 const celular: ValidatorFn = (c) =>
   !c.value || esCelularValido(c.value) ? null : { celular: true };
 
+/** 1234.5 → «1,234.50» (mismo formato que el resto de importes de la app). */
+const soles2 = (n: number): string =>
+  n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 const textoNoVacio: ValidatorFn = (c) =>
   typeof c.value === 'string' && c.value.trim() === '' && c.value !== '' ? { required: true } : null;
 
@@ -742,7 +746,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   /** De dónde sale el precio de un ítem del catálogo, para mostrarlo bajo la cantidad. */
-  origenPrecio(item: AbstractControl): { texto: string; manual: boolean } | null {
+  origenPrecio(item: AbstractControl): { texto: string; manual: boolean; aviso?: boolean } | null {
     const productoId = item.get('productoId')?.value;
     if (productoId == null || item.get('esIlimitado')?.value || item.get('esPersonalizado')?.value) return null;
     const cantidad = +item.get('cantidad')?.value || 0;
@@ -750,6 +754,9 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     if (!escala) return null;
     if (item.get('precioManual')?.value) return { texto: 'Precio puesto a mano', manual: true };
     if (escala.cantidad === cantidad) return { texto: `Escala de ${escala.cantidad}`, manual: false };
+    if (cantidad > 0 && cantidad < escala.cantidad) {
+      return { texto: `Menos que la escala mínima (${escala.cantidad}): se cobra su precio por unidad`, manual: false, aviso: true };
+    }
     return { texto: `Precio por unidad de la escala de ${escala.cantidad}`, manual: false };
   }
 
@@ -852,7 +859,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     if (c.hasError('entero')) return 'El descuento va en soles enteros, sin céntimos';
     if (c.hasError('max')) return 'El descuento máximo es S/ 1,000';
     if (this.cotizacionForm.hasError('descuentoMayor')) {
-      return `No puede superar el subtotal más la movilidad (S/ ${(this.subtotal + this.movilidad).toFixed(2)})`;
+      return `No puede superar el subtotal más la movilidad (S/ ${soles2(this.subtotal + this.movilidad)})`;
     }
     return null;
   }
@@ -1323,15 +1330,20 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       .map(([categoria, productos]) => ({ categoria, productos }));
   }
 
+  /** Importes de escala como en Productos: enteros sin decimales, si no con 2. */
+  digitosSoles(n: number): string {
+    return Number.isInteger(n) ? '1.0-0' : '1.2-2';
+  }
+
   /** Precio de referencia en el picker: la escala más chica o el precio fijo. */
   precioPicker(p: Producto): string {
-    if (p.categoria === 'ilimitado') return `Ilimitado · S/ ${p.precioUnitario.toFixed(2)}`;
+    if (p.categoria === 'ilimitado') return `Ilimitado · S/ ${soles2(p.precioUnitario)}`;
     const esc = this.escalasDe(p.id);
     if (esc.length) {
       const minimo = Math.min(...esc.map(e => e.precioTotal / e.cantidad));
-      return `Desde S/ ${minimo.toFixed(2)} c/u · toca una escala`;
+      return `Desde S/ ${soles2(minimo)} c/u · elige una escala`;
     }
-    return p.precioUnitario > 0 ? `S/ ${p.precioUnitario.toFixed(2)} c/u` : 'Sin precio: lo pones tú';
+    return p.precioUnitario > 0 ? `S/ ${soles2(p.precioUnitario)} c/u` : 'Sin precio: lo pones tú';
   }
 
   // ══════════ Vista previa ══════════

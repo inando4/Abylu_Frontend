@@ -488,3 +488,6 @@
   .wd-n, .chev-rot { transition-property: background-color, color; }
   .wd:active .wd-n { transform: none; }
 }
+
+.pv-pie .kv-label { color: var(--ink); font-weight: 600; }
+.pv-pie .kv-value { font-weight: 700; }

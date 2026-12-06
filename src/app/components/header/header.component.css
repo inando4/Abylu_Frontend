@@ -82,3 +82,4 @@
 @media (prefers-reduced-motion: reduce) {
   .nav-title { transform: none; transition: opacity 180ms ease; }
 }
+

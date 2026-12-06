@@ -296,13 +296,13 @@
             </span>
 
             <div class="it-body">
-              <div class="it-top">
+              <div class="it-top" [class.is-largo]="(+item.get('subtotalItem')?.value || 0) >= 10000">
                 @if (item.get('esPersonalizado')?.value) {
                   <textarea class="it-name-input" rows="1"
                             formControlName="descripcionManual"
                             [attr.maxlength]="maxTexto"
                             (input)="autoAltura($event)"
-                            aria-label="Descripción del producto a medida"
+                            [attr.aria-label]="'Descripción del producto a medida, línea ' + (i + 1)"
                             placeholder="¿Qué incluye?"></textarea>
                 } @else {
                   <span class="it-name">{{ item.get('nombreProducto')?.value }}</span>
@@ -364,7 +364,7 @@
                 </div>
 
                 @if (origenPrecio(item); as origen) {
-                  <p class="it-origen" [class.is-manual]="origen.manual">
+                  <p class="it-origen" [class.is-manual]="origen.manual" [class.is-aviso]="origen.aviso">
                     {{ origen.texto }}
                     @if (origen.manual) {
                       <button type="button" class="it-origen-btn" (click)="usarPrecioEscala(i)">Usar escala</button>
@@ -379,7 +379,7 @@
                         @for (e of escalasDe(item.get('productoId')?.value); track e.id) {
                           <button type="button" class="esc"
                                   [class.on]="+item.get('cantidad')?.value === e.cantidad"
-                                  (click)="elegirEscala(i, e.cantidad)">{{ e.cantidad }} → S/ {{ e.precioTotal | number:'1.0-2' }}</button>
+                                  (click)="elegirEscala(i, e.cantidad)">{{ e.cantidad }} → S/ {{ e.precioTotal | number:digitosSoles(e.precioTotal) }}</button>
                         }
                       </div>
                     }
@@ -489,7 +489,7 @@
       @if (verErrorAjuste('descuento')) {
         <p class="field-err ajuste-err" id="err-descuento" data-error="#cot-descuento">{{ errorDescuento }}</p>
       }
-      <p class="group-note">El descuento va en soles enteros. Con descuento, la movilidad usa una de las 8 líneas.</p>
+      <p class="group-note">@if (!verErrorAjuste('descuento')) {El descuento va en soles enteros. }Con descuento, la movilidad usa una de las 8 líneas.</p>
     </section>
 
     <!-- ══════════ Notas ══════════ -->
@@ -541,7 +541,7 @@
               <path d="M7 2.75V6.5h5V2.75M7 12.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
             </svg>
           }
-          <span class="bar-draft-lbl">Guardar</span>
+          <span class="bar-draft-lbl">{{ modoEdicion ? 'Guardar' : 'Guardar borrador' }}</span>
         </button>
 
         <div class="bar-total">
@@ -672,7 +672,7 @@
                         <button type="button" class="esc" [disabled]="lleno"
                                 [attr.aria-label]="'Agregar ' + p.nombre + ': ' + e.cantidad + ' por S/ ' + e.precioTotal"
                                 (click)="seleccionarProducto(p, e.cantidad)">
-                          <b>{{ e.cantidad }}</b> → S/ {{ e.precioTotal | number:'1.0-2' }}
+                          <b>{{ e.cantidad }}</b> → S/ {{ e.precioTotal | number:digitosSoles(e.precioTotal) }}
                         </button>
                       }
                     </div>
@@ -723,7 +723,7 @@
           @if (lleno) {
             Llegaste al máximo de {{ maxFilasPdf }}
           } @else {
-            {{ items.length === 0 ? 'Toca un producto para agregarlo' : (items.length === 1 ? '1 en la cotización' : items.length + ' en la cotización') }}
+            @if (items.length === 0) {<span class="solo-tactil">Toca</span><span class="solo-raton">Haz clic en</span> un producto para agregarlo} @else {{{ items.length === 1 ? '1 en la cotización' : items.length + ' en la cotización' }}}
           }
         </span>
         <button type="button" class="btn btn-primary picker-done" data-testid="picker-listo" (click)="cerrarPicker()">Listo</button>

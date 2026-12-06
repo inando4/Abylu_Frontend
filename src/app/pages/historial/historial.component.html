@@ -296,6 +296,9 @@
               <span class="empty-title">Ninguna en {{ filtroEnTexto }} ese día</span>
               <span class="empty-sub">Ese día hay cotizaciones con otro estado.</span>
               <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="verTodas()">Ver todas</button>
+            } @else if (diaSeleccionado && diaPasado(diaSeleccionado)) {
+              <span class="empty-title">Sin eventos ese día</span>
+              <span class="empty-sub">Ese día ya pasó: no tuvo cotizaciones.</span>
             } @else if (diaSeleccionado) {
               <span class="empty-title">Sin eventos ese día</span>
               <span class="empty-sub">Puedes empezar una cotización con la fecha ya puesta.</span>
@@ -420,7 +423,7 @@
               </span>
             </div>
             @if (p.lugarEvento) {
-              <div class="cell kv"><span class="kv-label">Lugar</span><span class="kv-value">{{ p.lugarEvento }}</span></div>
+              <div class="cell kv" [class.kv--largo]="p.lugarEvento.length > 32"><span class="kv-label">Lugar</span><span class="kv-value">{{ p.lugarEvento }}</span></div>
             }
             @if (p.horasServicio) {
               <div class="cell kv"><span class="kv-label">Horas de servicio</span><span class="kv-value">{{ p.horasServicio }} h</span></div>
@@ -433,7 +436,7 @@
                 <span class="pv-item-main">
                   <span class="pv-item-name">{{ d.productoNombre }}</span>
                   <span class="pv-item-calc">
-                    @if (!d.esIlimitado && d.cantidad) { {{ d.cantidad }} × S/ {{ d.precioUnitario | number:'1.2-4' }} } @else { Ilimitado · precio fijo }
+                    @if (!d.esIlimitado && d.cantidad) { {{ d.cantidad }} × {{ aprox(d.precioUnitario) ? '≈ ' : '' }}S/ {{ d.precioUnitario | number:'1.2-2' }} } @else { Ilimitado · precio fijo }
                   </span>
                 </span>
                 <span class="pv-item-sub num">S/ {{ d.subtotal | number:'1.2-2' }}</span>
@@ -445,6 +448,7 @@
             @if (p.descuento > 0) {
               <div class="cell kv kv-discount"><span class="kv-label">Descuento</span><span class="kv-value">− S/ {{ p.descuento | number:'1.2-2' }}</span></div>
             }
+            <div class="cell kv pv-pie"><span class="kv-label">Total</span><span class="kv-value num">S/ {{ p.total | number:'1.2-2' }}</span></div>
           </div>
 
           @if (p.notas) {

@@ -156,7 +156,7 @@
               <span class="kv-value">+51 {{ tel(c.clienteTelefono) }}</span>
             </div>
             @if (c.lugarEvento) {
-              <div class="cell kv">
+              <div class="cell kv" [class.kv--largo]="c.lugarEvento.length > 32">
                 <span class="kv-label">Lugar</span>
                 <span class="kv-value">{{ c.lugarEvento }}</span>
               </div>
@@ -188,7 +188,7 @@
                   <span class="det-name">{{ detalle.productoNombre }}</span>
                   <span class="det-calc">
                     @if (!detalle.esIlimitado && detalle.cantidad) {
-                      {{ detalle.cantidad }} × S/ {{ detalle.precioUnitario | number:'1.2-4' }}
+                      {{ detalle.cantidad }} × {{ aprox(detalle.precioUnitario) ? '≈ ' : '' }}S/ {{ detalle.precioUnitario | number:'1.2-2' }}
                     } @else {
                       Ilimitado · precio fijo
                     }

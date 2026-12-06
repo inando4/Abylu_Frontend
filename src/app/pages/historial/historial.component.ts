@@ -3,7 +3,7 @@ import { Component, ElementRef, OnDestroy, OnInit, PLATFORM_ID, inject } from '@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, Subscription } from 'rxjs';
-import { concatMap, debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { concatMap, debounceTime, distinctUntilChanged, tap } from 'rxjs/operators';
 import { HeaderComponent } from '../../components/header/header.component';
 import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
 import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
@@ -453,6 +453,17 @@ export class HistorialComponent implements OnInit, OnDestroy {
     rescatarFoco('.pv-hero', `[data-row-id="${id}"]`, '.ag-title h1');
   }
 
+  /** Precio por unidad que no cabe en céntimos (salió de pactar el total): se muestra «≈». */
+  aprox(n: number | null | undefined): boolean {
+    return n != null && Math.abs(Math.round(n * 100) - n * 100) > 1e-6;
+  }
+
+  /** Un día anterior a hoy no ofrece cotizar (el formulario no admite fechas pasadas). */
+  diaPasado(iso: string): boolean {
+    const d = parseFecha(iso);
+    return !!d && diasEntre(hoy(), d) < 0;
+  }
+
   reintentarPreview(): void {
     const id = this.seleccionadaId;
     if (id == null) return;
@@ -487,9 +498,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
   }
 
   /** Aceptó / Rechazó piden confirmación (son definitivos); marcar enviada no. */
-  async cambiarEstado(c: CotizacionSummaryResponse | CotizacionResponse, estado: EstadoCotizacion, fila?: SwipeRowDirective): Promise<void> {
+  async cambiarEstado(c: CotizacionSummaryResponse | CotizacionResponse, estado: EstadoCotizacion, fila?: SwipeRowDirective, yaConfirmado = false): Promise<void> {
     if (this.ocupadoId != null) return;
-    if (estado === 'ACEPTADA' || estado === 'RECHAZADA') {
+    if (!yaConfirmado && (estado === 'ACEPTADA' || estado === 'RECHAZADA')) {
       const ok = await confirmarRespuesta(this.confirm, c, estado);
       if (!ok) { fila?.cerrar(); return; }
     }
@@ -518,7 +529,11 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (this.ocupadoId != null || c.estado !== 'BORRADOR') return;
     if (!(await confirmarRespuesta(this.confirm, c, 'ACEPTADA'))) return;
     this.ocupadoId = c.id;
+    // Son dos pasos en el servidor: si el segundo falla, la cotización ya quedó enviada y
+    // la pantalla tiene que mostrarlo así (reintentar desde «enviada», no desde «borrador»).
+    let enviada: CotizacionResponse | null = null;
     this.cotizacionService.cambiarEstado(c.id, 'ENVIADA').pipe(
+      tap(r => enviada = r),
       concatMap(() => this.cotizacionService.cambiarEstado(c.id, 'ACEPTADA')),
     ).subscribe({
       next: (res) => {
@@ -531,8 +546,16 @@ export class HistorialComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.ocupadoId = null;
-        this.toast.mostrar('No se pudo registrar la respuesta. Inténtalo de nuevo.', 'error', 4000);
-        this.cargar();
+        const e = enviada as CotizacionResponse | null;
+        if (e) {
+          this.cotizaciones = this.cotizaciones.map(x => x.id === e.id ? { ...x, estado: e.estado, total: e.total } : x);
+          if (this.preview?.id === e.id) this.preview = e;
+          this.recalcular();
+          this.toast.mostrar(`${e.numeroCotizacion} quedó como enviada, pero no se registró que aceptó.`, 'error', 9000,
+            { etiqueta: 'Reintentar', ejecutar: () => this.cambiarEstado(e, 'ACEPTADA', undefined, true) });
+        } else {
+          this.toast.mostrar('No se pudo registrar la respuesta. Revisa tu conexión e inténtalo de nuevo.', 'error', 5000);
+        }
         this.focoTrasRespuesta(c.id);
       }
     });
@@ -550,7 +573,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
         // Un borrador recién descargado suele ser porque se va a mandar: se ofrece marcarlo.
         const actual = this.cotizaciones.find(x => x.id === c.id) ?? c;
         if (actual.estado === 'BORRADOR') {
-          this.toast.actualizar(aviso, 'PDF descargado', 'ok', 7000,
+          this.toast.actualizar(aviso, `${c.numeroCotizacion} · PDF descargado`, 'ok', 7000,
             { etiqueta: 'Marcar enviada', ejecutar: () => this.cambiarEstado(actual, 'ENVIADA') });
         } else {
           this.toast.actualizar(aviso, 'PDF descargado');

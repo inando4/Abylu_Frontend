@@ -206,8 +206,5 @@
 .prod-row .swipe-fg { transition: background-color 700ms ease; }
 .prod-row.is-new .swipe-fg { background: var(--accent-wash); }
 
-.solo-raton { display: none; }
-@media (hover: hover) and (pointer: fine) {
-  .solo-tactil { display: none; }
-  .solo-raton { display: inline; }
-}
+
+.nota-apartadas { display: block; margin-top: 4px; color: var(--coral-ink); font-weight: 600; }

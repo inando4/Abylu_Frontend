@@ -90,7 +90,10 @@ export class ProductosComponent implements OnInit {
   errorGuardar = '';
 
   form: FormGroup = this.fb.group({
-    nombre: ['', [Validators.required, Validators.maxLength(255), (c: AbstractControl) => this.nombreUnico(c)]],
+    nombre: ['', [Validators.required, Validators.maxLength(255),
+                  // Solo espacios cuenta como vacío (si no, el servidor lo rechaza con un texto técnico).
+                  (c: AbstractControl) => c.value && !String(c.value).trim() ? { required: true } : null,
+                  (c: AbstractControl) => this.nombreUnico(c)]],
     precioUnitario: [0, [Validators.required, Validators.min(0)]],
     categoria: ['', Validators.required],
     escalas: this.fb.array([], cantidadesUnicas),
@@ -107,14 +110,22 @@ export class ProductosComponent implements OnInit {
     // Precio fijo y escalas son excluyentes: los ilimitados cobran SOLO el precio
     // fijo (se descartan las escalas), y el resto de categorías SOLO escalas (el
     // precio fijo se fuerza a 0, igual que en el catálogo real).
+    // Cambiar de categoría y volver no pierde nada: las escalas (o el precio fijo) que se
+    // apartan quedan en memoria hasta guardar o cerrar, y reaparecen al volver.
     this.form.get('categoria')!.valueChanges.subscribe(categoria => {
       const precio = this.form.get('precioUnitario')!;
       if (categoria === 'ilimitado') {
+        if (this.escalas.length > 0) this.escalasApartadas = this.escalas.getRawValue();
         this.escalas.clear();
+        if (this.precioApartado != null) precio.setValue(this.precioApartado, { emitEvent: false });
         precio.setValidators([Validators.required, Validators.min(0.01), dosDecimales]);
       } else {
+        if (+precio.value > 0) this.precioApartado = +precio.value;
         precio.setValue(0, { emitEvent: false });
         precio.setValidators([Validators.required, Validators.min(0)]);
+        if (this.escalas.length === 0 && this.escalasApartadas?.length) {
+          for (const e of this.escalasApartadas) this.escalas.push(this.crearGrupoEscala(e.cantidad, e.precioTotal));
+        }
       }
       precio.updateValueAndValidity({ emitEvent: false });
     });
@@ -156,6 +167,12 @@ export class ProductosComponent implements OnInit {
     return this.productos.filter(p => !p.activo);
   }
 
+  /** Desactivados que coinciden con la búsqueda (la búsqueda también mira aquí). */
+  get desactivadosFiltrados(): ProductoGestion[] {
+    const termino = paraBuscar(this.busqueda);
+    return termino ? this.desactivados.filter(p => paraBuscar(p.nombre).includes(termino)) : this.desactivados;
+  }
+
   /** Activos que coinciden con la búsqueda (sin término, todos). */
   get activosFiltrados(): ProductoGestion[] {
     const termino = paraBuscar(this.busqueda);
@@ -163,7 +180,7 @@ export class ProductosComponent implements OnInit {
     return this.activos.filter(p => paraBuscar(p.nombre).includes(termino));
   }
 
-  /** Activos (filtrados) agrupados por categoría, en el orden en que aparecen. */
+  /** Activos (filtrados) agrupados por categoría, en orden alfabético (igual que el catálogo al cotizar). */
   get grupos(): GrupoCategoria[] {
     const mapa = new Map<string, ProductoGestion[]>();
     for (const p of this.activosFiltrados) {
@@ -171,11 +188,15 @@ export class ProductosComponent implements OnInit {
       lista.push(p);
       mapa.set(p.categoria, lista);
     }
-    return [...mapa.entries()].map(([categoria, productos]) => ({ categoria, productos }));
+    return [...mapa.entries()]
+      .sort(([a], [b]) => formatCategoria(a).localeCompare(formatCategoria(b), 'es'))
+      .map(([categoria, productos]) => ({ categoria, productos }));
   }
 
   onBusquedaCambiada(event: Event): void {
     this.busqueda = (event.target as HTMLInputElement).value;
+    // Si lo buscado está entre los desactivados, la sección se abre para que se vea.
+    if (this.busqueda.trim() && this.desactivadosFiltrados.length > 0) this.desactivadosOpen = true;
   }
 
   limpiarBusqueda(): void {
@@ -213,6 +234,10 @@ export class ProductosComponent implements OnInit {
     return this.form.get('categoria')?.value === 'ilimitado';
   }
 
+  /** Escalas o precio fijo apartados al cambiar de categoría (vuelven si se regresa). */
+  escalasApartadas: { cantidad: number; precioTotal: number }[] | null = null;
+  private precioApartado: number | null = null;
+
   abrirNuevo(): void {
     this.editando = null;
     this.errorGuardar = '';
@@ -223,6 +248,8 @@ export class ProductosComponent implements OnInit {
       // Por defecto una categoría con escalas (no 'ilimitado', que es el caso especial).
       categoria: this.categorias.find(c => c !== 'ilimitado') ?? this.categorias[0] ?? '',
     });
+    this.escalasApartadas = null;
+    this.precioApartado = null;
     this.sheetOpen = true;
   }
 
@@ -239,6 +266,8 @@ export class ProductosComponent implements OnInit {
     for (const e of producto.escalas) {
       this.escalas.push(this.crearGrupoEscala(e.cantidad, e.precioTotal));
     }
+    this.escalasApartadas = null;
+    this.precioApartado = null;
     this.sheetOpen = true;
   }
 

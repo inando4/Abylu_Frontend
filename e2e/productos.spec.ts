@@ -110,17 +110,18 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await page.getByRole('button', { name: '+ Añadir escala' }).click();
     await page.getByLabel('Cantidad de la escala 1').fill('50');
 
-    // Cambiar a Ilimitado: aparece el precio fijo, desaparecen (y se descartan) las escalas.
+    // Cambiar a Ilimitado: aparece el precio fijo y las escalas se apartan (avisa que se quitarían).
     await page.getByLabel('Categoría').selectOption('ilimitado');
     await expect(page.getByLabel(/Precio fijo/)).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Añadir escala' })).toBeHidden();
     await expect(page.getByText('no llevan escalas')).toBeVisible();
+    await expect(page.getByText('se quita su escala')).toBeVisible();
 
-    // Volver a snack: se ocultó el precio fijo y el bloque de escalas vuelve vacío.
+    // Volver a snack: se oculta el precio fijo y la escala apartada reaparece intacta.
     await page.getByLabel('Categoría').selectOption('snack');
     await expect(page.getByLabel(/Precio fijo/)).toBeHidden();
     await expect(page.getByRole('button', { name: '+ Añadir escala' })).toBeVisible();
-    await expect(page.getByLabel('Cantidad de la escala 1')).toBeHidden();
+    await expect(page.getByLabel('Cantidad de la escala 1')).toHaveValue('50');
   });
 
   test('PG-005 - desactiva (con Deshacer) y reactiva desde Desactivados', async ({ page }) => {

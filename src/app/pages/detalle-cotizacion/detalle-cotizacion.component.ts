@@ -10,7 +10,7 @@ import { guardarBlob } from '../../shared/ui/descarga';
 import { ETIQUETA_ESTADO, confirmarRespuesta, esEditable } from '../../shared/ui/estado';
 import { diasEntre, enlaceWhatsapp, fechaLarga, hoy, parseFecha, relativo, telefonoLegible } from '../../shared/ui/fechas';
 import { CotizacionService } from '../../core/services';
-import { concatMap } from 'rxjs/operators';
+import { concatMap, tap } from 'rxjs/operators';
 import { CotizacionResponse, EstadoCotizacion } from '../../shared/models';
 
 /** Paso de la línea de tiempo del estado. */
@@ -118,7 +118,10 @@ export class DetalleCotizacionComponent implements OnInit {
 
     this.cambiandoEstado = true;
     this.error = '';
+    // Dos pasos en el servidor: si falla el segundo, la cotización ya quedó enviada.
+    let enviada = false;
     this.cotizacionService.cambiarEstado(c.id, 'ENVIADA').pipe(
+      tap(r => { enviada = true; this.cotizacion = r; }),
       concatMap(() => this.cotizacionService.cambiarEstado(c.id, 'ACEPTADA')),
     ).subscribe({
       next: (data) => {
@@ -129,8 +132,9 @@ export class DetalleCotizacionComponent implements OnInit {
       },
       error: () => {
         this.cambiandoEstado = false;
-        this.error = 'No se pudo registrar la respuesta. Revisa el estado e inténtalo de nuevo.';
-        this.cargarCotizacion(c.id);
+        this.error = enviada
+          ? 'Quedó marcada como enviada, pero no se pudo registrar que el cliente aceptó. Pulsa «Aceptó» para intentarlo de nuevo.'
+          : 'No se pudo registrar la respuesta. Revisa tu conexión e inténtalo de nuevo.';
         rescatarFoco('.hero');
       }
     });
@@ -154,7 +158,7 @@ export class DetalleCotizacionComponent implements OnInit {
         this.descargandoPdf = false;
         // Un borrador recién descargado suele ser para mandarlo: se ofrece marcarlo como enviado.
         if (this.cotizacion?.estado === 'BORRADOR') {
-          this.toast.actualizar(aviso, 'PDF descargado', 'ok', 7000,
+          this.toast.actualizar(aviso, `${numero} · PDF descargado`, 'ok', 7000,
             { etiqueta: 'Marcar enviada', ejecutar: () => this.cambiarEstado('ENVIADA') });
         } else {
           this.toast.actualizar(aviso, 'PDF descargado');
@@ -201,13 +205,13 @@ export class DetalleCotizacionComponent implements OnInit {
       : c.estado === 'ENVIADA' ? { titulo: 'Esperando respuesta', detalle: 'Marca lo que te diga el cliente.', estado: 'actual' }
       : { titulo: 'Respuesta del cliente', detalle: 'Después de enviarla.', estado: 'pendiente' };
 
-    // Con respuesta del cliente no se muestra «Enviada»: no hay registro de si se marcó
-    // (se puede aceptar directo desde un borrador) y la línea de tiempo no debe inventarlo.
+    // Toda respuesta pasa por «enviada» (también «El cliente ya aceptó» desde un borrador,
+    // que registra los dos pasos): con respuesta, el envío ya ocurrió.
     const envio: Paso[] = c.estado === 'ENVIADA'
       ? [{ titulo: 'Enviada', detalle: 'La marcaste como enviada al cliente.', estado: 'hecho' }]
       : c.estado === 'BORRADOR'
         ? [{ titulo: 'Borrador', detalle: 'Aún no se la enviaste al cliente.', estado: 'actual' }]
-        : [];
+        : [{ titulo: 'Enviada', detalle: 'Le llegó al cliente.', estado: 'hecho' }];
     return [
       { titulo: 'Creada', detalle: c.numeroCotizacion, estado: 'hecho' },
       ...envio,
@@ -218,6 +222,11 @@ export class DetalleCotizacionComponent implements OnInit {
         estado: c.estado === 'ACEPTADA' && pasoEvento ? 'hecho' : 'pendiente',
       },
     ];
+  }
+
+  /** Precio por unidad que no cabe en céntimos (salió de pactar el total): se muestra «≈». */
+  aprox(n: number | null | undefined): boolean {
+    return n != null && Math.abs(Math.round(n * 100) - n * 100) > 1e-6;
   }
 
   tel(t: string): string { return telefonoLegible(t); }
