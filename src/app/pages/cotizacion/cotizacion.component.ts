@@ -332,7 +332,12 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       if (!this.guardado) this.guardarBorradorLocal();
     });
     if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) this.cotizacionForm.patchValue({ fechaEvento: fecha });
-    if (telefono) this.cotizacionForm.patchValue({ clienteTelefono: telefonoLegible(telefono) });
+    if (telefono) {
+      // Es el teléfono con el que ya se cotizó a este cliente: vale aunque hoy no pasaría
+      // como celular (un fijo antiguo, los ejemplos del modo invitado), igual que al editar.
+      if (/^\d{6,15}$/.test(normalizarTelefono(telefono))) this.telefonoOriginal = telefono;
+      this.cotizacionForm.patchValue({ clienteTelefono: telefonoLegible(telefono) });
+    }
     // El atajo ya quedó en el formulario (y el autoguardado lo guarda): sin él en la URL, recargar
     // o volver con Adelante recupera esta cotización en vez de preguntar por ella como si fuera otra.
     if (sinId && (fecha || telefono) && !this.autoguardadoEnPausa) {
@@ -471,6 +476,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       subtotalItem: precioNuevo ?? det.subtotal,
     });
     if (precioNuevo != null) this.precioAnterior.set(grupo, det.subtotal);
+    if (precioManual) this.precioDeCotizacion.add(grupo);
     return grupo;
   }
 
@@ -567,7 +573,16 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   private cargarEscalas(): void {
     this.cargandoEscalas = true;
     this.productoService.listarEscalas().subscribe({
-      next: (data) => { this.escalas = data; this.errorEscalas = false; this.cargandoEscalas = false; this.escalasListas.next(); },
+      next: (data) => {
+        this.escalas = data; this.errorEscalas = false; this.cargandoEscalas = false;
+        // Lo agregado mientras no había escalas («Sin precio: lo pones tú») toma ahora el
+        // precio de su escala; lo que se cambió a mano se respeta.
+        this.items.controls.forEach((g, i) => {
+          const v = g.getRawValue();
+          if (v.productoId != null && !v.esIlimitado && !v.esPersonalizado && !v.precioManual) this.onCantidadCambiada(i);
+        });
+        this.escalasListas.next();
+      },
       error: () => { this.errorEscalas = true; this.cargandoEscalas = false; this.escalasListas.next(); }
     });
   }
@@ -625,6 +640,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   /** Ilimitado cuyo precio de catálogo cambió desde que se cotizó: precio que tenía. */
   private precioAnterior = new WeakMap<AbstractControl, number>();
+  /** Ítems que conservan el precio con el que se cotizaron (distinto del de su escala hoy). */
+  private precioDeCotizacion = new WeakSet<AbstractControl>();
   precioAnteriorDe(item: AbstractControl): number | null {
     return this.precioAnterior.get(item) ?? null;
   }
@@ -875,6 +892,11 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     });
   }
 
+  /** El precio a medida crece con lo escrito (en ch): «99999.99» no se corta. */
+  anchoPrecio(valor: unknown): number {
+    return Math.max(4.4, String(valor ?? '').length + 1.2);
+  }
+
   /** El número del stepper crece con lo escrito (en ch): «1000» no se corta. */
   anchoCantidad(valor: unknown): number {
     return Math.max(3.4, String(valor ?? '').length + 1.2);
@@ -932,9 +954,14 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   /** Vuelve al precio de la escala tras haberlo cambiado a mano. */
-  usarPrecioEscala(index: number): void {
-    (this.items.at(index) as FormGroup).patchValue({ precioManual: false, subtotalFijo: null });
+  usarPrecioEscala(index: number, ev?: Event): void {
+    const grupo = this.items.at(index) as FormGroup;
+    this.precioDeCotizacion.delete(grupo);
+    grupo.patchValue({ precioManual: false, subtotalFijo: null });
     this.onCantidadCambiada(index);
+    // El botón desaparece: el foco pasa al precio de la misma fila (no se pierde en la página).
+    const fila = (ev?.currentTarget as HTMLElement | null)?.closest<HTMLElement>('.it');
+    if (fila) setTimeout(() => fila.querySelector<HTMLElement>('.it-price')?.focus({ preventScroll: true }));
   }
 
   /** De dónde sale el precio de un ítem del catálogo, para mostrarlo bajo la cantidad. */
@@ -946,7 +973,9 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const cantidad = +item.get('cantidad')?.value || 0;
     const escala = this.tramoEscala(+productoId, cantidad);
     if (!escala) return null;
-    if (item.get('precioManual')?.value) return { texto: 'Precio puesto a mano', manual: true };
+    if (item.get('precioManual')?.value) {
+      return { texto: this.precioDeCotizacion.has(item) ? 'Precio con el que se cotizó' : 'Precio puesto a mano', manual: true };
+    }
     if (escala.cantidad === cantidad) return { texto: `Escala de ${escala.cantidad}`, manual: false };
     if (cantidad > 0 && cantidad < escala.cantidad) {
       return { texto: `Menos que la escala mínima (${escala.cantidad}): se cobra su precio por unidad`, manual: false, aviso: true };
@@ -957,6 +986,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   /** Subtotal editado → recalcular precio unitario. */
   onSubtotalCambiado(index: number): void {
     const itemGroup = this.items.at(index) as FormGroup;
+    this.precioDeCotizacion.delete(itemGroup);
     itemGroup.patchValue({ precioManual: true });
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const subtotal = +itemGroup.get('subtotalItem')?.value || 0;
@@ -976,6 +1006,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   /** Precio unitario editado → recalcular subtotal. */
   onPrecioManualCambiado(index: number): void {
     const itemGroup = this.items.at(index) as FormGroup;
+    this.precioDeCotizacion.delete(itemGroup);
     itemGroup.patchValue({ precioManual: true, subtotalFijo: null });
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const precio = +itemGroup.get('precioUnitarioManual')?.value || 0;
@@ -1744,7 +1775,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const vacio = !v.clienteTelefono && !v.lugarEvento && !v.fechaEvento && this.items.length === 0;
     try {
       if (vacio) localStorage.removeItem(this.claveLocal);
-      else localStorage.setItem(this.claveLocal, JSON.stringify({ t: Date.now(), v }));
+      // Con el teléfono que ya tenía el cliente («Otra para este cliente»): al recuperarla sigue valiendo.
+      else localStorage.setItem(this.claveLocal, JSON.stringify({ t: Date.now(), v, o: this.telefonoOriginal || undefined }));
     } catch { /* almacenamiento lleno o bloqueado: no es crítico */ }
   }
 
@@ -1753,10 +1785,11 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     try {
       const raw = localStorage.getItem(this.claveLocal);
       if (!raw) return;
-      const { t, v } = JSON.parse(raw) as { t: number; v: CotizacionFormValue & { items: Record<string, unknown>[] } };
+      const { t, v, o } = JSON.parse(raw) as { t: number; v: CotizacionFormValue & { items: Record<string, unknown>[] }; o?: unknown };
       // Más de 3 días: ya no es «lo que estaba haciendo».
       if (!v || Date.now() - t > 3 * 86_400_000) { localStorage.removeItem(this.claveLocal); return; }
       const { items, ...campos } = v;
+      this.telefonoOriginal = typeof o === 'string' && /^\d{6,15}$/.test(normalizarTelefono(o)) ? o : '';
       this.cotizacionForm.patchValue(campos);
       (items ?? []).forEach(item => this.items.push(this.grupoItem(item as ValoresItem)));
       this.borradorRecuperado = true;
@@ -1784,10 +1817,15 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   /** «Empezar de cero»: limpia el formulario y olvida lo guardado (con «Deshacer» unos segundos). */
   empezarDeCero(): void {
     const { items: itemsAntes, ...camposAntes } = this.cotizacionForm.getRawValue();
+    const telAntes = this.telefonoOriginal;
     this.vaciarFormulario();
+    this.telefonoOriginal = '';
+    // El aviso con el botón desaparece: el foco va al título del formulario (sin abrir el teclado).
+    if (this.browser) setTimeout(() => this.host.querySelector<HTMLElement>('.composer h1')?.focus({ preventScroll: true }));
     this.toast.mostrar('Empezaste una cotización nueva', 'info', 6000, {
       etiqueta: 'Deshacer',
       ejecutar: () => {
+        this.telefonoOriginal = telAntes;
         this.cotizacionForm.patchValue(camposAntes);
         (itemsAntes ?? []).forEach((item: Record<string, unknown>) => this.items.push(this.grupoItem(item as ValoresItem)));
         this.cotizacionForm.markAsDirty();

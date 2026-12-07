@@ -208,10 +208,24 @@ export class ReportesComponent implements OnInit {
 
   // ══════════ Comparación ══════════
 
+  /**
+   * Un periodo de más de un año se pisa con el mismo de un año antes (la misma cotización
+   * contaría en los dos): entonces se compara con el periodo previo.
+   */
+  get anioSolapa(): boolean {
+    const r = this.resumen;
+    return !!r?.mismoPeriodoAnioAnterior && r.mismoPeriodoAnioAnterior.hasta >= r.desde;
+  }
+
+  /** La comparación que de verdad se muestra. */
+  get modoEfectivo(): ModoComparacion {
+    return this.anioSolapa ? 'anterior' : this.modoComparacion;
+  }
+
   get comparado(): PeriodoComparado | null {
     // «Todo» ya es todo el histórico: no hay un periodo previo con el que compararlo.
     if (!this.resumen || this.presetActivo === 'todo') return null;
-    return this.modoComparacion === 'anterior'
+    return this.modoEfectivo === 'anterior'
       ? this.resumen.periodoAnterior
       : this.resumen.mismoPeriodoAnioAnterior;
   }
@@ -229,7 +243,7 @@ export class ReportesComponent implements OnInit {
     // Un año natural completo se nombra por su número («vs 2025»); cualquier otro periodo, con
     // sus fechas («vs dic 2025»), también al comparar con el año pasado.
     const anioCompleto = c.desde.endsWith('-01-01') && c.hasta.endsWith('-12-31') && c.desde.slice(0, 4) === c.hasta.slice(0, 4);
-    return this.modoComparacion === 'anio' && anioCompleto
+    return this.modoEfectivo === 'anio' && anioCompleto
       ? `vs ${c.desde.slice(0, 4)}`
       : `vs ${this.rangoCorto(c.desde, c.hasta)}`;
   }
@@ -410,10 +424,11 @@ export class ReportesComponent implements OnInit {
     return `${d.getFullYear()}-${mes}-${dia}`;
   }
 
+  /** «9 dic 2026», igual que el rango de la cabecera. */
   formatearFecha(iso: string): string {
     if (!iso) return '';
-    return new Date(iso + 'T00:00:00')
-      .toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' });
+    const d = new Date(iso + 'T00:00:00');
+    return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]} ${d.getFullYear()}`;
   }
 
   rangoCorto(desde: string, hasta: string): string {

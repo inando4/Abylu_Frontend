@@ -89,7 +89,7 @@
   <form class="composer" [formGroup]="cotizacionForm" (ngSubmit)="generarPdf()" novalidate>
 
     <header class="large-title cmp-title">
-      <h1>{{ modoEdicion ? ('Editar ' + numeroCotizacion) : 'Nueva cotización' }}</h1>
+      <h1 tabindex="-1">{{ modoEdicion ? ('Editar ' + numeroCotizacion) : 'Nueva cotización' }}</h1>
       <p class="large-sub">
         {{ modoEdicion
             ? 'Cambia lo que necesites y guarda sobre la misma cotización.'
@@ -360,6 +360,7 @@
                       <span class="cur" aria-hidden="true">S/</span>
                       <input type="number" inputmode="decimal" formControlName="precioUnitarioManual"
                              step="0.10" min="0" placeholder="0.00"
+                             [style.width.ch]="anchoPrecio(item.get('precioUnitarioManual')?.value)"
                              [attr.aria-label]="'Precio unitario de ' + nombreItem(item)"
                              [attr.aria-invalid]="campoConError(item, 'precioUnitarioManual')"
                              [attr.aria-describedby]="campoConError(item, 'precioUnitarioManual') ? 'err-item-' + i : null"
@@ -384,7 +385,7 @@
                   <p class="it-origen" [class.is-manual]="origen.manual" [class.is-aviso]="origen.aviso">
                     {{ origen.texto }}
                     @if (origen.manual) {
-                      <button type="button" class="it-origen-btn" (click)="usarPrecioEscala(i)">Usar escala</button>
+                      <button type="button" class="it-origen-btn" (click)="usarPrecioEscala(i, $event)">Usar escala</button>
                     }
                   </p>
                 }
@@ -638,7 +639,7 @@
 @if (pickerOpen) {
   <div class="sheet-layer" appSheet (sheetDismiss)="cerrarPicker()">
     <div class="sheet-scrim" (click)="cerrarPicker()"></div>
-    <section class="sheet sheet--tall" data-sheet-panel tabindex="-1"
+    <section class="sheet sheet--tall sheet--picker" data-sheet-panel tabindex="-1"
              role="dialog" aria-modal="true" aria-labelledby="picker-title">
       <div class="sheet-head" data-sheet-handle>
         <span class="grabber" aria-hidden="true"></span>

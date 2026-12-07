@@ -376,7 +376,11 @@
           }
 
           @if (editando) {
-            <p class="group-note">Si cambias el nombre, también cambia en las cotizaciones que ya lo incluyen; sus precios no cambian.</p>
+            @if (esIlimitado) {
+              <p class="group-note">Si cambias el nombre, también cambia en las cotizaciones que ya lo incluyen. Su precio fijo no cambia en ellas hasta que edites una: al guardarla, toma el precio nuevo.</p>
+            } @else {
+              <p class="group-note">Si cambias el nombre, también cambia en las cotizaciones que ya lo incluyen; sus precios no cambian.</p>
+            }
           }
           @if (errorGuardar) {
             <div class="error-banner" role="alert">{{ errorGuardar }}</div>

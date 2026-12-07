@@ -63,9 +63,14 @@
 .tab-ico { width: 25px; height: 25px; }
 .tab.active .tab-ico { stroke-width: 2.05; }
 /* Con la letra del navegador muy grande, la etiqueta crece hasta donde cabe en su pestaña
-   (17 % de su ancho): nunca se corta en «Age…». */
+   (18,5 % de su ancho: «Productos», la más larga, ocupa ~93 %): nunca se corta en «Age…». */
 .tab { container-type: inline-size; }
-.tab-lbl { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: min(1em, 17cqi); }
+.tab-lbl { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: min(1em, 18.5cqi); letter-spacing: 0; }
+/* Móvil estrecho o letra grande (≥ ~125 %): la barra va de borde a borde para que las
+   etiquetas ganen ancho y, con él, tamaño. */
+@media (max-width: 21em) {
+  .tabbar { width: calc(100% - 8px); padding: 0; }
+}
 
 /* Cotizar: el disco rosa sobresale de la cápsula, centrado bajo el pulgar. */
 .tab-cta { gap: 3px; color: var(--ink); }

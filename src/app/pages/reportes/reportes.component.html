@@ -69,18 +69,23 @@
       <span class="rep-compare-lbl" id="lbl-comparar">Comparar con</span>
       <div class="seg" role="group" aria-labelledby="lbl-comparar"
            style="--n: 2"
-           [style.--i]="modoComparacion === 'anterior' ? 0 : 1">
+           [style.--i]="modoEfectivo === 'anterior' ? 0 : 1">
         <span class="seg-thumb" aria-hidden="true"></span>
         <button type="button" class="seg-btn" data-testid="comparar-anterior"
-                [class.on]="modoComparacion === 'anterior'"
-                [attr.aria-pressed]="modoComparacion === 'anterior'"
+                [class.on]="modoEfectivo === 'anterior'"
+                [attr.aria-pressed]="modoEfectivo === 'anterior'"
                 (click)="cambiarComparacion('anterior')">Periodo previo</button>
         <button type="button" class="seg-btn" data-testid="comparar-anio"
-                [class.on]="modoComparacion === 'anio'"
-                [attr.aria-pressed]="modoComparacion === 'anio'"
+                [class.on]="modoEfectivo === 'anio'"
+                [attr.aria-pressed]="modoEfectivo === 'anio'"
+                [disabled]="anioSolapa"
+                [attr.aria-describedby]="anioSolapa ? 'nota-solapa' : null"
                 (click)="cambiarComparacion('anio')">Año pasado</button>
       </div>
     </div>
+    @if (anioSolapa) {
+      <p class="rango-nota" id="nota-solapa" data-testid="nota-solapa">El periodo dura más de un año: se compara con el periodo previo (con el año pasado se pisarían).</p>
+    }
     }
   </section>
 
@@ -244,7 +249,7 @@
                   <span class="cmp-v num">{{ resumen.ticketPromedio !== null ? 'S/ ' + (resumen.ticketPromedio | number:'1.0-0') : '—' }}</span>
                 </div>
                 <div class="cmp-row">
-                  <span class="cmp-lbl">{{ modoComparacion === 'anterior' ? 'Antes' : 'Año pasado' }}</span>
+                  <span class="cmp-lbl">{{ modoEfectivo === 'anterior' ? 'Antes' : 'Año pasado' }}</span>
                   <span class="cmp-track"><i [style.width.%]="resumen.ticketPromedio && comparado.ticketPromedio ? (comparado.ticketPromedio! >= resumen.ticketPromedio ? 100 : comparado.ticketPromedio! / resumen.ticketPromedio * 100) : (comparado.ticketPromedio ? 100 : 0)"></i></span>
                   <span class="cmp-v num">{{ comparado.ticketPromedio != null ? 'S/ ' + (comparado.ticketPromedio | number:'1.0-0') : '—' }}</span>
                 </div>
@@ -326,7 +331,7 @@
               </svg>
             </span>
             <span class="hcard-val num"><span class="cur">S/</span>{{ resumen.ingresoPotencial | number:'1.0-0' }}</span>
-            <span class="hcard-sub">en {{ resumen.conversion.enviadas }} {{ resumen.conversion.enviadas !== 1 ? 'cotizaciones' : 'cotización' }}</span>
+            <span class="hcard-sub">en {{ resumen.conversion.enviadas }} {{ resumen.conversion.enviadas !== 1 ? 'cotizaciones' : 'cotización' }} del periodo</span>
           </ng-template>
           <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
           @if (esDesktop) {
@@ -336,9 +341,9 @@
           }
           @if (mostrar('potencial')) {
             <div class="hcard-more" id="mas-pot">
-              <p class="hcard-note">Lo que entraría si todas las enviadas se aceptan. Márcalas en la agenda en cuanto el cliente responda.</p>
+              <p class="hcard-note">Lo que entraría si se aceptan las enviadas con evento en este periodo. Márcalas en la agenda en cuanto el cliente responda.</p>
               @if (resumen.conversion.enviadas > 0) {
-                <button type="button" class="btn btn-tinted btn-sm" (click)="irPendientes()">Ver las pendientes en la agenda</button>
+                <button type="button" class="btn btn-tinted btn-sm" (click)="irPendientes()">Ver todas las pendientes en la agenda</button>
               }
             </div>
           }
@@ -399,8 +404,12 @@
             </span>
             <span class="empty-title">Sin cotizaciones aceptadas</span>
             <span class="empty-sub">
-              No hay eventos aceptados entre {{ formatearFecha(resumen.desde) }}
-              y {{ formatearFecha(resumen.hasta) }}. Prueba con otro periodo.
+              @if (resumen.desde === resumen.hasta) {
+                No hay eventos aceptados el {{ formatearFecha(resumen.desde) }}. Prueba con otro periodo.
+              } @else {
+                No hay eventos aceptados entre el {{ formatearFecha(resumen.desde) }}
+                y el {{ formatearFecha(resumen.hasta) }}. Prueba con otro periodo.
+              }
             </span>
           </div>
         </div>

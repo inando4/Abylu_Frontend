@@ -96,7 +96,7 @@
       </svg>
       <span class="search-prefix" aria-hidden="true">+51</span>
       <input type="tel" inputmode="tel"
-             placeholder="Buscar por teléfono"
+             placeholder="Teléfono"
              aria-label="Buscar por teléfono del cliente"
              [value]="textoBusqueda"
              (input)="onBusquedaCambiada($event)" />
@@ -109,7 +109,7 @@
                 [attr.aria-pressed]="filtro === f.id"
                 (click)="elegirFiltro(f.id)">
           {{ f.label }}
-          @if (conteo[f.id] > 0) { <span class="n">{{ conteo[f.id] }}</span> }
+          @if (conteo[f.id] > 0 && !busquedaSinCargar) { <span class="n">{{ conteo[f.id] }}</span> }
         </button>
       }
     </div>
@@ -169,7 +169,7 @@
       </div>
     }
 
-    @if (!cargando || cotizaciones.length > 0) {
+    @if ((!cargando || cotizaciones.length > 0) && !busquedaSinCargar) {
 
       <!-- ── Pendientes de respuesta ── -->
       @if (pendientes.length > 0 && filtro === 'TODAS' && !diaSeleccionado) {

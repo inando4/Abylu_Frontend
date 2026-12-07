@@ -19,6 +19,8 @@ const pila: SheetDirective[] = [];
 
 /** Marca de la entrada de historial de cada sheet (crece siempre: la de arriba es la mayor). */
 let ultimaEntrada = 0;
+/** Marca de la entrada en la que está ahora el historial (0 = ninguna de sheet). */
+let marcaVista = 0;
 
 const FOCUSABLES = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])',
@@ -95,6 +97,7 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     this.scrim = this.el.querySelector<HTMLElement>('.sheet-scrim');
     this.host = this.el.parentNode;
 
+    SheetDirective.instalarRebote(this.router);
     pila.push(this);
     document.documentElement.classList.add('sheet-open');
 
@@ -159,10 +162,32 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
 
   // ══════════ Atrás del sistema ══════════
 
+  private static reboteInstalado = false;
+  /**
+   * Un sheet cerrado desde la app deja su entrada por delante (el navegador no deja borrarla).
+   * Si Adelante llega a ella sin cambiar de pantalla, no hay nada que mostrar: se vuelve atrás
+   * en el acto, así Adelante «no hace nada» y el siguiente Atrás no se gasta en vacío.
+   */
+  private static instalarRebote(router: Router): void {
+    if (SheetDirective.reboteInstalado) return;
+    SheetDirective.reboteInstalado = true;
+    window.addEventListener('popstate', () => {
+      const marca = Number(history.state?.abyluSheet) || 0;
+      // Solo hacia adelante: los Atrás que da la propia app al cerrar sheets bajan de marca.
+      const adelante = marca > marcaVista;
+      marcaVista = marca;
+      if (!adelante || pila.some(s => s.entrada === marca)) return;
+      // Solo en la misma pantalla: volver Atrás a otra pantalla nunca rebota.
+      if (location.pathname + location.search + location.hash !== router.url) return;
+      history.back();
+    });
+  }
+
   private ocuparEntrada(): void {
     try {
       const marca = ++ultimaEntrada;
       history.pushState({ ...(history.state ?? {}), abyluSheet: marca }, '');
+      marcaVista = marca;
       this.entrada = marca;
       this.urlEntrada = location.href;
     } catch { /* sin History API: Atrás se comporta como siempre */ }

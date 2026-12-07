@@ -138,7 +138,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
       this.telefonoBusqueda = telefono;
       // El día elegido en la tira sigue acotando (igual que al elegirlo con la búsqueda escrita):
       // la franja «Eventos del …» con «Ver todo» deja claro que la búsqueda va dentro de ese día.
-      if (antes !== !!telefono) this.cargar();
+      // Si ya están todas en memoria (cabían en una página), se filtra aquí sin volver a pedir:
+      // sin red, la búsqueda sigue funcionando.
+      if (antes !== !!telefono && !this.cargadaParaBuscar) this.cargar();
       else this.recalcular();
     }));
 
@@ -152,6 +154,11 @@ export class HistorialComponent implements OnInit, OnDestroy {
       this.textoBusqueda = telefonoLegible(telefono);
     } else if (filtro && this.filtros.some(f => f.id === filtro)) {
       this.filtro = filtro;
+    }
+    if (telefono || filtro) {
+      // El atajo ya quedó aplicado (y se recuerda como cualquier filtro): sin él en la URL, lo que
+      // se elija después sobrevive a Atrás y a recargar en vez de volver al del atajo.
+      if (this.browser) this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
     } else {
       this.restaurarEstado();
       const previo = this.leerScroll();
@@ -214,6 +221,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
     this.cotizacionService.listar(undefined, 0, tam).subscribe({
       next: (data) => {
         this.cotizaciones = data.content;
+        this.cargadaParaBuscar = tam === TAM_BUSQUEDA || data.last;
         this.totalElementos = data.totalElements;
         this.pagina = data.number;
         this.ultima = data.last;
@@ -229,9 +237,22 @@ export class HistorialComponent implements OnInit, OnDestroy {
       error: (e) => {
         this.error = `No se pudieron cargar las cotizaciones. ${siguePaso(e)}`;
         this.cargando = false;
+        // Lo que ya se tenía se recalcula con la búsqueda actual: la lista, los contadores y el
+        // subtítulo no se contradicen (p. ej. al borrar la búsqueda sin red).
+        this.recalcular();
       }
     });
   }
+
+  /**
+   * Buscar sin red: la búsqueda pide todo al servidor y no llegó, así que lo que hay en memoria
+   * (la primera página) no sirve como resultado. No se muestra ni se anuncia nada sobre él.
+   */
+  get busquedaSinCargar(): boolean {
+    return !!this.error && !!this.telefonoBusqueda && !this.cargadaParaBuscar;
+  }
+  /** La lista en memoria es la de búsqueda (todo de una vez), no solo la primera página. */
+  private cargadaParaBuscar = false;
 
   /** Al volver de una cotización: posición de antes. */
   private scrollPendiente: number | null = null;
@@ -286,6 +307,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
         this.cotizaciones = [...this.cotizaciones, ...data.content.filter(c => !ids.has(c.id))];
         this.pagina = data.number;
         this.ultima = data.last;
+        if (data.last) this.cargadaParaBuscar = true;
         this.cargandoMas = false;
         this.recalcular();
       },
@@ -384,6 +406,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
   get resumen(): string {
     if (this.cargando && this.cotizaciones.length === 0) return 'Cargando tu agenda…';
     if (this.error && this.cotizaciones.length === 0) return 'No se pudo cargar tu agenda';
+    if (this.busquedaSinCargar) return `No se pudo buscar «${this.textoBusqueda.trim()}»`;
     if (this.telefonoBusqueda && this.textoBusqueda.trim()) {
       const n = this.diaSeleccionado ? this.conteo.TODAS : this.coincidentes.length;
       const cuantas = n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`;
@@ -441,7 +464,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
   get anuncioBusqueda(): string {
     // Al vaciar el buscador, la búsqueda anterior sigue aplicada unos ms (debounce): no se
     // anuncia «Ningún teléfono contiene «»».
-    if (!this.telefonoBusqueda || !this.textoBusqueda.trim() || this.cargando) return '';
+    if (!this.telefonoBusqueda || !this.textoBusqueda.trim() || this.cargando || this.busquedaSinCargar) return '';
     const n = this.conteo.TODAS;
     if (this.diaSeleccionado) {
       return `${n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`} con «${this.textoBusqueda}» el ${this.larga(this.diaSeleccionado)}.`;
