@@ -298,13 +298,17 @@
   text-overflow: ellipsis;
 }
 .ag-total { flex-shrink: 0; font-size: 1rem; font-weight: 600; letter-spacing: -0.012em; white-space: nowrap; }
+/* Teléfono y lugar: hasta dos líneas (en un móvil estrecho el lugar quedaba en «S…»). */
 .ag-meta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   min-width: 0;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 0.875rem;
   color: var(--ink-2);
-  white-space: nowrap;
-  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 .ag-l2 .st { flex-shrink: 0; }
@@ -511,3 +515,7 @@
 
 .pv-pie .kv-label { color: var(--ink); font-weight: 600; }
 .pv-pie .kv-value { font-weight: 700; }
+/* Rechazada: el evento no va a ocurrir. Se atenúa (el importe tachado) para que «Próximos» se
+   lea de un vistazo con lo que sigue en pie. */
+.ag-main:has(.ag-ico[data-estado="RECHAZADA"]) :is(.ag-tipo, .ag-total) { color: var(--ink-2); font-weight: 500; }
+.ag-main:has(.ag-ico[data-estado="RECHAZADA"]) .ag-total { text-decoration: line-through; text-decoration-thickness: 1px; }

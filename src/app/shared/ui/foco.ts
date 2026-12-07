@@ -53,3 +53,37 @@ export function vigilarFoco(boton: EventTarget | null, ...selectores: string[]):
   };
   setTimeout(revisar, 50);
 }
+
+/**
+ * Tras una acción que falló (p. ej. «Aceptó» sin red): el foco vuelve al control que la lanzó,
+ * para reintentar desde ahí. Si ya no está (la cotización cambió) o no se puede usar, va al
+ * primer destino alternativo. Mientras el fondo sigue inerte (la confirmación termina de
+ * cerrarse) se espera un poco.
+ */
+export function devolverFoco(origen: Element | null, ...alternativas: string[]): void {
+  if (typeof document === 'undefined') return;
+  const original = origen instanceof HTMLElement && origen !== document.body ? origen : null;
+  // Mientras la acción está en curso el botón suele volver a crearse (spinner): si el original
+  // ya no está, se busca el que lo sustituye (misma etiqueta, aria-label, testid o texto).
+  const firma = original && {
+    tag: original.tagName, label: original.getAttribute('aria-label'),
+    testid: original.getAttribute('data-testid'), texto: original.textContent?.trim() ?? '',
+  };
+  const sustituto = (): HTMLElement | null => {
+    if (!firma) return null;
+    return [...document.querySelectorAll<HTMLElement>(firma.tag)].find(c =>
+      c.getAttribute('aria-label') === firma.label && c.getAttribute('data-testid') === firma.testid
+      && (firma.label || firma.testid || (firma.texto && c.textContent?.trim() === firma.texto))) ?? null;
+  };
+  const intentar = (quedan: number) => setTimeout(() => {
+    const el = original?.isConnected ? original : sustituto();
+    const usable = !!el && !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0;
+    if (usable && !el!.closest('[inert]')) {
+      el!.focus();
+      if (document.activeElement === el) return;
+    }
+    if ((usable || (firma && quedan > 6)) && quedan > 0) { intentar(quedan - 1); return; }
+    rescatarFoco(...alternativas);
+  }, quedan === 8 ? 0 : 100);
+  intentar(8);
+}

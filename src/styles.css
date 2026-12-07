@@ -1422,3 +1422,36 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 .crow-main > :is(.field-input, .field-row) { margin-block: 3px; }
 .crow-main > .field-input:focus-visible,
 .crow-main > .field-row:has(> .field-input:focus-visible) { outline-offset: 2px; }
+
+/* Barra del total con letra grande en un móvil en vertical (alto de sobra en píxeles): en vez
+   de dejar «Guardar borrador» en un icono suelto, la barra pasa a dos filas: arriba el total,
+   abajo los dos botones con su texto. En horizontal (poco alto) sigue la barra compacta. */
+@media (max-width: 1023px) and (max-height: 32rem) and (min-height: 521px) {
+  .compose-bar .bar-inner { flex-wrap: wrap; row-gap: 4px; border-radius: 28px; }
+  .compose-bar .bar-inner > .bar-total { order: -1; flex: 1 0 100%; padding: 2px 12px 0; }
+  .compose-bar .bar-inner > .bar-draft {
+    flex: 1 1 0; flex-direction: row; gap: 6px; width: auto; height: auto; min-height: 44px; padding: 4px 12px;
+  }
+  .compose-bar .bar-inner > .bar-draft svg { width: 1em; height: 1em; }
+  .compose-bar .bar-inner > .bar-draft > .bar-draft-lbl {
+    position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto;
+    max-width: none; white-space: normal; font-size: 0.875rem;
+  }
+  .compose-bar .bar-inner > .bar-cta { flex: 1 1 0; padding: 4px 12px; white-space: normal; }
+}
+
+/* Edición que no se pudo abrir (escritorio): el aviso va centrado y a su altura, bajo la
+   cabecera, en vez de estirarse en la columna del formulario pegado al enlace «Agenda». */
+@media (min-width: 1024px) {
+  main.composer-page > .group.no-cargo {
+    grid-column: 1 / -1; align-self: start; justify-self: center;
+    width: min(calc(100% - 48px), 520px); margin: calc(var(--nav-h) + 40px) auto 0;
+  }
+}
+
+/* Escalas de producto: el anillo de foco no pisa la etiqueta «Cantidad» / «Precio total». */
+.escala-field > :is(.field-input, .field-row) { margin-top: 5px; }
+.escala-field > .field-input:focus-visible,
+.escala-field > .field-row:has(> .field-input:focus-visible) { outline-offset: 2px; }
+.escala-field:has([aria-invalid="true"]) .escala-lbl { color: var(--danger-ink); }
+.error-banner .banner-link { display: inline-block; margin-top: 6px; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

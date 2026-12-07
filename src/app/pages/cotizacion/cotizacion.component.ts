@@ -17,8 +17,8 @@ import { ConCambiosSinGuardar } from '../../guards/cambios-sin-guardar.guard';
 import { atajoDia, esCelularValido, fechaCorta, fechaLarga, hoy, isoLocal, normalizarTelefono, sumarDias, telefonoLegible } from '../../shared/ui/fechas';
 import { ProductoService, CotizacionService } from '../../core/services';
 import { AuthService } from '../../core/services/auth.service';
-import { ReplaySubject, forkJoin } from 'rxjs';
-import { debounceTime, take } from 'rxjs/operators';
+import { Observable, ReplaySubject, forkJoin, of } from 'rxjs';
+import { catchError, debounceTime, take } from 'rxjs/operators';
 import { Producto, ProductoPrecioEscala, CrearCotizacionRequest, ItemCotizacionRequest, CotizacionResponse, DetalleResponse } from '../../shared/models';
 import { ProductoGestion } from '../../shared/models';
 
@@ -859,6 +859,16 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     this.toast.mostrar(`Quitaste ${nombre}`, 'ok', 6000, {
       etiqueta: 'Deshacer',
       ejecutar: () => {
+        // Entretanto pudo volver a agregarse (quedaría repetido) o llenarse la cotización.
+        const pid = grupo.get('esPersonalizado')?.value ? null : grupo.get('productoId')?.value;
+        if (pid != null && this.idsEnCarrito.includes(+pid)) {
+          this.toast.mostrar(`${nombre} ya está otra vez en la cotización.`, 'info', 5000);
+          return;
+        }
+        if (this.lleno) {
+          this.toast.mostrar(`No se pudo recuperar ${nombre}: ya hay ${this.maxFilasPdf} líneas. Quita otra antes.`, 'error', 6000);
+          return;
+        }
         const destino = Math.min(index, this.items.length);
         this.items.insert(destino, grupo);
         this.enfocarFila(destino);
@@ -1020,11 +1030,71 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   generarPdf(): void {
-    if (!this.validarFormulario()) return;
+    if (this.comprobandoPrecios || !this.validarFormulario()) return;
 
     this.error = '';
-    this.confirmAccion = 'pdf';
-    this.confirmOpen = true;
+    this.cerradaEnOtraParte = false;
+    // La confirmación muestra el total: antes se comprueba que el catálogo no cambió.
+    this.comprobarPrecios(() => {
+      this.confirmAccion = 'pdf';
+      this.confirmOpen = true;
+    });
+  }
+
+  /** Se están releyendo los precios del catálogo antes de guardar. */
+  comprobandoPrecios = false;
+
+  /**
+   * Antes de guardar se releen los precios del catálogo: si alguien los cambió (otra pestaña,
+   * otro dispositivo) mientras se armaba la cotización, el servidor guardaría otro total que el
+   * que se ve. Las filas toman el precio actual y se avisa del total nuevo, sin guardar todavía,
+   * para que lo que se ve sea lo que se guarda. Sin respuesta, se sigue (decide el servidor).
+   */
+  private comprobarPrecios(seguir: () => void): void {
+    // Filas del catálogo: se comprueba que sigan activas; las de precio de catálogo, su precio.
+    const enCatalogo = (g: AbstractControl) => {
+      const v = g.getRawValue();
+      return v.productoId != null && !v.esPersonalizado;
+    };
+    const delCatalogo = (g: AbstractControl) => enCatalogo(g) && !g.getRawValue().precioManual;
+    if (!this.items.controls.some(enCatalogo)) { seguir(); return; }
+    this.comprobandoPrecios = true;
+    forkJoin([this.productoService.listarActivos(), this.productoService.listarEscalas()]).subscribe({
+      next: ([productos, escalas]) => {
+        this.comprobandoPrecios = false;
+        const totalAntes = this.total;
+        const cambiados: string[] = [];
+        this.productos = productos;
+        this.escalas = escalas;
+        this.items.controls.forEach((g, i) => {
+          if (!delCatalogo(g)) return;
+          const v = g.getRawValue();
+          const antes = importeDeFila(g);
+          if (v.esIlimitado) {
+            const p = productos.find(x => x.id === v.productoId);
+            if (p && Math.abs(p.precioUnitario - (+v.subtotalItem || 0)) > 0.004) {
+              g.patchValue({ subtotalItem: p.precioUnitario, precioUnitarioVista: p.precioUnitario });
+            }
+          } else {
+            this.onCantidadCambiada(i);
+          }
+          if (antes !== importeDeFila(g)) cambiados.push(`«${v.nombreProducto}»`);
+        });
+        // Un producto desactivado entretanto también se detecta (y bloquea el guardado).
+        this.items.controls.forEach(c => c.updateValueAndValidity({ emitEvent: false }));
+        this.cotizacionForm.updateValueAndValidity({ emitEvent: false });
+        if (cambiados.length > 0) {
+          const quien = cambiados.length === 1 ? `El precio de ${cambiados[0]}` : `Los precios de ${cambiados.slice(0, -1).join(', ')} y ${cambiados[cambiados.length - 1]}`;
+          const soles = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          this.error = `${quien} ${cambiados.length === 1 ? 'cambió' : 'cambiaron'} en el catálogo mientras armabas la cotización`
+            + `${Math.abs(totalAntes - this.total) > 0.004 ? `: el total pasó de S/ ${soles(totalAntes)} a S/ ${soles(this.total)}` : ''}. Revísalo y vuelve a guardar.`;
+          return;
+        }
+        if (!this.validarFormulario()) return;
+        seguir();
+      },
+      error: () => { this.comprobandoPrecios = false; seguir(); },
+    });
   }
 
   /**
@@ -1147,6 +1217,48 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   /** El backend responde 400 con un `message` pensado para el usuario (p. ej. el tope de filas del PDF). */
+  /** La cotización que se editaba ya se aceptó o rechazó en otra parte: el aviso enlaza a ella. */
+  cerradaEnOtraParte = false;
+
+  /**
+   * El servidor rechazó el guardado sin decir por qué (no es la red): puede que algo cambiara en
+   * otra pestaña o dispositivo. Se vuelve a leer y, si es así, se explica qué impide guardar en
+   * vez de invitar a reintentar algo que nunca va a funcionar.
+   */
+  private explicarFallo(err: unknown, porDefecto: string, foco: string): void {
+    const e = err as HttpErrorResponse;
+    if (e?.status === 0 || (e?.status === 400 && typeof e.error?.message === 'string')) {
+      this.error = this.mensajeDeError(err, porDefecto);
+      rescatarFoco(foco);
+      return;
+    }
+    const sinFallo = <T>(o: Observable<T>) => o.pipe(catchError(() => of(null)));
+    forkJoin([
+      sinFallo(this.modoEdicion && this.cotizacionId != null ? this.cotizacionService.buscarPorId(this.cotizacionId) : of(null)),
+      sinFallo(this.productoService.listarActivos()),
+    ]).subscribe(([cot, productos]) => {
+      if (cot && (cot.estado === 'ACEPTADA' || cot.estado === 'RECHAZADA')) {
+        this.cerradaEnOtraParte = true;
+        this.error = `${cot.numeroCotizacion} ya no se puede editar: se marcó como ${cot.estado === 'ACEPTADA' ? 'aceptada' : 'rechazada'} en otra pestaña o dispositivo, y las cotizaciones con respuesta quedan como están. Tus cambios no se guardaron.`;
+        rescatarFoco(foco);
+        return;
+      }
+      if (productos) {
+        this.productos = productos;
+        this.items.controls.forEach(c => c.updateValueAndValidity({ emitEvent: false }));
+        this.cotizacionForm.updateValueAndValidity({ emitEvent: false });
+        const fuera = this.items.controls.filter(c => c.hasError('inactivo')).map(c => `«${this.nombreItem(c)}»`);
+        if (fuera.length > 0) {
+          this.validarFormulario();
+          this.error = `${fuera.join(', ')} ya no ${fuera.length === 1 ? 'está' : 'están'} en tu catálogo (se desactivó en otra pestaña o dispositivo): pásalo a medida o quítalo para poder guardar.`;
+          return;
+        }
+      }
+      this.error = porDefecto;
+      rescatarFoco(foco);
+    });
+  }
+
   private mensajeDeError(err: unknown, porDefecto: string): string {
     const e = err as HttpErrorResponse;
     if (e?.status === 400 && typeof e.error?.message === 'string') return e.error.message;
@@ -1156,11 +1268,12 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   /** Guardar como borrador es reversible: se guarda directo, sin diálogo. */
   guardarBorrador(): void {
-    if (this.cargando || this.guardandoBorrador) return;
+    if (this.cargando || this.guardandoBorrador || this.comprobandoPrecios) return;
     if (!this.validarFormulario()) return;
 
     this.error = '';
-    this.ejecutarGuardarBorrador();
+    this.cerradaEnOtraParte = false;
+    this.comprobarPrecios(() => this.ejecutarGuardarBorrador());
   }
 
   /**
@@ -1187,10 +1300,9 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
         this.router.navigate(['/historial', cotizacion.id]).then(() => this.toast.mostrar(texto));
       },
       error: (err) => {
-        this.error = this.mensajeDeError(err, 'No se pudo guardar. Inténtalo de nuevo; lo que escribiste sigue aquí.');
         this.guardandoBorrador = false;
         this.guardarBorradorLocal();
-        rescatarFoco('[data-testid="guardar-borrador"]');
+        this.explicarFallo(err, 'No se pudo guardar. Inténtalo de nuevo; lo que escribiste sigue aquí.', '[data-testid="guardar-borrador"]');
       }
     });
   }
@@ -1251,12 +1363,11 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
         });
       },
       error: (err) => {
-        this.error = this.mensajeDeError(err, this.modoEdicion
-          ? 'No se pudieron guardar los cambios. Inténtalo de nuevo.'
-          : 'No se pudo guardar la cotización. Inténtalo de nuevo; lo que escribiste sigue aquí.');
         this.cargando = false;
         this.guardarBorradorLocal();
-        rescatarFoco('[data-testid="generar-pdf"]');
+        this.explicarFallo(err, this.modoEdicion
+          ? 'No se pudieron guardar los cambios. Inténtalo de nuevo.'
+          : 'No se pudo guardar la cotización. Inténtalo de nuevo; lo que escribiste sigue aquí.', '[data-testid="generar-pdf"]');
       }
     });
   }
@@ -1873,8 +1984,15 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   puedeSalir(): boolean | Promise<boolean> {
     if (!this.hayCambiosSinGuardar || this.saliendoSinGuardar) return true;
     if (this.browser && this.router.getCurrentNavigation()?.trigger === 'popstate') return this.preguntarTrasAtras();
-    // La salida la pidió un enlace: el diálogo no deja entrada en el historial.
-    return this.confirm.pedir({ ...this.opcionesSalida, historial: false });
+    // La salida la pidió un enlace: el diálogo no deja entrada en el historial. Si se confirma y
+    // la pantalla nueva hay que cargarla de nuevo (tras un corte de red), no se vuelve a preguntar.
+    return this.confirm.pedir({ ...this.opcionesSalida, historial: false }).then(salir => {
+      if (salir) {
+        this.saliendoSinGuardar = true;
+        setTimeout(() => this.saliendoSinGuardar = false, 3000);
+      }
+      return salir;
+    });
   }
 
   private get opcionesSalida() {
@@ -1914,7 +2032,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   /** Recargar o cerrar la pestaña con cambios: el navegador pregunta antes (edición). */
   @HostListener('window:beforeunload', ['$event'])
   alDescargar(event: BeforeUnloadEvent): void {
-    if (this.hayCambiosSinGuardar) {
+    if (this.hayCambiosSinGuardar && !this.saliendoSinGuardar) {
       event.preventDefault();
       event.returnValue = '';
     }

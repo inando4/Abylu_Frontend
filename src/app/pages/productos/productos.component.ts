@@ -369,7 +369,18 @@ export class ProductosComponent implements OnInit {
    * Error de una celda de escala: al escribir algo inválido o tras intentar guardar. Una escala
    * recién añadida y aún vacía no se marca solo por pasar de largo (al pulsar «Añadir escala» otra vez).
    */
+  /** La cantidad de esta escala se repite en otra (se marca el campo, no solo el aviso). */
+  cantidadRepetida(i: number): boolean {
+    if (!this.escalas.hasError('cantidadesDuplicadas')) return false;
+    const c = this.escalas.at(i)?.get('cantidad');
+    const v = c?.value;
+    if (!c || v === null || v === '' || !(c.dirty || this.intentoGuardar)) return false;
+    return this.escalas.controls.some((g, j) => j !== i && g.get('cantidad')?.value !== null
+      && g.get('cantidad')?.value !== '' && Number(g.get('cantidad')?.value) === Number(v));
+  }
+
   verErrorEscala(i: number, campo: 'cantidad' | 'precioTotal'): boolean {
+    if (campo === 'cantidad' && this.cantidadRepetida(i)) return true;
     const g = this.escalas.at(i);
     // Precio por unidad fuera de rango: lo causan los dos campos juntos, se marcan ambos.
     return this.errorCelda(i, campo) || (!!g?.errors && (g.dirty || this.intentoGuardar));

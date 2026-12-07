@@ -1,6 +1,6 @@
 <app-header [titulo]="modoEdicion ? numeroCotizacion : 'Nueva cotización'"
-            [volverA]="modoEdicion ? '/historial/' + cotizacionId : '/historial'"
-            [volverLabel]="modoEdicion ? 'Detalle' : 'Agenda'"
+            [volverA]="cotizacionId != null ? '/historial/' + cotizacionId : '/historial'"
+            [volverLabel]="cotizacionId != null ? 'Detalle' : 'Agenda'"
             [soloMovil]="!modoEdicion">
   @if (!esDesktop) {
     <button navTrail type="button" class="nav-btn" aria-label="Vista previa" (click)="previewAbierta = true">
@@ -130,7 +130,7 @@
                      (input)="onTelefonoInput($event)"
                      (blur)="onTelefonoBlur()"
                      maxlength="20"
-                     placeholder="Ej.: 9xx xxx xxx"
+                     placeholder="9xx xxx xxx"
                      [attr.aria-invalid]="invalido('clienteTelefono')"
                      [attr.aria-describedby]="invalido('clienteTelefono') ? 'err-tel' : null" />
             </div>
@@ -478,12 +478,11 @@
         <p class="group-note filas-note" [class.is-full]="lleno" data-testid="nota-tope">
           <span class="meter" aria-hidden="true"><i [style.width.%]="(filasPdf / maxFilasPdf) * 100"></i></span>
           @if (lleno) {
-            Llegaste al máximo de {{ maxFilasPdf }} por cotización: es lo que cabe en la hoja del PDF.
+            Llegaste al máximo de {{ maxFilasPdf }} por cotización@if (movilidadEnTabla) { (con descuento, la movilidad cuenta como una)}: es lo que cabe en la hoja del PDF.
             Si el cliente pide más, arma una segunda cotización.
           } @else {
-            {{ filasPdf }} de {{ maxFilasPdf }} líneas · caben {{ maxFilasPdf - filasPdf }} más
+            {{ filasPdf }} de {{ maxFilasPdf }} líneas · caben {{ maxFilasPdf - filasPdf }} más@if (movilidadEnTabla) { (con descuento, la movilidad cuenta como una)}
           }
-          @if (movilidadEnTabla) { (con descuento, la movilidad cuenta como una) }
         </p>
       }
     </section>
@@ -559,7 +558,11 @@
 
     <div class="compose-bar">
       @if (error) {
-        <div class="error-banner" data-testid="error-banner" role="alert">{{ error }}</div>
+        <div class="error-banner" data-testid="error-banner" role="alert">{{ error }}
+          @if (cerradaEnOtraParte && cotizacionId != null) {
+            <a class="banner-link" [routerLink]="['/historial', cotizacionId]">Ver cómo quedó</a>
+          }
+        </div>
       }
       <p class="sr-only" aria-live="assertive">{{ anuncio }}</p>
 

@@ -1,4 +1,4 @@
-import { rescatarFoco, vigilarFoco } from '../../shared/ui/foco';
+import { devolverFoco, rescatarFoco, vigilarFoco } from '../../shared/ui/foco';
 import { Component, ElementRef, OnDestroy, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -470,6 +470,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
     // Al vaciar el buscador, la búsqueda anterior sigue aplicada unos ms (debounce): no se
     // anuncia «Ningún teléfono contiene «»».
     if (!this.telefonoBusqueda || !this.textoBusqueda.trim() || this.cargando || this.busquedaSinCargar) return '';
+    // Mientras se teclea, el recuento aún es del término anterior: se anuncia cuando ya se aplicó
+    // (si no, se oía «2 cotizaciones con «00009»» antes de «Ningún teléfono contiene…»).
+    if (normalizarTelefono(this.textoBusqueda) !== this.telefonoBusqueda) return '';
     const n = this.conteo.TODAS;
     if (this.diaSeleccionado) {
       return `${n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`} con «${this.textoBusqueda}» el ${this.larga(this.diaSeleccionado)}.`;
@@ -619,6 +622,11 @@ export class HistorialComponent implements OnInit, OnDestroy {
     rescatarFoco('.pv-hero', `[data-row-id="${id}"]`, '.ag-title h1');
   }
 
+  /** Falló: el foco vuelve al botón pulsado (o a la fila, en la misma columna). */
+  private focoTrasFallo(origen: Element | null, id: number): void {
+    devolverFoco(origen, `[data-row-id="${id}"]`, '.pv-hero', '.ag-title h1');
+  }
+
   /** Precio por unidad que no cabe en céntimos (salió de pactar el total): se muestra «≈». */
   aprox(n: number | null | undefined): boolean {
     return n != null && Math.abs(Math.round(n * 100) - n * 100) > 1e-6;
@@ -666,6 +674,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
   /** Aceptó / Rechazó piden confirmación (son definitivos); marcar enviada no. */
   async cambiarEstado(c: CotizacionSummaryResponse | CotizacionResponse, estado: EstadoCotizacion, fila?: SwipeRowDirective, yaConfirmado = false): Promise<void> {
     if (this.ocupadoId != null) return;
+    const origen = this.browser ? document.activeElement : null;
     if (!yaConfirmado && (estado === 'ACEPTADA' || estado === 'RECHAZADA')) {
       const ok = await confirmarRespuesta(this.confirm, c, estado);
       if (!ok) { fila?.cerrar(); return; }
@@ -686,7 +695,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
         fila?.cerrar();
         this.trasFalloEstado(c, e, 'No se pudo cambiar el estado. Revisa tu conexión e inténtalo de nuevo.',
           'No se pudo cambiar el estado: el servidor no respondió bien. Inténtalo de nuevo en un momento.');
-        this.focoTrasRespuesta(c.id);
+        this.focoTrasFallo(origen, c.id);
       }
     });
   }
@@ -712,6 +721,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
   /** Borrador que el cliente aceptó sin haberse marcado como enviado: se registra en un paso. */
   async aceptarDesdeBorrador(c: CotizacionResponse): Promise<void> {
     if (this.ocupadoId != null || c.estado !== 'BORRADOR') return;
+    const origen = this.browser ? document.activeElement : null;
     if (!(await confirmarRespuesta(this.confirm, c, 'ACEPTADA'))) return;
     this.ocupadoId = c.id;
     // Son dos pasos en el servidor: si el segundo falla, la cotización ya quedó enviada y
@@ -742,7 +752,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
           this.trasFalloEstado(c, err, 'No se pudo registrar la respuesta. Revisa tu conexión e inténtalo de nuevo.',
             'No se pudo registrar la respuesta: el servidor no respondió bien. Inténtalo de nuevo en un momento.');
         }
-        this.focoTrasRespuesta(c.id);
+        this.focoTrasFallo(origen, c.id);
       }
     });
   }

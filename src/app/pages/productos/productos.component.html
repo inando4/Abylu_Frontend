@@ -76,8 +76,13 @@
               <path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>
             </svg>
           </span>
-          <span class="empty-title">Tu catálogo está vacío</span>
-          <span class="empty-sub">Crea tu primer producto para empezar a cotizar con él.</span>
+          @if (desactivados.length > 0) {
+            <span class="empty-title">No tienes productos activos</span>
+            <span class="empty-sub">Reactiva alguno de los desactivados (más abajo) o crea uno nuevo para cotizar con él.</span>
+          } @else {
+            <span class="empty-title">Tu catálogo está vacío</span>
+            <span class="empty-sub">Crea tu primer producto para empezar a cotizar con él.</span>
+          }
         </div>
       </div>
     </div>
@@ -338,7 +343,7 @@
                       <input class="field-input" type="number" min="1" step="1"
                              inputmode="numeric"
                              [attr.aria-invalid]="verErrorEscala(i, 'cantidad')"
-                             [attr.aria-describedby]="verErrorEscala(i, 'cantidad') ? 'err-escalas' : null"
+                             [attr.aria-describedby]="cantidadRepetida(i) ? 'err-escalas-rep' : (verErrorEscala(i, 'cantidad') ? 'err-escalas' : null)"
                              [attr.aria-label]="'Cantidad de la escala ' + (i + 1)"
                              formControlName="cantidad" />
                     </label>
@@ -369,7 +374,7 @@
                 <div class="form-error" role="alert" id="err-escalas" data-testid="error-escalas">{{ e }}</div>
               }
               @if (escalas.hasError('cantidadesDuplicadas')) {
-                <div class="form-error" role="alert">Hay dos escalas con la misma cantidad.</div>
+                <div class="form-error" role="alert" id="err-escalas-rep">Hay dos escalas con la misma cantidad.</div>
               } @else if (!errorEscalas && avisoEscalas) {
                 <p class="group-note escala-aviso" role="status" data-testid="aviso-escalas">{{ avisoEscalas }}</p>
               }

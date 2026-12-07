@@ -1,4 +1,4 @@
-import { rescatarFoco, vigilarFoco } from '../../shared/ui/foco';
+import { devolverFoco, rescatarFoco, vigilarFoco } from '../../shared/ui/foco';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Title } from '@angular/platform-browser';
@@ -98,6 +98,7 @@ export class DetalleCotizacionComponent implements OnInit {
   /** Aceptó / Rechazó piden confirmación: son definitivos. */
   async cambiarEstado(nuevoEstado: EstadoCotizacion): Promise<void> {
     if (!this.cotizacion || this.cambiandoEstado) return;
+    const origen = typeof document !== 'undefined' ? document.activeElement : null;
     if (nuevoEstado === 'ACEPTADA' || nuevoEstado === 'RECHAZADA') {
       const ok = await confirmarRespuesta(this.confirm, this.cotizacion, nuevoEstado);
       if (!ok || !this.cotizacion) return;
@@ -114,7 +115,7 @@ export class DetalleCotizacionComponent implements OnInit {
       },
       error: (e) => this.trasFalloEstado(e,
         'No se pudo cambiar el estado. Revisa tu conexión e inténtalo de nuevo.',
-        'No se pudo cambiar el estado: el servidor no respondió bien. Inténtalo de nuevo en un momento.'),
+        'No se pudo cambiar el estado: el servidor no respondió bien. Inténtalo de nuevo en un momento.', origen),
     });
   }
 
@@ -123,9 +124,10 @@ export class DetalleCotizacionComponent implements OnInit {
    * o dispositivo (el servidor rechaza Aceptó sobre una aceptada): se vuelve a leer y, si cambió,
    * se muestra como está ahora en vez de dejar botones que nunca van a funcionar.
    */
-  private trasFalloEstado(e: unknown, sinRed: string, otroFallo: string): void {
+  private trasFalloEstado(e: unknown, sinRed: string, otroFallo: string, origen: Element | null): void {
     const antes = this.cotizacion;
-    const fin = (texto: string) => { this.cambiandoEstado = false; this.error = texto; rescatarFoco('.hero'); };
+    // El foco vuelve al botón pulsado (para reintentar); si ya no está, a la cabecera.
+    const fin = (texto: string) => { this.cambiandoEstado = false; this.error = texto; devolverFoco(origen, '.hero'); };
     if (!antes || (e as { status?: number } | null)?.status === 0) { fin(sinRed); return; }
     this.cotizacionService.buscarPorId(antes.id).subscribe({
       next: (data) => {
@@ -145,6 +147,7 @@ export class DetalleCotizacionComponent implements OnInit {
   async aceptarDesdeBorrador(): Promise<void> {
     const c = this.cotizacion;
     if (!c || c.estado !== 'BORRADOR' || this.cambiandoEstado) return;
+    const origen = typeof document !== 'undefined' ? document.activeElement : null;
     if (!(await confirmarRespuesta(this.confirm, c, 'ACEPTADA'))) return;
 
     this.cambiandoEstado = true;
@@ -165,12 +168,12 @@ export class DetalleCotizacionComponent implements OnInit {
         if (!enviada) {
           this.trasFalloEstado(e,
             'No se pudo registrar la respuesta. Revisa tu conexión e inténtalo de nuevo.',
-            'No se pudo registrar la respuesta: el servidor no respondió bien. Inténtalo de nuevo en un momento.');
+            'No se pudo registrar la respuesta: el servidor no respondió bien. Inténtalo de nuevo en un momento.', origen);
           return;
         }
         this.cambiandoEstado = false;
         this.error = 'Quedó marcada como enviada, pero no se pudo registrar que el cliente aceptó. Pulsa «Aceptó» para intentarlo de nuevo.';
-        rescatarFoco('.hero');
+        devolverFoco(origen, '.hero');
       }
     });
   }

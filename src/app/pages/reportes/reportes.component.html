@@ -230,7 +230,7 @@
               @if (resumen.ticketPromedio !== null) { <span class="cur">S/</span>{{ resumen.ticketPromedio | number:'1.0-0' }} } @else { — }
             </span>
             @if (comparado) {
-              <span class="hcard-sub">@if (comparado.deltaTicket !== null) {<span class="delta-sm" [class]="'delta-sm ' + claseDelta(comparado.deltaTicket)">{{ formatearDelta(comparado.deltaTicket) }}</span> {{ etiquetaComparacion }}} @else {Sin eventos {{ etiquetaComparacion.replace('vs ', 'en ') }} para comparar}</span>
+              <span class="hcard-sub">@if (comparado.deltaTicket !== null) {<span class="delta-sm" [class]="'delta-sm ' + claseDelta(comparado.deltaTicket)">{{ formatearDelta(comparado.deltaTicket) }}</span> {{ etiquetaComparacion }}} @else if (resumen.ticketPromedio === null) {Sin eventos en este periodo} @else {Sin eventos {{ etiquetaComparacion.replace('vs ', 'en ') }} para comparar}</span>
             }
           </ng-template>
           <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
@@ -280,7 +280,10 @@
               </span>
               <svg class="conv-ring" viewBox="0 0 36 36" aria-hidden="true">
                 <circle cx="18" cy="18" r="15.9" class="ring-bg"/>
-                <circle cx="18" cy="18" r="15.9" class="ring-fg" [attr.stroke-dasharray]="arcoConversion"/>
+                <!-- Al 0 % no se pinta el arco: su extremo redondeado dejaba un punto verde. -->
+                @if (arcoConversion !== '0 100') {
+                  <circle cx="18" cy="18" r="15.9" class="ring-fg" [attr.stroke-dasharray]="arcoConversion"/>
+                }
               </svg>
             </span>
             <span class="hcard-sub">

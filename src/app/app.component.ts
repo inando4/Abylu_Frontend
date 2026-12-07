@@ -45,18 +45,62 @@ export class AppComponent {
         if (e.id > 1) this.enfocarPantalla();
       });
     // Sin conexión, la pantalla pedida (se carga aparte) no llega: el menú «no hacía nada».
-    // Se avisa y se ofrece reintentar cuando vuelva la red.
+    // Se avisa y se ofrece reintentar cuando vuelva la red. El navegador recuerda el módulo que
+    // falló y no lo vuelve a pedir: con red, la pantalla se abre cargando la página de nuevo.
     const toast = inject(ToastService);
+    // Pegar un texto más largo que el campo lo corta sin decirlo (maxlength): se avisa de cuánto
+    // quedó fuera, para que no se guarde una nota a medias creyendo que entró entera.
+    document.addEventListener('paste', (ev: ClipboardEvent) => {
+      const campo = ev.target;
+      if (!(campo instanceof HTMLTextAreaElement || (campo instanceof HTMLInputElement && campo.type === 'text'))) return;
+      if (campo.maxLength <= 0) return;
+      const pegado = ev.clipboardData?.getData('text') ?? '';
+      const seleccion = (campo.selectionEnd ?? 0) - (campo.selectionStart ?? 0);
+      const fuera = campo.value.length - seleccion + pegado.length - campo.maxLength;
+      if (fuera <= 0) return;
+      setTimeout(() => toast.mostrar(
+        `Se pegó solo una parte: el campo admite ${campo.maxLength.toLocaleString('en-US')} caracteres y quedaron fuera ${fuera.toLocaleString('en-US')}. Revisa el final del texto.`,
+        'error', 8000));
+    }, true);
     this.router.events
       .pipe(filter((e): e is NavigationError => e instanceof NavigationError))
       .subscribe(e => {
         const msg = String((e.error as Error | undefined)?.message ?? e.error ?? '');
         if (!/dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk/i.test(msg)) return;
-        toast.mostrar(navigator.onLine === false
+        // El módulo que falló (o la raíz) dice si el servidor ya responde.
+        const sonda = msg.match(/https?:\/\/\S+?\.js/)?.[0] ?? location.origin + '/';
+        const avisar = () => toast.mostrar(navigator.onLine === false
           ? 'Sin conexión: no se pudo abrir esa pantalla.'
-          : 'No se pudo abrir esa pantalla. Revisa tu conexión.', 'error', 8000,
-          { etiqueta: 'Reintentar', ejecutar: () => this.router.navigateByUrl(e.url) });
+          : 'No se pudo abrir esa pantalla. Revisa tu conexión e inténtalo de nuevo.', 'error', 8000,
+          { etiqueta: 'Reintentar', ejecutar: () => this.abrirDeNuevo(e.url, sonda, avisar, true) });
+        this.abrirDeNuevo(e.url, sonda, avisar, false);
       });
+  }
+
+  /**
+   * Abre la pantalla cargando la página de nuevo (el módulo que falló no se vuelve a pedir sin
+   * recargar). Solo una vez por pantalla en poco tiempo: si vuelve a fallar, se avisa.
+   */
+  private abrirDeNuevo(url: string, sonda: string, avisar: () => void, aPedido: boolean): void {
+    if (navigator.onLine === false) { avisar(); return; }
+    fetch(sonda, { method: 'HEAD', cache: 'no-store' }).then(
+      () => { if (!this.recargarUnaVez(url, aPedido)) avisar(); },
+      () => avisar(),
+    );
+  }
+
+  private recargarUnaVez(url: string, aPedido: boolean): boolean {
+    if (aPedido) { location.assign(url); return true; }
+    try {
+      const clave = 'abylu_recarga_pantalla';
+      const antes = JSON.parse(sessionStorage.getItem(clave) ?? 'null') as { url: string; t: number } | null;
+      if (antes && antes.url === url && Date.now() - antes.t < 20000) return false;
+      sessionStorage.setItem(clave, JSON.stringify({ url, t: Date.now() }));
+    } catch {
+      return false;
+    }
+    location.assign(url);
+    return true;
   }
 
   /**
