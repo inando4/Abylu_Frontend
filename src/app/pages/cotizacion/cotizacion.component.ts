@@ -146,6 +146,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   intentado = false;
   /** Fecha con la que llegó la cotización editada: puede quedar en el pasado sin bloquear. */
   private fechaOriginal = '';
+  /** Teléfono guardado de la cotización que se edita (tal cual lo tiene el backend). */
+  private telefonoOriginal = '';
   /** Valor del formulario recién precargado (edición), para saber si hay cambios sin guardar. */
   private valorInicial = '';
   /** Ya se guardó: salir no pide confirmación. */
@@ -207,12 +209,10 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   /** Con descuento, la movilidad se imprime como una fila más de la tabla del PDF (igual que el backend). */
   get movilidadEnTabla(): boolean {
-    // Un descuento o una movilidad mal escritos (10.5, negativos) no cuentan: el contador no suma
-    // una línea que la vista previa no muestra. Un descuento bien escrito que supera el subtotal sí
-    // cuenta: la intención de descontar está clara y el aviso de líneas llega antes.
-    const d = this.cotizacionForm.get('descuento');
-    const descuento = d?.valid ? +d.value || 0 : 0;
-    return descuento > 0 && this.movilidad > 0;
+    // Solo un descuento y una movilidad que cuentan en el total (válidos): el contador de líneas y
+    // el aviso «no cabe» hablan de lo mismo que la vista previa, y no culpan a los productos de
+    // un descuento que hay que corregir.
+    return this.descuento > 0 && this.movilidad > 0;
   }
 
   /**
@@ -341,7 +341,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
-      const id = Number(idParam);
+      // Solo dígitos: «1e3» sería 1000 para Number().
+      const id = /^\d+$/.test(idParam) ? Number(idParam) : NaN;
       if (!Number.isInteger(id) || id <= 0) {
         // Igual que cualquier URL inexistente: se dice por qué se llega a la agenda.
         // El aviso sale al llegar: creado antes, el cambio de pantalla lo cerraría.
@@ -423,6 +424,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     cotizacion.detalles.forEach(det => this.items.push(this.crearGrupoDesdeDetalle(det)));
     this.fechaOriginal = cotizacion.fechaEvento ?? '';
     this.cotizacionForm.get('fechaEvento')!.updateValueAndValidity();
+    this.telefonoOriginal = cotizacion.clienteTelefono ?? '';
+    this.cotizacionForm.get('clienteTelefono')!.updateValueAndValidity();
     this.valorInicial = JSON.stringify(this.cotizacionForm.getRawValue());
     // Datos guardados que hoy no pasan la validación (p. ej. un teléfono viejo): se ven ya.
     const marcar = (g: FormGroup) => Object.values(g.controls).forEach(c => { if (c.invalid) { c.markAsTouched(); c.markAsDirty(); } });
@@ -473,7 +476,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   private initForm(): void {
     this.cotizacionForm = this.fb.group({
-      clienteTelefono: ['', [Validators.required, celular]],
+      clienteTelefono: ['', [Validators.required, this.celularOElQueTenia]],
       lugarEvento:     ['', [Validators.required, textoNoVacio, Validators.maxLength(MAX_TEXTO)]],
       tipoEvento:      [''],
       fechaEvento:     ['', [Validators.required, this.fechaNoPasada]],
@@ -484,6 +487,18 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       horasServicio:   ['', [Validators.min(1), Validators.max(24), entero]],
       items:           this.fb.array([])
     }, { validators: this.descuentoCabe });
+  }
+
+  /**
+   * Celular de 9 dígitos; en edición se respeta el teléfono que ya tenía la cotización aunque no
+   * lo sea (un fijo antiguo, el de los ejemplos del modo invitado): el cliente es su teléfono, y
+   * obligar a cambiarlo para guardar sería pasar la cotización a otro cliente.
+   */
+  private celularOElQueTenia: ValidatorFn = (c) =>
+    this.telefonoSinCambios(c.value) ? null : celular(c);
+
+  private telefonoSinCambios(v: unknown): boolean {
+    return !!this.telefonoOriginal && normalizarTelefono(String(v ?? '')) === normalizarTelefono(this.telefonoOriginal);
   }
 
   /** Una fecha que ya pasó no sirve para un evento nuevo (en edición se respeta la que tenía). */
@@ -502,7 +517,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const subtotal = subtotalValido((g.get('items') as FormArray).controls);
     const mov = g.get('movilidad');
     const movilidad = mov?.valid ? Math.max(0, +mov.value || 0) : 0;
-    return descuento > subtotal + movilidad ? { descuentoMayor: true } : null;
+    // Igual al subtotal + movilidad dejaría una cotización de S/ 0.00: tampoco vale.
+    return descuento >= subtotal + movilidad ? { descuentoMayor: true } : null;
   };
 
   /** Fecha mínima del selector: hoy (o la original, si se edita una cotización ya pasada). */
@@ -1051,7 +1067,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     if (c.hasError('entero')) return 'El descuento va en soles enteros, sin céntimos';
     if (c.hasError('max')) return 'El descuento máximo es S/ 1,000';
     if (this.cotizacionForm.hasError('descuentoMayor')) {
-      return `No puede superar el subtotal más la movilidad (S/ ${soles2(this.subtotal + this.movilidad)})`;
+      return `Tiene que ser menor que el subtotal más la movilidad (S/ ${soles2(this.subtotal + this.movilidad)}): el total no puede quedar en S/ 0`;
     }
     return null;
   }
@@ -1160,9 +1176,12 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const formValue = this.cotizacionForm.value as CotizacionFormValue;
     const request = this.crearCotizacionRequest(formValue);
 
+    // Una nueva nace como borrador y pasa a «enviada» solo si el PDF se descargó: si el PDF falla,
+    // no queda registrada como enviada una cotización que el cliente nunca recibió.
+    const nueva = !this.modoEdicion;
     const peticion$ = this.modoEdicion
       ? this.cotizacionService.actualizar(this.cotizacionId!, request)
-      : this.cotizacionService.crear(request);
+      : this.cotizacionService.crear({ ...request, borrador: true });
 
     peticion$.subscribe({
       next: (cotizacion) => {
@@ -1178,16 +1197,24 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
         this.cotizacionService.descargarPdf(cotizacion.id).subscribe({
           next: (pdfBlob) => {
             guardarBlob(pdfBlob, `${prefijo} - ${itemsDesc}.pdf`);
-            this.cargando = false;
-            this.toast.cerrar(aviso);
-            this.router.navigate(['/historial', cotizacion.id])
-              .then(() => this.toast.mostrar(`${cotizacion.numeroCotizacion} · PDF descargado`));
+            const terminar = (texto: string, tipo: 'ok' | 'error' = 'ok') => {
+              this.cargando = false;
+              this.toast.cerrar(aviso);
+              this.router.navigate(['/historial', cotizacion.id])
+                .then(() => this.toast.mostrar(texto, tipo, tipo === 'ok' ? 2600 : 7000));
+            };
+            if (!nueva) { terminar(`${cotizacion.numeroCotizacion} · PDF descargado`); return; }
+            this.cotizacionService.cambiarEstado(cotizacion.id, 'ENVIADA').subscribe({
+              next: () => terminar(`${cotizacion.numeroCotizacion} · PDF descargado`),
+              error: () => terminar(`${cotizacion.numeroCotizacion} · PDF descargado. Quedó como borrador: márcala como enviada cuando se la mandes.`, 'error'),
+            });
           },
           error: () => {
             this.cargando = false;
             this.toast.cerrar(aviso);
+            const como = nueva ? ' como borrador' : '';
             this.router.navigate(['/historial', cotizacion.id])
-              .then(() => this.toast.mostrar(`${cotizacion.numeroCotizacion} se guardó, pero el PDF falló: tócalo en «Descargar PDF» para reintentar.`, 'error', 7000));
+              .then(() => this.toast.mostrar(`${cotizacion.numeroCotizacion} se guardó${como}, pero el PDF falló: tócalo en «Descargar PDF» para reintentar.`, 'error', 7000));
           }
         });
       },
@@ -1203,7 +1230,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   private crearCotizacionRequest(formValue: CotizacionFormValue): CrearCotizacionRequest {
     return {
-      clienteTelefono: normalizarTelefono(formValue.clienteTelefono),
+      // Sin tocar, va tal cual estaba guardado (no se «normaliza» un fijo a otro cliente).
+      clienteTelefono: this.telefonoSinCambios(formValue.clienteTelefono) ? this.telefonoOriginal : normalizarTelefono(formValue.clienteTelefono),
       fechaEvento: formValue.fechaEvento,
       tipoEvento: formValue.tipoEvento || '',
       lugarEvento: formValue.lugarEvento.trim(),
@@ -1553,8 +1581,14 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   /** Un solo «Ajustar precio» abierto a la vez: abrir otro cierra el anterior. */
-  toggleAbierto(item: AbstractControl): void {
+  toggleAbierto(item: AbstractControl, ev?: Event): void {
     this.abierto = this.abierto === item ? null : item;
+    if (!this.abierto || !this.browser) return;
+    // En móvil, el panel del último producto se abriría debajo de la barra fija del pie:
+    // se desplaza lo justo para verlo entero (scroll-padding descuenta la barra).
+    const fila = (ev?.target as HTMLElement | null)?.closest('.it');
+    setTimeout(() => (fila?.querySelector('.it-edit') as HTMLElement | null)
+      ?.scrollIntoView({ block: 'nearest', behavior: this.movimiento }));
   }
 
   /** Esc cierra el panel y devuelve el foco a su botón (sin llegar a otros atajos de Esc). */
@@ -1641,7 +1675,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   tel(t: string): string { return telefonoLegible(t); }
   corta(iso: string): string { return fechaCorta(iso); }
-  larga(iso: string): string { return fechaLarga(iso); }
+  /** «Domingo 13 de diciembre de 2026»: igual en la vista previa, el diálogo y el detalle. */
+  larga(iso: string): string { const f = fechaLarga(iso); return f.charAt(0).toUpperCase() + f.slice(1); }
 
   nombreItem(item: AbstractControl): string {
     if (item.get('esPersonalizado')?.value) return item.get('descripcionManual')?.value || 'Producto personalizado';
@@ -1782,16 +1817,47 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       && JSON.stringify(this.cotizacionForm.getRawValue()) !== this.valorInicial;
   }
 
+  /** «Salir sin guardar» tras Atrás: el guard deja pasar el Atrás que se da a continuación. */
+  private saliendoSinGuardar = false;
+
   puedeSalir(): boolean | Promise<boolean> {
-    if (!this.hayCambiosSinGuardar) return true;
-    return this.confirm.pedir({
+    if (!this.hayCambiosSinGuardar || this.saliendoSinGuardar) return true;
+    if (this.browser && this.router.getCurrentNavigation()?.trigger === 'popstate') return this.preguntarTrasAtras();
+    // La salida la pidió un enlace: el diálogo no deja entrada en el historial.
+    return this.confirm.pedir({ ...this.opcionesSalida, historial: false });
+  }
+
+  private get opcionesSalida() {
+    return {
       titulo: '¿Salir sin guardar?',
       texto: `Los cambios en ${this.numeroCotizacion} se perderán.`,
       confirmar: 'Salir sin guardar',
       cancelar: 'Seguir editando',
-      tono: 'peligro',
-      // Si la salida la pidió un enlace (no Atrás), el diálogo no deja entrada en el historial.
-      historial: this.router.getCurrentNavigation()?.trigger === 'popstate',
+      tono: 'peligro' as const,
+    };
+  }
+
+  /**
+   * Atrás con cambios: el navegador ya está en la entrada anterior (el detalle). Abierto ahí, el
+   * diálogo pisaría con la suya la entrada de la edición y Adelante ya no volvería. Primero se
+   * vuelve a la entrada de la edición (Adelante): esa navegación descarta la de Atrás sin tocar
+   * el historial, y el diálogo se abre encima de la edición, con su propia entrada (Atrás lo cierra).
+   */
+  private preguntarTrasAtras(): Promise<boolean> {
+    return new Promise(resolver => {
+      addEventListener('popstate', () => setTimeout(() => {
+        resolver(false); // la navegación de Atrás ya quedó descartada; por si acaso, no sale
+        this.confirm.pedir({ ...this.opcionesSalida, historial: true }).then(salir => {
+          if (!salir) return;
+          this.saliendoSinGuardar = true;
+          setTimeout(() => this.saliendoSinGuardar = false, 3000);
+          const atras = () => history.back();
+          // El diálogo quita su entrada con un Atrás propio: el nuestro va justo después.
+          if (history.state?.abyluSheet) addEventListener('popstate', () => setTimeout(atras), { once: true });
+          else atras();
+        });
+      }, 50), { once: true });
+      history.forward();
     });
   }
 

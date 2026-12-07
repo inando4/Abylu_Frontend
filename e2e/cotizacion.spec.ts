@@ -140,6 +140,11 @@ test.describe('Cotizacion - tope de filas del PDF (modo invitado)', () => {
     await llenarDatosObligatorios(page);
     await agregarPersonalizados(page, 8);
     await expect(page.getByTestId('aviso-filas-pdf')).toBeHidden();
+    // Un descuento solo cuenta (y suma la fila de movilidad) si cabe en el subtotal: un producto con precio.
+    const primera = page.locator('.cart .it').first();
+    await page.getByRole('textbox', { name: 'Descripción del producto a medida, línea 1' }).fill('Torta');
+    await primera.getByRole('spinbutton', { name: /^Cantidad de/ }).fill('1');
+    await primera.getByRole('spinbutton', { name: /^Precio unitario de/ }).fill('100');
 
     await page.locator('input[formcontrolname="movilidad"]').fill('30');
     await page.locator('input[formcontrolname="descuento"]').fill('50');

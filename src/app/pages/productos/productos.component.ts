@@ -18,7 +18,7 @@ import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
 import { emojiProducto } from '../../shared/ui/emoji';
 import { ToastService } from '../../shared/ui/toast.service';
 import { ConfirmService } from '../../shared/ui/confirm.service';
-import { formatCategoria, paraBuscar } from '../../shared/ui/texto';
+import { formatCategoria, paraBuscar, siguePaso } from '../../shared/ui/texto';
 import { ProductoService } from '../../core/services';
 import { CrearProductoRequest, ProductoGestion } from '../../shared/models';
 
@@ -149,8 +149,8 @@ export class ProductosComponent implements OnInit {
         // Con la lista ya pintada (la detección de cambios puede ir después de un setTimeout).
         if (alTerminar) { this.cdr.detectChanges(); setTimeout(alTerminar); }
       },
-      error: () => {
-        this.error = 'No se pudo cargar el catálogo. Revisa tu conexión e inténtalo de nuevo.';
+      error: (e) => {
+        this.error = `No se pudo cargar el catálogo. ${siguePaso(e)}`;
         this.cargando = false;
       }
     });

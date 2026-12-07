@@ -62,6 +62,11 @@ export class ShellComponent implements OnInit {
   readonly cuentaAbierta = signal(false);
 
   ngOnInit(): void {
+    if (this.browser) {
+      // Fuera de Angular: solo anota la hora, no hace falta detectar cambios en cada scroll.
+      this.zone.runOutsideAngular(() => addEventListener('scroll', this.alDesplazar, { passive: true }));
+      this.destroyRef.onDestroy(() => removeEventListener('scroll', this.alDesplazar));
+    }
     if (!this.browser) return;
     // La tab bar se minimiza al bajar y vuelve al subir (solo clases, fuera de Angular).
     const raiz = document.documentElement;
@@ -122,7 +127,24 @@ export class ShellComponent implements OnInit {
     // El título que recibe el foco al cambiar de pantalla no mueve la página (al volver a la
     // agenda, la lista se queda donde estaba).
     if (el.matches('h1, h2')) return;
-    requestAnimationFrame(() => this.despejarFoco(el));
+    requestAnimationFrame(() => this.trasDesplazar(el));
+  }
+
+  /** Último evento de scroll de la página (para no cortar un desplazamiento suave en curso). */
+  private ultimoScroll = 0;
+  private readonly alDesplazar = () => { this.ultimoScroll = performance.now(); };
+
+  /**
+   * Quien enfoca un campo y lleva la vista hasta él con un desplazamiento suave (ir al primer
+   * error, a una fila nueva) no debe verse cortado: un scrollBy instantáneo lo detiene a medio
+   * camino. Se espera a que la página se quede quieta y recién se comprueba (máx. ~1,2 s).
+   */
+  private trasDesplazar(el: HTMLElement, intentos = 0): void {
+    if (intentos < 12 && performance.now() - this.ultimoScroll < 90) {
+      setTimeout(() => this.trasDesplazar(el, intentos + 1), 100);
+      return;
+    }
+    this.despejarFoco(el);
   }
 
   private despejarFoco(el: HTMLElement): void {

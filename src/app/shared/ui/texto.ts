@@ -26,3 +26,13 @@ export function plural(n: number, singular: string, pluralForma = `${singular}s`
 export function paraBuscar(texto: string | null | undefined): string {
   return (texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
+
+/**
+ * Segunda mitad de un mensaje de carga fallida: sin red (status 0) se pide revisar la conexión;
+ * con un error del servidor (500…), «revisa tu conexión» mandaría a buscar donde no está el fallo.
+ */
+export function siguePaso(e: unknown): string {
+  return (e as { status?: number } | null)?.status === 0
+    ? 'Revisa tu conexión e inténtalo de nuevo.'
+    : 'El servidor no respondió bien: inténtalo de nuevo en un momento.';
+}

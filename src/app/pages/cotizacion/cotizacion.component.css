@@ -526,12 +526,13 @@
 .doc { container: doc / inline-size; }
 /* En em del documento: solo se apila cuando la letra es grande para el ancho del panel
    (letra al 200 % en escritorio); «Cant.» e «Importe» nunca se pisan ni se funden en una cifra. */
-@container doc (max-width: 26em) {
+@container doc (max-width: 20em) {
   .doc-table { display: block; }
   .doc-tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
   .doc-tr > :first-child { grid-column: 1 / -1; }
   .doc-tr > :nth-child(2) { text-align: left; }
-  .doc-tr > :nth-child(2)::before { content: "Cant. "; color: var(--ink-3); }
+  /* Rótulo solo visual: el lector ya oye el encabezado de columna «Cant.» (sin «Cant. Cant.»). */
+  .doc-tr > :nth-child(2)::before { content: "Cant. " / ""; color: var(--ink-3); }
   /* La fila de encabezados queda para lectores de pantalla: cada fila ya dice qué es cada dato. */
   .doc-th { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .doc-tr:nth-child(2) { border-top: 0; }

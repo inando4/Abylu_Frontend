@@ -370,7 +370,7 @@
                     <button type="button" class="it-price"
                             [attr.aria-expanded]="estaAbierto(item)"
                             [attr.aria-label]="(unitarioAprox(item) ? '≈ ' : '') + 'S/ ' + ((+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2') + ' c/u. Ajustar precio de ' + nombreItem(item)"
-                            (click)="toggleAbierto(item)" (keydown.escape)="cerrarAjuste($event)">
+                            (click)="toggleAbierto(item, $event)" (keydown.escape)="cerrarAjuste($event)">
                       {{ unitarioAprox(item) ? '≈ ' : '' }}S/ {{ (+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2' }} c/u
                       <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                         <path d="M11 2.5l2.5 2.5M2.5 13.5l1-3.5 7-7 2.5 2.5-7 7-3.5 1z" stroke="currentColor"
@@ -762,6 +762,8 @@
         <span class="picker-count" aria-live="polite">
           @if (lleno) {
             Llegaste al máximo de {{ maxFilasPdf }}
+          } @else if (errorCatalogo && items.length === 0) {
+            El catálogo no cargó: no hay productos para agregar
           } @else {
             @if (items.length === 0) {<span class="solo-tactil">Toca</span><span class="solo-raton">Haz clic en</span> un producto para agregarlo} @else {{{ items.length === 1 ? '1 en la cotización' : items.length + ' en la cotización' }}}
           }
@@ -857,12 +859,14 @@
               <strong class="kv-value">− S/ {{ descuento | number:'1.2-2' }}</strong>
             </div>
           }
-          <div class="cell kv kv-total">
-            <span class="kv-label">Total</span>
-            <strong class="kv-value"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</strong>
-          </div>
         </div>
 
+        <!-- El Total va en el pie fijo, junto a los botones: en pantallas bajas se ve siempre antes de confirmar. -->
+        <div class="confirm-pie">
+        <div class="kv kv-total confirm-total">
+          <span class="kv-label">Total</span>
+          <strong class="kv-value"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</strong>
+        </div>
         <div class="confirm-actions">
           <button type="button"
                   class="btn btn-gray"
@@ -883,6 +887,7 @@
               Generar PDF
             }
           </button>
+        </div>
         </div>
       </div>
     </section>

@@ -6,7 +6,7 @@ import { Subscription } from 'rxjs';
 import { HeaderComponent } from '../../components/header/header.component';
 import { AnaliticaService } from '../../core/services';
 import { hoy, isoLocal, telefonoLegible } from '../../shared/ui/fechas';
-import { formatCategoria } from '../../shared/ui/texto';
+import { formatCategoria, siguePaso } from '../../shared/ui/texto';
 import { AnaliticaResumen, PeriodoComparado, PuntoSerie } from '../../shared/models';
 
 /**
@@ -192,8 +192,8 @@ export class ReportesComponent implements OnInit {
           this.construirBarras(data);
           this.cargando = false;
         },
-        error: () => {
-          this.error = 'No se pudieron cargar los reportes. Revisa tu conexión e inténtalo de nuevo.';
+        error: (e) => {
+          this.error = `No se pudieron cargar los reportes. ${siguePaso(e)}`;
           this.resumen = null;
           this.cargando = false;
         }

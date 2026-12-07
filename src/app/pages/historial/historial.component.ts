@@ -17,6 +17,7 @@ import {
 } from '../../shared/ui/fechas';
 import { CotizacionService } from '../../core/services';
 import { CotizacionResponse, CotizacionSummaryResponse, EstadoCotizacion } from '../../shared/models';
+import { siguePaso } from '../../shared/ui/texto';
 
 type Filtro = 'TODAS' | EstadoCotizacion;
 
@@ -153,11 +154,16 @@ export class HistorialComponent implements OnInit, OnDestroy {
       this.filtro = filtro;
     } else {
       this.restaurarEstado();
-      this.scrollPendiente = this.leerScroll();
+      const previo = this.leerScroll();
+      this.scrollPendiente = previo?.y ?? null;
+      this.panelPendiente = previo?.panel ?? null;
+      this.selPendiente = previo?.sel ?? null;
     }
 
     if (this.browser) {
       addEventListener('scroll', this.alDesplazar, { passive: true });
+      // En escritorio la lista se desplaza dentro de su panel (el scroll no llega a la ventana).
+      addEventListener('scroll', this.alDesplazarPanel, { passive: true, capture: true });
       const mq = window.matchMedia('(min-width: 1024px)');
       this.esDesktop = mq.matches;
       const alCambiar = () => {
@@ -175,8 +181,13 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (this.browser) {
       const nav = this.router.getCurrentNavigation();
       const destino = (nav?.finalUrl ?? nav?.extractedUrl)?.toString() ?? '';
-      try { sessionStorage.setItem(CLAVE_SCROLL, JSON.stringify({ y: this.ultimoScroll, destino })); } catch { /* sin almacenamiento */ }
+      try {
+        sessionStorage.setItem(CLAVE_SCROLL, JSON.stringify({
+          y: this.ultimoScroll, panel: this.ultimoPanel, sel: this.esDesktop ? this.seleccionadaId : null, destino,
+        }));
+      } catch { /* sin almacenamiento */ }
       removeEventListener('scroll', this.alDesplazar);
+      removeEventListener('scroll', this.alDesplazarPanel, true);
     }
     this.subs.forEach(s => s.unsubscribe());
     this.previewSub?.unsubscribe();
@@ -208,11 +219,15 @@ export class HistorialComponent implements OnInit, OnDestroy {
         this.ultima = data.last;
         this.cargando = false;
         this.recalcular();
+        // Al volver del detalle, la vista previa sigue en la cotización que se estaba viendo.
+        const sel = this.selPendiente;
+        this.selPendiente = null;
+        if (this.esDesktop && sel != null && this.visibles.some(c => c.id === sel)) this.seleccionar(sel);
         if (this.esDesktop) this.seleccionarPorDefecto(true);
         this.trasPintar();
       },
-      error: () => {
-        this.error = 'No se pudieron cargar las cotizaciones. Revisa tu conexión e inténtalo de nuevo.';
+      error: (e) => {
+        this.error = `No se pudieron cargar las cotizaciones. ${siguePaso(e)}`;
         this.cargando = false;
       }
     });
@@ -223,13 +238,23 @@ export class HistorialComponent implements OnInit, OnDestroy {
   /** Última posición vista en la agenda (al salir, el router ya puede haber subido la página). */
   private ultimoScroll = 0;
   private readonly alDesplazar = () => { this.ultimoScroll = window.scrollY; };
+  /** Escritorio: posición del panel de la lista y cotización que se veía en la vista previa. */
+  private ultimoPanel = 0;
+  private panelPendiente: number | null = null;
+  private selPendiente: number | null = null;
+  private readonly alDesplazarPanel = (e: Event) => {
+    const el = e.target as HTMLElement | null;
+    if (el?.classList?.contains('ag-list-pane')) this.ultimoPanel = el.scrollTop;
+  };
 
-  private leerScroll(): number | null {
+  private leerScroll(): { y: number | null; panel: number | null; sel: number | null } | null {
     if (!this.browser) return null;
     try {
       const s = JSON.parse(sessionStorage.getItem(CLAVE_SCROLL) ?? 'null');
       sessionStorage.removeItem(CLAVE_SCROLL);
-      return s && /^\/historial\/\d+/.test(s.destino) && s.y > 0 ? s.y : null;
+      if (!s || !/^\/historial\/\d+/.test(s.destino)) return null;
+      const n = (v: unknown) => typeof v === 'number' && v > 0 ? v : null;
+      return { y: n(s.y), panel: n(s.panel), sel: n(s.sel) };
     } catch { return null; }
   }
 
@@ -237,9 +262,13 @@ export class HistorialComponent implements OnInit, OnDestroy {
   private trasPintar(): void {
     if (!this.browser) return;
     const y = this.scrollPendiente;
+    const panel = this.panelPendiente;
     this.scrollPendiente = null;
+    this.panelPendiente = null;
     setTimeout(() => requestAnimationFrame(() => {
       if (y != null) window.scrollTo(0, y);
+      const lista = this.host.querySelector<HTMLElement>('.ag-list-pane');
+      if (panel != null && lista) { lista.scrollTop = panel; this.ultimoPanel = panel; }
       const chip = this.host.querySelector<HTMLElement>('.ag-filtros .fchip.on');
       const fila = chip?.parentElement;
       if (chip && fila && (chip.offsetLeft < fila.scrollLeft || chip.offsetLeft + chip.offsetWidth > fila.scrollLeft + fila.clientWidth)) {
@@ -260,8 +289,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
         this.cargandoMas = false;
         this.recalcular();
       },
-      error: () => {
-        this.error = 'No se pudieron cargar las cotizaciones. Revisa tu conexión e inténtalo de nuevo.';
+      error: (e) => {
+        this.error = `No se pudieron cargar las cotizaciones. ${siguePaso(e)}`;
         this.cargandoMas = false;
       }
     });
@@ -290,9 +319,21 @@ export class HistorialComponent implements OnInit, OnDestroy {
     const donde = this.diaSeleccionado ? `${this.larga(this.diaSeleccionado)}: ` : this.filtro === 'TODAS' ? 'Toda la agenda: ' : '';
     const cuantas = n === 0 ? 'ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`;
     const texto = `${donde}${this.filtro === 'TODAS' ? '' : etiqueta.toLowerCase() + ', '}${cuantas}.`;
+    this.anunciar(texto);
+  }
+
+  private anunciar(texto: string): void {
     // Vaciar y volver a poner: repetir el mismo texto también se anuncia.
     this.anuncioFiltro = '';
     setTimeout(() => this.anuncioFiltro = texto.charAt(0).toUpperCase() + texto.slice(1), 60);
+  }
+
+  /** «Semana del 30 de noviembre al 6 de diciembre»: el título del calendario cambió sin mover el foco. */
+  private anunciarSemana(): void {
+    const a = this.semanaInicio;
+    const fin = sumarDias(a, 6);
+    const mesA = a.getMonth() === fin.getMonth() ? '' : ` de ${MESES_LARGOS[a.getMonth()]}`;
+    this.anunciar(`Semana del ${a.getDate()}${mesA} al ${fin.getDate()} de ${MESES_LARGOS[fin.getMonth()]}${this.semanaEsActual ? ' (esta semana)' : ''}.`);
   }
 
   /** Cotizaciones cuyo teléfono contiene lo buscado (en cualquier parte del número). */
@@ -312,12 +353,14 @@ export class HistorialComponent implements OnInit, OnDestroy {
       if (n < 0 || n >= 7) this.diaSeleccionado = null;
     }
     this.recalcular();
+    this.anunciarSemana();
   }
 
   irAHoy(): void {
     this.semanaInicio = inicioSemana(hoy());
     this.diaSeleccionado = null;
     this.recalcular();
+    this.anunciarSemana();
   }
 
   get semanaEsActual(): boolean {
@@ -610,12 +653,31 @@ export class HistorialComponent implements OnInit, OnDestroy {
         this.toast.mostrar(`${res.numeroCotizacion} · ${ETIQUETA_ESTADO[res.estado].toLowerCase()}`);
         this.focoTrasRespuesta(res.id);
       },
-      error: () => {
+      error: (e) => {
         this.ocupadoId = null;
         fila?.cerrar();
-        this.toast.mostrar('No se pudo cambiar el estado. Revisa tu conexión e inténtalo de nuevo.', 'error', 4000);
+        this.trasFalloEstado(c, e, 'No se pudo cambiar el estado. Revisa tu conexión e inténtalo de nuevo.',
+          'No se pudo cambiar el estado: el servidor no respondió bien. Inténtalo de nuevo en un momento.');
         this.focoTrasRespuesta(c.id);
       }
+    });
+  }
+
+  /**
+   * Sin red, se dice así. Con otro error puede que la cotización ya haya cambiado en otra pestaña
+   * o dispositivo: se vuelve a leer y, si cambió, la agenda la muestra como está ahora.
+   */
+  private trasFalloEstado(c: { id: number; estado: string }, e: unknown, sinRed: string, otroFallo: string): void {
+    if ((e as { status?: number } | null)?.status === 0) { this.toast.mostrar(sinRed, 'error', 5000); return; }
+    this.cotizacionService.buscarPorId(c.id).subscribe({
+      next: (res) => {
+        if (res.estado === c.estado) { this.toast.mostrar(otroFallo, 'error', 5000); return; }
+        this.cotizaciones = this.cotizaciones.map(x => x.id === res.id ? { ...x, estado: res.estado, total: res.total } : x);
+        if (this.preview?.id === res.id) this.preview = res;
+        this.recalcular();
+        this.toast.mostrar(`${res.numeroCotizacion} ya estaba ${ETIQUETA_ESTADO[res.estado].toLowerCase()}: se cambió en otra pestaña o dispositivo.`, 'info', 6000);
+      },
+      error: () => this.toast.mostrar(otroFallo, 'error', 5000),
     });
   }
 
@@ -639,7 +701,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
         this.toast.mostrar(`${res.numeroCotizacion} · aceptada`);
         this.focoTrasRespuesta(res.id);
       },
-      error: () => {
+      error: (err) => {
         this.ocupadoId = null;
         const e = enviada as CotizacionResponse | null;
         if (e) {
@@ -649,7 +711,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
           this.toast.mostrar(`${e.numeroCotizacion} quedó como enviada, pero no se registró que aceptó.`, 'error', 9000,
             { etiqueta: 'Reintentar', ejecutar: () => this.cambiarEstado(e, 'ACEPTADA', undefined, true) });
         } else {
-          this.toast.mostrar('No se pudo registrar la respuesta. Revisa tu conexión e inténtalo de nuevo.', 'error', 5000);
+          this.trasFalloEstado(c, err, 'No se pudo registrar la respuesta. Revisa tu conexión e inténtalo de nuevo.',
+            'No se pudo registrar la respuesta: el servidor no respondió bien. Inténtalo de nuevo en un momento.');
         }
         this.focoTrasRespuesta(c.id);
       }

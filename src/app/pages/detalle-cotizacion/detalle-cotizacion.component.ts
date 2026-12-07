@@ -53,7 +53,7 @@ export class DetalleCotizacionComponent implements OnInit {
   descargandoPdf = false;
 
   ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    const id = idDeRuta(this.route.snapshot.paramMap.get('id'));
     if (!Number.isInteger(id) || id <= 0) {
       // Igual que cualquier URL inexistente: se dice por qué se llega a la agenda.
       // El aviso sale al llegar: creado antes, el cambio de pantalla lo cerraría.
@@ -70,7 +70,7 @@ export class DetalleCotizacionComponent implements OnInit {
   cargaSinRed = false;
 
   reintentarCarga(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    const id = idDeRuta(this.route.snapshot.paramMap.get('id'));
     if (Number.isInteger(id) && id > 0) this.cargarCotizacion(id);
   }
 
@@ -112,11 +112,29 @@ export class DetalleCotizacionComponent implements OnInit {
         this.toast.mostrar(`${data.numeroCotizacion} · ${ETIQUETA_ESTADO[data.estado].toLowerCase()}`);
         rescatarFoco('.hero');
       },
-      error: () => {
-        this.error = 'No se pudo cambiar el estado. Revisa tu conexión e inténtalo de nuevo.';
-        this.cambiandoEstado = false;
-        rescatarFoco('.hero');
-      }
+      error: (e) => this.trasFalloEstado(e,
+        'No se pudo cambiar el estado. Revisa tu conexión e inténtalo de nuevo.',
+        'No se pudo cambiar el estado: el servidor no respondió bien. Inténtalo de nuevo en un momento.'),
+    });
+  }
+
+  /**
+   * Sin red, se dice así. Con otro error puede que la cotización ya haya cambiado en otra pestaña
+   * o dispositivo (el servidor rechaza Aceptó sobre una aceptada): se vuelve a leer y, si cambió,
+   * se muestra como está ahora en vez de dejar botones que nunca van a funcionar.
+   */
+  private trasFalloEstado(e: unknown, sinRed: string, otroFallo: string): void {
+    const antes = this.cotizacion;
+    const fin = (texto: string) => { this.cambiandoEstado = false; this.error = texto; rescatarFoco('.hero'); };
+    if (!antes || (e as { status?: number } | null)?.status === 0) { fin(sinRed); return; }
+    this.cotizacionService.buscarPorId(antes.id).subscribe({
+      next: (data) => {
+        if (data.estado === antes.estado) { fin(otroFallo); return; }
+        this.cotizacion = data;
+        fin('');
+        this.toast.mostrar(`${data.numeroCotizacion} ya estaba ${ETIQUETA_ESTADO[data.estado].toLowerCase()}: se cambió en otra pestaña o dispositivo.`, 'info', 6000);
+      },
+      error: () => fin(otroFallo),
     });
   }
 
@@ -143,11 +161,15 @@ export class DetalleCotizacionComponent implements OnInit {
         this.toast.mostrar(`${data.numeroCotizacion} · aceptada`);
         rescatarFoco('.hero');
       },
-      error: () => {
+      error: (e) => {
+        if (!enviada) {
+          this.trasFalloEstado(e,
+            'No se pudo registrar la respuesta. Revisa tu conexión e inténtalo de nuevo.',
+            'No se pudo registrar la respuesta: el servidor no respondió bien. Inténtalo de nuevo en un momento.');
+          return;
+        }
         this.cambiandoEstado = false;
-        this.error = enviada
-          ? 'Quedó marcada como enviada, pero no se pudo registrar que el cliente aceptó. Pulsa «Aceptó» para intentarlo de nuevo.'
-          : 'No se pudo registrar la respuesta. Revisa tu conexión e inténtalo de nuevo.';
+        this.error = 'Quedó marcada como enviada, pero no se pudo registrar que el cliente aceptó. Pulsa «Aceptó» para intentarlo de nuevo.';
         rescatarFoco('.hero');
       }
     });
@@ -244,4 +266,9 @@ export class DetalleCotizacionComponent implements OnInit {
   tel(t: string): string { return telefonoLegible(t); }
   larga(iso: string): string { return fechaLarga(iso, 'auto'); }
   rel(iso: string): string { return relativo(iso); }
+}
+
+/** Solo dígitos: «1e3» o «2e0» serían 1000 y 2 para Number(), y abrirían otra cotización. */
+function idDeRuta(p: string | null): number {
+  return p && /^\d+$/.test(p) ? Number(p) : NaN;
 }

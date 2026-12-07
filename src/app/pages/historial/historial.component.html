@@ -448,6 +448,10 @@
                 <span class="pv-item-sub num">S/ {{ d.subtotal | number:'1.2-2' }}</span>
               </div>
             }
+            <!-- Con movilidad o descuento, el subtotal hace que el desglose cuadre (como en el detalle). -->
+            @if (p.movilidad > 0 || p.descuento > 0) {
+              <div class="cell kv"><span class="kv-label">Subtotal</span><span class="kv-value">S/ {{ p.subtotal | number:'1.2-2' }}</span></div>
+            }
             @if (p.movilidad > 0) {
               <div class="cell kv"><span class="kv-label">Movilidad</span><span class="kv-value">S/ {{ p.movilidad | number:'1.2-2' }}</span></div>
             }

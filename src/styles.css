@@ -441,7 +441,8 @@ button.cell:active:not(:disabled), a.cell:active {
   transition: color 160ms ease;
 }
 .field:focus-within .field-label { color: var(--accent-ink); }
-.field:has(.ng-invalid.ng-touched) .field-label { color: var(--danger-ink); }
+/* Rojo solo cuando el campo muestra su error (aria-invalid), no con solo pasar por él con Tab. */
+.field:has([aria-invalid="true"]) .field-label { color: var(--danger-ink); }
 .req { color: var(--accent-ink); font-weight: 600; }
 
 .field-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -1333,8 +1334,21 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
   background: var(--bg);
   box-shadow: 0 -14px 14px -14px rgba(0, 0, 0, 0.12);
 }
+/* Pie con el Total y los botones (confirmación de una cotización): fijo igual que los botones. */
+.sheet-body > .confirm-pie {
+  position: sticky;
+  bottom: -24px;
+  z-index: 1;
+  margin: 8px -16px -24px;
+  padding: 8px 16px 24px;
+  background: var(--bg);
+  box-shadow: 0 -14px 14px -14px rgba(0, 0, 0, 0.12);
+}
+.confirm-pie > .confirm-total { display: flex; flex-wrap: wrap; gap: 4px 12px; min-height: 0; padding: 4px 16px 0; }
+.confirm-pie > .confirm-actions { margin-top: 12px; }
 @media (min-width: 640px) {
-  .sheet-body > .confirm-actions { margin-inline: -20px; padding-inline: 20px; }
+  .sheet-body > .confirm-actions,
+  .sheet-body > .confirm-pie { margin-inline: -20px; padding-inline: 20px; }
 }
 
 /* Con la barra fija del compositor, lo que se escribe (p. ej. Notas) se lleva por encima de ella. */

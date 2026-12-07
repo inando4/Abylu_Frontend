@@ -122,7 +122,8 @@
   padding-top: 8px;
   animation: banner-in var(--spring-dur) var(--spring) backwards;
 }
-.hcard-more .btn { margin-top: 4px; }
+/* En una tarjeta estrecha (o con letra grande) el texto del botón baja de línea en vez de salirse. */
+.hcard-more .btn { max-width: 100%; margin-top: 4px; padding-block: 6px; white-space: normal; text-align: center; line-height: 1.2; }
 
 .delta { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .delta small { font-size: 0.75rem; font-weight: 500; }
