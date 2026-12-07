@@ -13,6 +13,9 @@
       <p>Ingresa tus credenciales para gestionar tus cotizaciones.</p>
     </header>
 
+    @if (sesionCaducada && !error()) {
+      <div class="warn-banner login-aviso" role="status" data-testid="aviso-sesion">Tu sesión caducó: vuelve a entrar para seguir donde estabas.</div>
+    }
     <form class="login-form" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
 
       <div class="group login-group">

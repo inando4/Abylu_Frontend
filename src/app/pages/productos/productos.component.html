@@ -251,7 +251,7 @@
             <h2 id="sheet-title" class="sheet-title">{{ editando ? 'Editar producto' : 'Nuevo producto' }}</h2>
             <button type="submit" class="bar-btn bar-btn--primary"
                     data-testid="btn-guardar-producto"
-                    [disabled]="guardando">
+                    [attr.aria-disabled]="guardando || null">
               @if (guardando) {
                 <span class="spinner"></span>
               } @else {
@@ -389,7 +389,7 @@
             }
           }
           @if (errorGuardar) {
-            <div class="error-banner" role="alert">{{ errorGuardar }}</div>
+            <div class="error-banner" role="alert" data-testid="error-guardar-producto">{{ errorGuardar }}</div>
           }
         </div>
       </form>

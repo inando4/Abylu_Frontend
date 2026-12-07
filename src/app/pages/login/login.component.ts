@@ -27,6 +27,9 @@ export class LoginComponent {
 
   cargando = signal(false);
   error = signal<string | null>(null);
+
+  /** Se llegó aquí porque la sesión caducó (401): se explica en vez de expulsar sin más. */
+  readonly sesionCaducada = this.router.parseUrl(this.router.url).queryParams['sesion'] === 'caducada';
   mostrarPassword = signal(false);
 
   form = this.fb.nonNullable.group({

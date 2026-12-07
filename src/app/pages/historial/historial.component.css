@@ -519,3 +519,6 @@
    lea de un vistazo con lo que sigue en pie. */
 .ag-main:has(.ag-ico[data-estado="RECHAZADA"]) :is(.ag-tipo, .ag-total) { color: var(--ink-2); font-weight: 500; }
 .ag-main:has(.ag-ico[data-estado="RECHAZADA"]) .ag-total { text-decoration: line-through; text-decoration-thickness: 1px; }
+/* Ocupados sin perder el foco (aria-disabled): mismo aspecto que deshabilitados. */
+.pa[aria-disabled="true"] { opacity: 0.5; cursor: progress; }
+.swipe-act[aria-disabled="true"] { opacity: 0.5; cursor: progress; }

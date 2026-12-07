@@ -469,6 +469,36 @@ export class ProductosComponent implements OnInit {
       return;
     }
 
+    // Más cantidad por menos dinero casi siempre es un precio mal escrito (200 por 2000): se
+    // pregunta antes de guardar, ya que la nota del formulario pasaba desapercibida.
+    const aviso = this.avisoEscalas;
+    if (aviso) {
+      this.guardando = true;
+      this.confirm.pedir({
+        titulo: 'Revisa los precios por cantidad',
+        texto: aviso.replace(/^Ojo: /, '').replace(/ Revisa si el precio es correcto\.$/, '') + ' ¿Guardar así?',
+        confirmar: 'Guardar así',
+        cancelar: 'Revisar',
+        tono: 'aviso',
+      }).then(ok => {
+        this.guardando = false;
+        if (ok) { this.enviarGuardado(); return; }
+        if (this.browser) setTimeout(() => this.host.querySelector<HTMLElement>(`[aria-label="Precio total de la escala ${this.escalaMasBarataIdx + 1}"]`)?.focus());
+      });
+      return;
+    }
+    this.enviarGuardado();
+  }
+
+  /** Índice de la escala que cuesta menos que una de menor cantidad (para llevar el foco). */
+  private get escalaMasBarataIdx(): number {
+    const filas = this.escalas.controls.map((g, i) => ({ i, c: +g.get('cantidad')?.value, p: +g.get('precioTotal')?.value }))
+      .filter(f => f.c >= 1 && f.p > 0).sort((a, b) => a.c - b.c);
+    for (let k = 1; k < filas.length; k++) if (filas[k].p < filas[k - 1].p) return filas[k].i;
+    return 0;
+  }
+
+  private enviarGuardado(): void {
     const v = this.form.value;
     // Siempre la lista completa: el backend reemplaza las escalas en bloque.
     const request: CrearProductoRequest = {
@@ -519,10 +549,16 @@ export class ProductosComponent implements OnInit {
       },
       error: (err) => {
         this.guardando = false;
+        // El texto del servidor solo cuando explica un dato rechazado (400); si no, uno propio.
         this.errorGuardar = err?.status === 0
           ? 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.'
-          : err?.error?.message ?? 'No se pudo guardar el producto. Inténtalo de nuevo.';
+          : err?.status === 400 && typeof err?.error?.message === 'string' ? err.error.message
+          : 'No se pudo guardar el producto. Inténtalo de nuevo.';
         rescatarFoco('[data-testid="btn-guardar-producto"]');
+        // En una pantalla baja el aviso queda al pie de la hoja, fuera de la vista: se lleva a ella
+        // (si no, «Guardar» parecía no hacer nada).
+        if (this.browser) setTimeout(() => this.host.querySelector<HTMLElement>('[data-testid="error-guardar-producto"]')
+          ?.scrollIntoView({ block: 'nearest' }), 120);
       }
     });
   }

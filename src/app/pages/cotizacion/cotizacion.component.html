@@ -203,11 +203,13 @@
                        data-testid="fecha-evento" formControlName="fechaEvento"
                        [min]="fechaMinima"
                        [attr.aria-invalid]="invalido('fechaEvento')"
-                       [attr.aria-describedby]="invalido('fechaEvento') ? 'err-fecha' : null" />
+                       [attr.aria-describedby]="invalido('fechaEvento') ? 'err-fecha' : (fechaLejana ? 'hint-fecha' : null)" />
               </label>
             </div>
             @if (invalido('fechaEvento')) {
               <span class="crow-err" id="err-fecha" data-error=".date-chips button.dchip">{{ errorFecha }}</span>
+            } @else if (fechaLejana) {
+              <span class="crow-hint is-aviso" id="hint-fecha" data-testid="aviso-fecha-lejana">Es dentro de más de un año ({{ fechaLejana }}): revisa que el año esté bien.</span>
             }
           </div>
         </div>
@@ -389,6 +391,12 @@
                     }
                   </p>
                 }
+                @if (escalaMasBarata(item); as mejor) {
+                  <p class="it-origen is-aviso" data-testid="aviso-escala-mas-barata">
+                    Por {{ mejor.cantidad }} sale S/ {{ mejor.precioTotal | number:'1.2-2' }}, menos que por {{ item.get('cantidad')?.value }}.
+                    <button type="button" class="it-origen-btn" (click)="cobrarEscala(i, mejor, $event)">Cobrar S/ {{ mejor.precioTotal | number:'1.2-2' }}</button>
+                  </p>
+                }
 
                 @if (estaAbierto(item) && !item.get('esPersonalizado')?.value) {
                   <div class="it-edit" (keydown.escape)="cerrarAjuste($event)">
@@ -440,7 +448,8 @@
           </div>
         }
 
-        <button type="button" class="cell add-row" (click)="abrirPicker()" [disabled]="lleno"
+        <!-- El 2.º clic de un doble clic en la «×» de la última fila cae aquí (sube a su sitio): se ignora. -->
+        <button type="button" class="cell add-row" (click)="$event.detail > 1 || abrirPicker()" [disabled]="lleno"
                 [attr.aria-describedby]="intentado && items.length === 0 ? 'err-productos' : null">
           <svg class="add-svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="12" fill="currentColor"/>
@@ -449,7 +458,7 @@
           Agregar del catálogo
         </button>
         <button type="button" class="cell add-row add-row--custom"
-                (click)="agregarItemPersonalizado()" [disabled]="lleno"
+                (click)="$event.detail > 1 || agregarItemPersonalizado()" [disabled]="lleno"
                 [attr.aria-describedby]="intentado && items.length === 0 ? 'err-productos' : null"
                 aria-label="Agregar producto a medida">
           <span class="add-pencil" aria-hidden="true">
@@ -461,11 +470,15 @@
         </button>
       </div>
 
-      @if (errorEscalas) {
+      @if (errorCatalogo || errorEscalas) {
         <div class="warn-banner" role="alert" data-testid="error-escalas">
-          No se pudieron cargar los precios por cantidad: {{ modoEdicion ? 'los productos guardados conservan su precio; los que agregues salen sin precio.' : 'los productos con escalas salen sin precio.' }}
-          <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="reintentarEscalas(); vigilarFoco($event.currentTarget, '.add-row')" [disabled]="cargandoEscalas">
-            {{ cargandoEscalas ? 'Cargando…' : 'Reintentar' }}
+          @if (errorCatalogo) {
+            No se pudo cargar tu catálogo: {{ modoEdicion ? 'los productos guardados conservan su precio, pero por ahora no puedes agregar otros del catálogo.' : 'por ahora solo puedes agregar productos a medida.' }}
+          } @else {
+            No se pudieron cargar los precios por cantidad: {{ modoEdicion ? 'los productos guardados conservan su precio; los que agregues salen sin precio.' : 'los productos con escalas salen sin precio.' }}
+          }
+          <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="reintentarCargas(); vigilarFoco($event.currentTarget, '.add-row')" [disabled]="cargandoEscalas || cargandoCatalogo">
+            {{ cargandoEscalas || cargandoCatalogo ? 'Cargando…' : 'Reintentar' }}
           </button>
         </div>
       }
@@ -571,7 +584,7 @@
                 data-testid="guardar-borrador"
                 [attr.aria-label]="modoEdicion ? 'Guardar cambios sin descargar' : 'Guardar borrador'"
                 [title]="modoEdicion ? 'Guardar cambios (sin descargar PDF)' : 'Guardar borrador (sin descargar PDF)'"
-                [disabled]="cargando || guardandoBorrador"
+                [attr.aria-disabled]="cargando || guardandoBorrador || null"
                 (click)="guardarBorrador()">
           @if (guardandoBorrador) {
             <span class="spinner"></span>
@@ -592,6 +605,8 @@
           } @else if (resumenProblemas && intentado) {
             <button type="button" class="bar-total-lbl is-hint is-link" data-testid="bar-resumen"
                     (click)="irAlPrimerError()" [attr.aria-label]="resumenProblemas + '. Ir al primero'">{{ resumenProblemas }}</button>
+          } @else if (descuentoSinAplicar) {
+            <span class="bar-total-lbl is-hint" data-testid="bar-resumen">Sin el descuento: revísalo</span>
           } @else if (resumenFaltantes && cotizacionForm.dirty) {
             <span class="bar-total-lbl is-hint" data-testid="bar-resumen">{{ resumenFaltantes }}</span>
           } @else {
@@ -601,7 +616,7 @@
         </div>
 
         <button type="button" class="btn btn-primary bar-cta" data-testid="generar-pdf"
-                [disabled]="cargando || guardandoBorrador" (click)="generarPdf()">
+                [attr.aria-disabled]="cargando || guardandoBorrador || null" (click)="generarPdf()">
           @if (cargando) {
             <span class="spinner"></span> Generando…
           } @else {
@@ -714,7 +729,7 @@
                     <div class="pk-escalas" role="group" [attr.aria-label]="'Agregar ' + p.nombre + ' con una escala'">
                       @for (e of escalasDe(p.id); track e.id) {
                         <button type="button" class="esc" [disabled]="lleno"
-                                [attr.aria-label]="'Agregar ' + p.nombre + ': ' + e.cantidad + ' por S/ ' + e.precioTotal"
+                                [attr.aria-label]="e.cantidad + ' → S/ ' + (e.precioTotal | number:digitosSoles(e.precioTotal)) + ' · Agregar ' + p.nombre"
                                 (click)="seleccionarProducto(p, e.cantidad)">
                           <b>{{ e.cantidad }}</b> → S/ {{ e.precioTotal | number:digitosSoles(e.precioTotal) }}
                         </button>

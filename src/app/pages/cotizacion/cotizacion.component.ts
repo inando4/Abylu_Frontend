@@ -318,7 +318,10 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     // pregunta antes de pisarlo (el autoguardado lo reemplazaba sin aviso).
     else if (sinId && this.leerBorradorLocal()) {
       this.autoguardadoEnPausa = true;
-      setTimeout(() => this.preguntarPorBorrador(telefono));
+      // Detrás de la pregunta se ve lo que había a medias, no un formulario ya vaciado.
+      this.restaurarBorradorLocal();
+      this.borradorRecuperado = false;
+      setTimeout(() => this.preguntarPorBorrador(fecha, telefono));
     }
     const auto = this.cotizacionForm.valueChanges.pipe(debounceTime(400))
       .subscribe(() => this.guardarBorradorLocal());
@@ -331,13 +334,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       auto.unsubscribe();
       if (!this.guardado) this.guardarBorradorLocal();
     });
-    if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) this.cotizacionForm.patchValue({ fechaEvento: fecha });
-    if (telefono) {
-      // Es el teléfono con el que ya se cotizó a este cliente: vale aunque hoy no pasaría
-      // como celular (un fijo antiguo, los ejemplos del modo invitado), igual que al editar.
-      if (/^\d{6,15}$/.test(normalizarTelefono(telefono))) this.telefonoOriginal = telefono;
-      this.cotizacionForm.patchValue({ clienteTelefono: telefonoLegible(telefono) });
-    }
+    if (!this.autoguardadoEnPausa) this.aplicarAtajo(fecha, telefono);
     // El atajo ya quedó en el formulario (y el autoguardado lo guarda): sin él en la URL, recargar
     // o volver con Adelante recupera esta cotización en vez de preguntar por ella como si fuera otra.
     if (sinId && (fecha || telefono) && !this.autoguardadoEnPausa) {
@@ -528,6 +525,13 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   };
 
   /** Fecha mínima del selector: hoy (o la original, si se edita una cotización ya pasada). */
+  /** Fecha a más de un año: no es un error (se aceptan), pero suele ser un año mal escrito. */
+  get fechaLejana(): string | null {
+    const v = this.cotizacionForm.get('fechaEvento')?.value as string | null;
+    if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+    return v > isoLocal(sumarDias(hoy(), 366)) ? fechaLarga(v) : null;
+  }
+
   get fechaMinima(): string {
     const h = isoLocal(hoy());
     return this.fechaOriginal && this.fechaOriginal < h ? this.fechaOriginal : h;
@@ -568,6 +572,12 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   private escalasListas = new ReplaySubject<void>(1);
   /** Las escalas no llegaron: los precios por cantidad no se conocen (se avisa y se puede reintentar). */
   errorEscalas = false;
+
+  /** «Reintentar» del aviso: vuelve a pedir lo que falló (catálogo, escalas o ambos). */
+  reintentarCargas(): void {
+    if (this.errorCatalogo && !this.cargandoCatalogo) this.reintentarCatalogo();
+    if (this.errorEscalas && !this.cargandoEscalas) this.reintentarEscalas();
+  }
   cargandoEscalas = false;
 
   private cargarEscalas(): void {
@@ -993,6 +1003,29 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     return { texto: `Precio por unidad de la escala de ${escala.cantidad}`, manual: false };
   }
 
+  /**
+   * Entre escalas se cobra el precio por unidad del tramo, así que justo por debajo de una escala
+   * puede salir más caro que la escala misma (99 → S/ 702.90; 100 → S/ 645). Se avisa y se ofrece
+   * cobrar el precio de esa escala, que es lo que haría el vendedor.
+   */
+  escalaMasBarata(item: AbstractControl): ProductoPrecioEscala | null {
+    const v = item.getRawValue();
+    if (v.productoId == null || v.esIlimitado || v.esPersonalizado || v.precioManual || !item.get('cantidad')?.valid) return null;
+    const cantidad = +v.cantidad || 0;
+    const importe = +v.subtotalItem || 0;
+    return this.escalasDe(+v.productoId).find(e => e.cantidad > cantidad && e.precioTotal < importe - 0.004) ?? null;
+  }
+
+  /** Cobra por la fila el precio de la escala superior (queda como precio puesto a mano). */
+  cobrarEscala(index: number, escala: ProductoPrecioEscala, ev?: Event): void {
+    const grupo = this.items.at(index) as FormGroup;
+    grupo.patchValue({ subtotalItem: escala.precioTotal });
+    this.onSubtotalCambiado(index);
+    this.anunciar(`${this.nombreItem(grupo)}: se cobra S/ ${escala.precioTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}, el precio de ${escala.cantidad}.`);
+    const fila = (ev?.currentTarget as HTMLElement | null)?.closest<HTMLElement>('.it');
+    if (fila) setTimeout(() => fila.querySelector<HTMLElement>('.it-origen-btn, .it-price')?.focus({ preventScroll: true }));
+  }
+
   /** Subtotal editado → recalcular precio unitario. */
   onSubtotalCambiado(index: number): void {
     const itemGroup = this.items.at(index) as FormGroup;
@@ -1030,7 +1063,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   generarPdf(): void {
-    if (this.comprobandoPrecios || !this.validarFormulario()) return;
+    if (this.cargando || this.guardandoBorrador || this.comprobandoPrecios || !this.validarFormulario()) return;
 
     this.error = '';
     this.cerradaEnOtraParte = false;
@@ -1168,7 +1201,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     if (c.hasError('entero')) return 'El descuento va en soles enteros, sin céntimos';
     if (c.hasError('max')) return 'El descuento máximo es S/ 1,000';
     if (this.cotizacionForm.hasError('descuentoMayor')) {
-      return `Tiene que ser menor que el subtotal más la movilidad (S/ ${soles2(this.subtotal + this.movilidad)}): el total no puede quedar en S/ 0`;
+      return `Tiene que ser menor que el subtotal más la movilidad (S/ ${soles2(this.subtotal + this.movilidad)}): el total tiene que quedar por encima de S/ 0`;
     }
     return null;
   }
@@ -1711,7 +1744,11 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const escalas = this.escalasDe(g.get('productoId')?.value).map(e => e.cantidad);
     let sig: number;
     const sigEscala = delta > 0 ? escalas.find(q => q > actual) : [...escalas].reverse().find(q => q < actual);
-    if (sigEscala != null) {
+    const paso10 = g.get('esPersonalizado')?.value ? 1 : 10;
+    if (sigEscala != null && delta < 0 && escalas.length > 0 && actual > escalas[escalas.length - 1]) {
+      // Por encima de la escala mayor el «+» sube de 10 en 10: el «−» baja igual hasta llegar a ella.
+      sig = Math.max(sigEscala, actual - paso10);
+    } else if (sigEscala != null) {
       sig = sigEscala;
     } else {
       const paso = g.get('esPersonalizado')?.value ? 1 : 10;
@@ -1784,6 +1821,14 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   /** Descuento que cuenta en el total: solo si es válido y cabe. */
+  /** Hay un descuento escrito que no cuenta (inválido): el total de la barra no lo incluye. */
+  get descuentoSinAplicar(): boolean {
+    const c = this.cotizacionForm.get('descuento');
+    const v = c?.value;
+    if (v === null || v === '' || v === undefined || !(+v > 0) && c?.valid) return false;
+    return !c?.valid || this.cotizacionForm.hasError('descuentoMayor');
+  }
+
   get descuento(): number {
     const c = this.cotizacionForm.get('descuento');
     if (!c?.valid || this.cotizacionForm.hasError('descuentoMayor')) return 0;
@@ -1858,7 +1903,31 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     } catch { return null; }
   }
 
-  private async preguntarPorBorrador(telefono: string | null): Promise<void> {
+  /** «Cotizar para este día» / «Otra para este cliente»: la fecha o el teléfono ya puestos. */
+  private aplicarAtajo(fecha: string | null, telefono: string | null): void {
+    if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) this.cotizacionForm.patchValue({ fechaEvento: fecha });
+    if (telefono) {
+      // Es el teléfono con el que ya se cotizó a este cliente: vale aunque hoy no pasaría
+      // como celular (un fijo antiguo, los ejemplos del modo invitado), igual que al editar.
+      if (/^\d{6,15}$/.test(normalizarTelefono(telefono))) this.telefonoOriginal = telefono;
+      this.cotizacionForm.patchValue({ clienteTelefono: telefonoLegible(telefono) });
+    }
+  }
+
+  /**
+   * Al cerrarse, un diálogo quita su entrada del historial (Atrás asíncrono). Cambiar la URL
+   * antes deja la entrada vieja (con el atajo en la URL) y el primer Atrás no sale de la pantalla.
+   */
+  private esperarHistorial(): Promise<void> {
+    if (!this.browser || !history.state?.abyluSheet) return Promise.resolve();
+    return new Promise(res => {
+      const fin = () => { clearTimeout(t); window.removeEventListener('popstate', fin); setTimeout(res); };
+      const t = setTimeout(fin, 600);
+      window.addEventListener('popstate', fin);
+    });
+  }
+
+  private async preguntarPorBorrador(fecha: string | null, telefono: string | null): Promise<void> {
     const previo = this.leerBorradorLocal()!.v;
     const n = previo.items?.length ?? 0;
     const tel = previo.clienteTelefono ? telefonoLegible(String(previo.clienteTelefono)) : '';
@@ -1870,23 +1939,23 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       cancelar: 'Seguir con la que tenía',
       tono: 'aviso',
     });
-    if (!nueva) {
+    if (nueva) {
       this.items.clear();
       this.cotizacionForm.reset({
         clienteTelefono: '', lugarEvento: '', tipoEvento: '', fechaEvento: '',
         notas: '', descuento: null, movilidad: null, horasServicio: '',
       });
-      this.restaurarBorradorLocal();
-      // Sin el atajo en la URL: recargar no vuelve a preguntar.
-      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+      this.telefonoOriginal = '';
+      this.aplicarAtajo(fecha, telefono);
+    } else {
+      this.borradorRecuperado = true;
     }
     this.autoguardadoEnPausa = false;
-    if (nueva) {
-      this.guardarBorradorLocal();
-      // La nueva ya es «la que está a medias» (con su teléfono o su fecha en el formulario):
-      // sin el atajo en la URL, recargar o volver con Adelante la recupera en vez de preguntar otra vez.
-      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
-    }
+    // La nueva ya es «la que está a medias» (con su teléfono o su fecha en el formulario).
+    if (nueva) this.guardarBorradorLocal();
+    // Sin el atajo en la URL: recargar o volver con Adelante recupera la que quedó, sin preguntar.
+    await this.esperarHistorial();
+    this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
   }
 
   private guardarBorradorLocal(): void {

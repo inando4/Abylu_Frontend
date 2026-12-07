@@ -1455,3 +1455,22 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 .escala-field > .field-row:has(> .field-input:focus-visible) { outline-offset: 2px; }
 .escala-field:has([aria-invalid="true"]) .escala-lbl { color: var(--danger-ink); }
 .error-banner .banner-link { display: inline-block; margin-top: 6px; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.cart .it .it-origen { flex-wrap: wrap; row-gap: 2px; }
+.crow-main .crow-hint.is-aviso { color: var(--coral-ink); }
+.compose-bar .bar-inner > .bar-draft[aria-disabled="true"] { opacity: 0.45; cursor: progress; }
+.login-aviso { margin: 0 0 16px; }
+
+/* Pantalla baja (o letra grande): el catálogo conserva su título visible, compacto. Con ancho,
+   título, buscador y «Cerrar» en una fila; si no, título y «Cerrar» arriba y el buscador debajo. */
+@media (max-height: 32rem) {
+  .sheet--picker > .sheet-head { flex-wrap: wrap; row-gap: 6px; }
+  .sheet--picker .sheet-title {
+    position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto;
+    white-space: nowrap; font-size: 1.0625rem; flex: 1 1 auto;
+  }
+  .sheet--picker .picker-search { order: 2; flex: 1 1 100%; }
+}
+@media (max-height: 32rem) and (min-width: 40rem) {
+  .sheet--picker .sheet-title { flex: 0 0 auto; }
+  .sheet--picker .picker-search { order: 0; flex: 1 1 0; }
+}

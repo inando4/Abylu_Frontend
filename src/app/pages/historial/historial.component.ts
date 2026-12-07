@@ -165,6 +165,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
       this.scrollPendiente = previo?.y ?? null;
       this.panelPendiente = previo?.panel ?? null;
       this.selPendiente = previo?.sel ?? null;
+      // Se abrió una de «Pasados»: al volver, la sección sigue desplegada (con ella a la vista).
+      if (previo?.pasados) this.pasadosAbiertos = true;
     }
 
     if (this.browser) {
@@ -191,6 +193,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
       try {
         sessionStorage.setItem(CLAVE_SCROLL, JSON.stringify({
           y: this.ultimoScroll, panel: this.ultimoPanel, sel: this.esDesktop ? this.seleccionadaId : null, destino,
+          pasados: this.pasadosAbiertos,
         }));
       } catch { /* sin almacenamiento */ }
       removeEventListener('scroll', this.alDesplazar);
@@ -273,14 +276,14 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (el?.classList?.contains('ag-list-pane')) this.ultimoPanel = el.scrollTop;
   };
 
-  private leerScroll(): { y: number | null; panel: number | null; sel: number | null } | null {
+  private leerScroll(): { y: number | null; panel: number | null; sel: number | null; pasados: boolean } | null {
     if (!this.browser) return null;
     try {
       const s = JSON.parse(sessionStorage.getItem(CLAVE_SCROLL) ?? 'null');
       sessionStorage.removeItem(CLAVE_SCROLL);
       if (!s || !/^\/historial\/\d+/.test(s.destino)) return null;
       const n = (v: unknown) => typeof v === 'number' && v > 0 ? v : null;
-      return { y: n(s.y), panel: n(s.panel), sel: n(s.sel) };
+      return { y: n(s.y), panel: n(s.panel), sel: n(s.sel), pasados: s.pasados === true };
     } catch { return null; }
   }
 
@@ -403,6 +406,17 @@ export class HistorialComponent implements OnInit, OnDestroy {
     return `${mes.charAt(0).toUpperCase()}${mes.slice(1, 3)} – ${mesFin.slice(0, 3)} ${fin.getFullYear()}`;
   }
 
+  /** Buscando con un día elegido: las del cliente que quedan fuera por ser de otros días. */
+  get fueraDelDia(): number {
+    if (!this.diaSeleccionado || !this.telefonoBusqueda || !this.textoBusqueda.trim()) return 0;
+    return Math.max(0, this.coincidentes.length - this.conteo.TODAS);
+  }
+
+  private get notaFueraDelDia(): string {
+    const f = this.fueraDelDia;
+    return f > 0 ? ` · ${f} más en otros días` : '';
+  }
+
   /** Hay un filtro que acota la lista. */
   get filtrando(): boolean {
     return this.filtro !== 'TODAS' || !!this.diaSeleccionado || !!this.telefonoBusqueda.trim();
@@ -415,7 +429,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (this.telefonoBusqueda && this.textoBusqueda.trim()) {
       const n = this.diaSeleccionado ? this.conteo.TODAS : this.coincidentes.length;
       const cuantas = n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`;
-      return `${cuantas} con «${this.textoBusqueda.trim()}»${this.diaSeleccionado ? ' el ' + this.larga(this.diaSeleccionado) : ''}`;
+      return `${cuantas} con «${this.textoBusqueda.trim()}»${this.diaSeleccionado ? ' el ' + this.larga(this.diaSeleccionado) : ''}${this.notaFueraDelDia}`;
     }
     if (this.diaSeleccionado) {
       // Con un día elegido, el subtítulo habla de ese día (igual que los contadores de los filtros).
@@ -475,7 +489,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (normalizarTelefono(this.textoBusqueda) !== this.telefonoBusqueda) return '';
     const n = this.conteo.TODAS;
     if (this.diaSeleccionado) {
-      return `${n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`} con «${this.textoBusqueda}» el ${this.larga(this.diaSeleccionado)}.`;
+      return `${n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`} con «${this.textoBusqueda}» el ${this.larga(this.diaSeleccionado)}${this.notaFueraDelDia}.`;
     }
     return n > 0
       ? `${n} ${n === 1 ? 'cotización' : 'cotizaciones'} con «${this.textoBusqueda}»`
@@ -613,6 +627,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
       error: () => {
         this.errorPreview = 'No se pudo cargar la cotización.';
         this.cargandoPreview = false;
+        // No se deja a la vista (y operable) la anterior: se muestra el fallo con «Reintentar».
+        if (this.preview?.id !== id) this.preview = null;
       }
     });
   }
