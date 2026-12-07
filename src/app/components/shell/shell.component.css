@@ -124,6 +124,10 @@
 }
 :host-context(html.chrome-min) .edge-fade:not(.is-compose) { transform: translateY(100%); }
 .edge-fade.is-compose { height: calc(112px + var(--safe-b)); }
+/* Pantalla baja: el desvanecido solo cubre la barra, no un tercio de la ventana. */
+@media (max-height: 32rem) {
+  .edge-fade.is-compose { height: calc(76px + var(--safe-b)); }
+}
 
 /* ═══════════ Hoja de cuenta ═══════════ */
 .avatar {

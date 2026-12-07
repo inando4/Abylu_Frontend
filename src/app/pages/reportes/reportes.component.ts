@@ -2,9 +2,10 @@ import { vigilarFoco } from '../../shared/ui/foco';
 import { Component, DestroyRef, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { HeaderComponent } from '../../components/header/header.component';
 import { AnaliticaService } from '../../core/services';
-import { telefonoLegible } from '../../shared/ui/fechas';
+import { hoy, isoLocal, telefonoLegible } from '../../shared/ui/fechas';
 import { formatCategoria } from '../../shared/ui/texto';
 import { AnaliticaResumen, PeriodoComparado, PuntoSerie } from '../../shared/models';
 
@@ -90,6 +91,7 @@ export class ReportesComponent implements OnInit {
       mq.addEventListener('change', alCambiar);
       this.destroyRef.onDestroy(() => mq.removeEventListener('change', alCambiar));
     }
+    this.destroyRef.onDestroy(() => this.peticion?.unsubscribe());
     // Al volver con Atrás (p. ej. desde «Ver en la agenda»), el periodo elegido sigue ahí.
     const previo = this.leerPeriodo();
     if (previo?.preset === 'custom' && previo.desde && previo.hasta) {
@@ -162,6 +164,8 @@ export class ReportesComponent implements OnInit {
     }
   }
 
+  private peticion?: Subscription;
+
   cargar(): void {
     this.cargando = true;
     this.error = '';
@@ -174,7 +178,10 @@ export class ReportesComponent implements OnInit {
     // tiene las dos puestas no se tocan, para no pisarle lo que acaba de escribir.
     const faltaAlguna = !this.desde || !this.hasta;
 
-    this.analiticaService.resumen(this.desde || undefined, this.hasta || undefined)
+    // Solo cuenta la última petición: si «Todo» tarda y mientras tanto se elige «Mes»,
+    // la respuesta tardía de «Todo» no debe pisar el periodo que se ve.
+    this.peticion?.unsubscribe();
+    this.peticion = this.analiticaService.resumen(this.desde || undefined, this.hasta || undefined)
       .subscribe({
         next: (data) => {
           this.resumen = data;
@@ -191,6 +198,12 @@ export class ReportesComponent implements OnInit {
           this.cargando = false;
         }
       });
+  }
+
+  /** El periodo ya empezó: en uno futuro no hay «lo vendido hasta hoy» que comparar. */
+  get periodoEmpezo(): boolean {
+    const desde = this.resumen?.desde;
+    return !desde || desde <= isoLocal(hoy());
   }
 
   // ══════════ Comparación ══════════

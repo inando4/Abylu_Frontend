@@ -127,7 +127,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   /** Vista previa en sheet (móvil). */
   previewAbierta = false;
   /** Ítems con el editor de precio desplegado. */
-  private abiertos = new WeakSet<AbstractControl>();
+  /** Fila con «Ajustar precio» abierto (una a la vez). */
+  private abierto: AbstractControl | null = null;
 
   productos: Producto[] = [];
   escalas: ProductoPrecioEscala[] = [];
@@ -206,9 +207,12 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   /** Con descuento, la movilidad se imprime como una fila más de la tabla del PDF (igual que el backend). */
   get movilidadEnTabla(): boolean {
-    const descuento = +this.cotizacionForm.get('descuento')?.value || 0;
-    const movilidad = +this.cotizacionForm.get('movilidad')?.value || 0;
-    return descuento > 0 && movilidad > 0;
+    // Un descuento o una movilidad mal escritos (10.5, negativos) no cuentan: el contador no suma
+    // una línea que la vista previa no muestra. Un descuento bien escrito que supera el subtotal sí
+    // cuenta: la intención de descontar está clara y el aviso de líneas llega antes.
+    const d = this.cotizacionForm.get('descuento');
+    const descuento = d?.valid ? +d.value || 0 : 0;
+    return descuento > 0 && this.movilidad > 0;
   }
 
   /**
@@ -329,6 +333,11 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     });
     if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) this.cotizacionForm.patchValue({ fechaEvento: fecha });
     if (telefono) this.cotizacionForm.patchValue({ clienteTelefono: telefonoLegible(telefono) });
+    // El atajo ya quedó en el formulario (y el autoguardado lo guarda): sin él en la URL, recargar
+    // o volver con Adelante recupera esta cotización en vez de preguntar por ella como si fuera otra.
+    if (sinId && (fecha || telefono) && !this.autoguardadoEnPausa) {
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    }
 
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
@@ -481,6 +490,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   private fechaNoPasada: ValidatorFn = (c) => {
     const v: string = c.value || '';
     if (!v || v === this.fechaOriginal) return null;
+    // Un año de más de 4 cifras (275760) llega como fecha «válida» del navegador.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return { invalida: true };
     return v < isoLocal(hoy()) ? { pasada: true } : null;
   };
 
@@ -1027,7 +1038,9 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   get errorFecha(): string {
-    return this.cotizacionForm.get('fechaEvento')!.hasError('pasada')
+    const c = this.cotizacionForm.get('fechaEvento')!;
+    if (c.hasError('invalida')) return 'Esa fecha no es válida: revisa el año';
+    return c.hasError('pasada')
       ? 'Esa fecha ya pasó: elige hoy o una fecha futura'
       : 'Elige la fecha del evento';
   }
@@ -1123,8 +1136,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
         this.guardandoBorrador = false;
         this.guardado = true;
         this.olvidarBorradorLocal();
-        this.toast.mostrar(this.modoEdicion ? `${cotizacion.numeroCotizacion} · cambios guardados` : `${cotizacion.numeroCotizacion} · borrador guardado`);
-        this.router.navigate(['/historial', cotizacion.id]);
+        const texto = this.modoEdicion ? `${cotizacion.numeroCotizacion} · cambios guardados` : `${cotizacion.numeroCotizacion} · borrador guardado`;
+        this.router.navigate(['/historial', cotizacion.id]).then(() => this.toast.mostrar(texto));
       },
       error: (err) => {
         this.error = this.mensajeDeError(err, 'No se pudo guardar. Inténtalo de nuevo; lo que escribiste sigue aquí.');
@@ -1167,14 +1180,14 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
             guardarBlob(pdfBlob, `${prefijo} - ${itemsDesc}.pdf`);
             this.cargando = false;
             this.toast.cerrar(aviso);
-            this.toast.mostrar(`${cotizacion.numeroCotizacion} · PDF descargado`);
-            this.router.navigate(['/historial', cotizacion.id]);
+            this.router.navigate(['/historial', cotizacion.id])
+              .then(() => this.toast.mostrar(`${cotizacion.numeroCotizacion} · PDF descargado`));
           },
           error: () => {
             this.cargando = false;
             this.toast.cerrar(aviso);
-            this.toast.mostrar(`${cotizacion.numeroCotizacion} se guardó, pero el PDF falló: tócalo en «Descargar PDF» para reintentar.`, 'error', 7000);
-            this.router.navigate(['/historial', cotizacion.id]);
+            this.router.navigate(['/historial', cotizacion.id])
+              .then(() => this.toast.mostrar(`${cotizacion.numeroCotizacion} se guardó, pero el PDF falló: tócalo en «Descargar PDF» para reintentar.`, 'error', 7000));
           }
         });
       },
@@ -1536,12 +1549,42 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   estaAbierto(item: AbstractControl): boolean {
-    return this.abiertos.has(item);
+    return this.abierto === item;
   }
 
+  /** Un solo «Ajustar precio» abierto a la vez: abrir otro cierra el anterior. */
   toggleAbierto(item: AbstractControl): void {
-    if (this.abiertos.has(item)) this.abiertos.delete(item);
-    else this.abiertos.add(item);
+    this.abierto = this.abierto === item ? null : item;
+  }
+
+  /** Esc cierra el panel y devuelve el foco a su botón (sin llegar a otros atajos de Esc). */
+  cerrarAjuste(ev: Event): void {
+    if (!this.abierto) return;
+    ev.stopPropagation();
+    const fila = (ev.target as HTMLElement).closest('.it');
+    this.abierto = null;
+    (fila?.querySelector('.it-price') as HTMLElement | null)?.focus();
+  }
+
+  /** Un toque o clic fuera del panel lo cierra, como cualquier menú. */
+  @HostListener('document:pointerdown', ['$event'])
+  alTocarFuera(ev: PointerEvent): void {
+    if (!this.abierto) return;
+    const t = ev.target as HTMLElement | null;
+    if (t?.closest('.it-edit, .it-price')) return;
+    this.abierto = null;
+  }
+
+  /**
+   * El precio por unidad se muestra al céntimo; si la fila no sale de multiplicarlo (725 / 150
+   * → 4.83, pero 150 × 4.83 = 724.50) se marca con «≈», como en el detalle guardado.
+   */
+  unitarioAprox(item: AbstractControl): boolean {
+    const precio = Number(item.get('precioUnitarioManual')?.value);
+    if (this.aprox(precio)) return true;
+    const cantidad = +item.get('cantidad')?.value || 0;
+    const fila = this.importeFila(item);
+    return cantidad > 0 && Number.isFinite(precio) && fila != null && Math.abs(centimos(cantidad * precio) - fila) > 0.004;
   }
 
   /** Filas que ocupará la tabla del PDF (ítems + la movilidad cuando hay descuento). */
@@ -1652,7 +1695,12 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
     }
     this.autoguardadoEnPausa = false;
-    if (nueva) this.guardarBorradorLocal();
+    if (nueva) {
+      this.guardarBorradorLocal();
+      // La nueva ya es «la que está a medias» (con su teléfono o su fecha en el formulario):
+      // sin el atajo en la URL, recargar o volver con Adelante la recupera en vez de preguntar otra vez.
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    }
   }
 
   private guardarBorradorLocal(): void {

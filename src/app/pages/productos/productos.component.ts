@@ -482,7 +482,7 @@ export class ProductosComponent implements OnInit {
         this.desactivandoId = null;
         this.desactivadosOpen = true; // que se vea a dónde fue
         this.toast.mostrar(`«${producto.nombre}» pasó a Desactivados`, 'ok', 6000,
-          { etiqueta: 'Deshacer', ejecutar: () => this.reactivar(producto) });
+          { etiqueta: 'Deshacer', ejecutar: () => this.reactivar(producto, true) });
         this.cargar(() => rescatarFoco(
           ...(vecino ? [`[data-testid="producto-${vecino.id}"] .prod-main`] : []),
           '.toggle-desactivados', '[data-testid="btn-nuevo-producto"]'));
@@ -497,7 +497,7 @@ export class ProductosComponent implements OnInit {
   }
 
   /** PUT con activo=true y escalas=null (no tocar): recupera el producto tal cual estaba. */
-  reactivar(producto: ProductoGestion): void {
+  reactivar(producto: ProductoGestion, deshaciendo = false): void {
     if (this.reactivandoId != null) return;
     this.reactivandoId = producto.id;
     this.productoService.actualizar(producto.id, {
@@ -514,8 +514,11 @@ export class ProductosComponent implements OnInit {
       },
       error: () => {
         this.reactivandoId = null;
-        this.toast.mostrar('No se pudo reactivar el producto. Revisa tu conexión.', 'error', 6000,
-          { etiqueta: 'Reintentar', ejecutar: () => this.reactivar(producto) });
+        // Con el verbo del botón que se pulsó: «Deshacer» no es «Reactivar» para quien lo tocó.
+        this.toast.mostrar(deshaciendo
+          ? `No se pudo deshacer: «${producto.nombre}» sigue en Desactivados. Revisa tu conexión.`
+          : 'No se pudo reactivar el producto. Revisa tu conexión.', 'error', 6000,
+          { etiqueta: 'Reintentar', ejecutar: () => this.reactivar(producto, deshaciendo) });
         rescatarFoco('h1');
       }
     });

@@ -202,7 +202,7 @@
               </div>
             }
           }
-          @if (resumen.periodoEnCurso && hayDatos && comparado) {
+          @if (resumen.periodoEnCurso && periodoEmpezo && hayDatos && comparado) {
             <p class="hcard-note">{{ presetActivo === 'anio' ? 'El año' : presetActivo === 'mes' ? 'El mes' : 'Este periodo' }} todavía no termina: se compara lo vendido hasta hoy con el periodo anterior completo.</p>
           }
         </article>
@@ -337,7 +337,9 @@
           @if (mostrar('potencial')) {
             <div class="hcard-more" id="mas-pot">
               <p class="hcard-note">Lo que entraría si todas las enviadas se aceptan. Márcalas en la agenda en cuanto el cliente responda.</p>
-              <button type="button" class="btn btn-tinted btn-sm" (click)="irPendientes()">Ver en la agenda</button>
+              @if (resumen.conversion.enviadas > 0) {
+                <button type="button" class="btn btn-tinted btn-sm" (click)="irPendientes()">Ver las pendientes en la agenda</button>
+              }
             </div>
           }
         </article>

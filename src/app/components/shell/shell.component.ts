@@ -102,6 +102,10 @@ export class ShellComponent implements OnInit {
       if (!ok) return;
     }
     this.cerrarCuenta();
+    // Los datos de prueba empiezan de cero: la cotización a medias del invitado tampoco sigue.
+    if (this.auth.esInvitado()) {
+      try { localStorage.removeItem(`abylu_compositor_${this.auth.usuario() ?? 'anon'}`); } catch { /* sin almacenamiento */ }
+    }
     this.auth.logout();
     this.router.navigate(['/login']);
   }
@@ -127,6 +131,17 @@ export class ShellComponent implements OnInit {
     const alto = vv ? vv.offsetTop + vv.height : window.innerHeight;
     const r = el.getBoundingClientRect();
     if (r.height === 0) return;
+    // Chips en una fila que se desliza: Chrome no la mueve si el chip ya asoma un poco, y el
+    // enfocado quedaba cortado (o bajo el desvanecido del borde). Se trae entero a la vista.
+    const fila = el.closest<HTMLElement>('.chip-row');
+    if (fila && fila !== el && fila.scrollWidth > fila.clientWidth + 1) {
+      const fr = fila.getBoundingClientRect();
+      const fade = fila.classList.contains('chip-row--fade') && window.innerWidth < 1024 ? 28 : 0;
+      const izq = fr.left + 8;
+      const der = fr.right - 8 - fade;
+      if (r.right > der) fila.scrollBy({ left: Math.min(r.right - der, r.left - izq) });
+      else if (r.left < izq) fila.scrollBy({ left: r.left - izq });
+    }
     let piso = alto;
     let techo = vv ? vv.offsetTop : 0;
     document.querySelectorAll<HTMLElement>('.tabbar, .compose-bar, .navbar').forEach(b => {

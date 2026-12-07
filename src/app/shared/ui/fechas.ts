@@ -18,14 +18,16 @@ export function parseFecha(iso: string | null | undefined): Date | null {
   if (!iso) return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return null;
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  d.setFullYear(Number(m[1])); // Date(99, …) sería 1999: el año 0099 se queda en 0099
+  return d;
 }
 
 /** Date → 'YYYY-MM-DD' sin pasar por UTC (toISOString restaría un día por la noche). */
 export function isoLocal(d: Date): string {
   const mes = String(d.getMonth() + 1).padStart(2, '0');
   const dia = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mes}-${dia}`;
+  return `${String(d.getFullYear()).padStart(4, '0')}-${mes}-${dia}`;
 }
 
 export function hoy(): Date {

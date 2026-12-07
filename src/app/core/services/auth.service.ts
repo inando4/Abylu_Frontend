@@ -54,6 +54,15 @@ export class AuthService {
     this.borrar(TOKEN_KEY);
     this.borrar(USER_KEY);
     this.borrar(ROL_KEY);
+    // Lo que la pantalla recordaba de esta sesión (búsqueda y filtro de la agenda, periodo de
+    // reportes) no pasa a la siguiente: en un equipo compartido dejaría a la vista un teléfono.
+    if (this.esNavegador) {
+      try {
+        Object.keys(sessionStorage)
+          .filter(k => k.startsWith('abylu.') && !k.startsWith('abylu.splash'))
+          .forEach(k => sessionStorage.removeItem(k));
+      } catch { /* sin almacenamiento */ }
+    }
     this.usuario.set(null);
     this.rol.set(null);
   }

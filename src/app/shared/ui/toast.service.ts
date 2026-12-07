@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 
 export type TipoToast = 'ok' | 'error' | 'info';
@@ -19,8 +19,6 @@ export interface Toast {
   accion?: AccionToast;
   /** Momento en que apareció (para retirarlo al cambiar de pantalla). */
   creado: number;
-  /** Ya acompañó a la usuaria a la pantalla siguiente: en el próximo cambio se retira. */
-  viajo?: boolean;
 }
 
 /**
@@ -29,9 +27,9 @@ export interface Toast {
  * Con `accion`, el aviso ofrece el siguiente paso o deshacer y dura más.
  *
  * Uno a la vez: el nuevo reemplaza al anterior (solo convive con el de una operación
- * en curso, que se cierra o se actualiza aparte). Así no se apilan tapando la pantalla. Al cambiar de pantalla se retiran los que ya se leyeron;
- * el que nació justo antes de navegar (p. ej. «borrador guardado» → detalle) acompaña
- * solo a esa pantalla: en el siguiente cambio (p. ej. «Editar») también se retira.
+ * en curso, que se cierra o se actualiza aparte). Así no se apilan tapando la pantalla.
+ * Quien guarda y navega muestra el aviso en `navigate().then(...)`, para que llegue con la
+ * pantalla nueva; en el siguiente cambio de pantalla se retira.
  */
 @Injectable({ providedIn: 'root' })
 export class ToastService {
@@ -43,13 +41,13 @@ export class ToastService {
   private pausados = new Map<number, number>();
 
   constructor() {
-    inject(Router).events.pipe(filter(e => e instanceof NavigationEnd)).subscribe(() => {
-      const limite = Date.now() - 1500;
-      // Un aviso con botón («Marcar enviada», «Deshacer», «Reintentar») habla de la pantalla que
-      // se deja: nunca viaja a la siguiente, donde taparía otros controles sin contexto.
-      const fuera = this.toasts().filter(t => !t.enCurso && (t.viajo || t.accion || t.creado < limite));
-      fuera.forEach(t => this.cerrar(t.id));
-      this.toasts.update(l => l.map(t => t.enCurso ? t : { ...t, viajo: true }));
+    // Al cambiar de pantalla se retira todo aviso que ya existía cuando empezó la navegación:
+    // habla de la pantalla que se deja. Los que nacen durante el cambio (p. ej. «Tu cotización
+    // a medias quedó guardada», o los que se muestran en `navigate().then`) sí se quedan.
+    let inicio = 0;
+    inject(Router).events.pipe(filter(e => e instanceof NavigationStart || e instanceof NavigationEnd)).subscribe(e => {
+      if (e instanceof NavigationStart) { inicio = Date.now(); return; }
+      this.toasts().filter(t => !t.enCurso && t.creado < inicio).forEach(t => this.cerrar(t.id));
     });
   }
 

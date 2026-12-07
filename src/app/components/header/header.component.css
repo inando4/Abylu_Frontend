@@ -86,3 +86,10 @@
   .nav-title { transform: none; transition: opacity 180ms ease; }
 }
 
+
+/* Pantallas bajas (móvil en horizontal, letra grande): al bajar, la barra se aparta como la tab
+   bar y deja sitio al contenido; vuelve al subir, al llegar al final o al enfocarla. */
+@media (max-height: 32rem) {
+  .navbar { transition: background-color 220ms ease, transform var(--spring-dur) var(--spring); }
+  :host-context(html.chrome-min) .navbar:not(:focus-within) { transform: translateY(-100%); }
+}

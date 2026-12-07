@@ -243,7 +243,7 @@
             <span class="crow-err" id="err-horas" data-error="#cot-horas">Entre 1 y 24 horas, en números enteros</span>
           } @else if (horasAutomaticas) {
             <span class="crow-hint" id="hint-horas" data-testid="horas-auto">
-              Automático: {{ horasPorDefecto }} h{{ horasPorDefecto === 4 ? ' (algún producto va para 50 o más)' : '' }}. Cámbialo con − y +.
+              Automático: {{ horasPorDefecto }} h{{ horasPorDefecto === 4 ? ' (algún producto del catálogo va para 50 o más)' : '' }}. Cámbialo con − y +.
             </span>
           }
           </div>
@@ -369,9 +369,9 @@
                   } @else {
                     <button type="button" class="it-price"
                             [attr.aria-expanded]="estaAbierto(item)"
-                            [attr.aria-label]="(aprox(item.get('precioUnitarioManual')?.value) ? '≈ ' : '') + 'S/ ' + ((+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2') + ' c/u. Ajustar precio de ' + nombreItem(item)"
-                            (click)="toggleAbierto(item)">
-                      {{ aprox(item.get('precioUnitarioManual')?.value) ? '≈ ' : '' }}S/ {{ (+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2' }} c/u
+                            [attr.aria-label]="(unitarioAprox(item) ? '≈ ' : '') + 'S/ ' + ((+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2') + ' c/u. Ajustar precio de ' + nombreItem(item)"
+                            (click)="toggleAbierto(item)" (keydown.escape)="cerrarAjuste($event)">
+                      {{ unitarioAprox(item) ? '≈ ' : '' }}S/ {{ (+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2' }} c/u
                       <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                         <path d="M11 2.5l2.5 2.5M2.5 13.5l1-3.5 7-7 2.5 2.5-7 7-3.5 1z" stroke="currentColor"
                               stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -390,7 +390,7 @@
                 }
 
                 @if (estaAbierto(item) && !item.get('esPersonalizado')?.value) {
-                  <div class="it-edit">
+                  <div class="it-edit" (keydown.escape)="cerrarAjuste($event)">
                     @if (escalasDe(item.get('productoId')?.value).length > 0) {
                       <div class="it-escalas" role="group" aria-label="Escalas de precio">
                         @for (e of escalasDe(item.get('productoId')?.value); track e.id) {

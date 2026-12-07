@@ -306,6 +306,16 @@
   font-variant-numeric: tabular-nums;
 }
 .ag-l2 .st { flex-shrink: 0; }
+/* Con letra grande el importe y el estado bajan de línea (a la derecha) en vez de dejar el tipo
+   de evento en «Cum…». La base en rem hace que solo pase cuando la letra no cabe. */
+.ag-l1, .ag-l2 { flex-wrap: wrap; row-gap: 2px; }
+.ag-tipo { flex: 1 1 6rem; }
+.ag-meta { flex: 1 1 7rem; }
+.ag-total, .ag-l2 .st { margin-left: auto; }
+/* Pantalla estrechísima para el tamaño de letra (320 px al 200 %): el icono cede su sitio al texto. */
+@media (max-width: 15rem) {
+  .ag-main .ag-ico { display: none; }
+}
 .day--past .ag-tipo, .day--past .ag-total { color: var(--ink-2); font-weight: 500; }
 .ag-more {
   display: grid;

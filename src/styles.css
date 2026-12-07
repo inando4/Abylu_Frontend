@@ -301,9 +301,10 @@ app-splash {
 /* Cabecera de sección · estilo «footnote» en mayúsculas (formularios y ajustes). */
 .group-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
   margin: 0;
   padding: 0 16px 8px;
   font-size: 0.8125rem;
@@ -316,6 +317,7 @@ app-splash {
 .group-title h2,
 .group-title h3 { margin: 0; font: inherit; letter-spacing: inherit; }
 .group-title .meta {
+  margin-left: auto;
   text-transform: none;
   letter-spacing: 0;
   font-weight: 500;
@@ -1055,11 +1057,13 @@ h1.empty-title { margin: 0; }
 .chip-row::-webkit-scrollbar { display: none; }
 /* Filas que se deslizan: el borde derecho se desvanece para insinuar que hay más. */
 .chip-row--fade {
+  /* Al final del recorrido el último chip queda fuera del desvanecido (32 > 28 px). */
+  padding-right: max(var(--gutter), 32px);
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
 @media (min-width: 1024px) {
-  .chip-row--fade { -webkit-mask-image: none; mask-image: none; }
+  .chip-row--fade { padding-right: var(--gutter); -webkit-mask-image: none; mask-image: none; }
 }
 
 /* Saltar al contenido: visible solo al llegar con el teclado. */
