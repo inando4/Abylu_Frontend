@@ -4,7 +4,9 @@
 
 /* ═══════════ Periodo ═══════════ */
 .rep-bar { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
-.seg--presets .seg-btn { font-size: 0.875rem; min-height: 36px; }
+/* Con letra grande en un móvil estrecho, «meses» cabe en su segmento (no pisa «Año»). */
+.seg--presets { container-type: inline-size; }
+.seg--presets .seg-btn { font-size: min(0.875rem, 6.6cqi); min-height: 36px; }
 .rep-range { display: flex; align-items: center; gap: 8px; }
 .range-pill {
   display: flex;
@@ -336,10 +338,10 @@
 
 /* «En corto»: lo más vendido y los clientes que repiten, arriba (solo móvil). */
 .rep-corto { display: flex; flex-direction: column; margin: 20px 0 16px; }
-.corto-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: inherit; text-decoration: none; }
-/* La etiqueta cede ancho y baja de línea antes que el valor: un nombre de producto no se
-   parte por la mitad de una palabra («Canchi/ta»). */
-.corto-lbl { flex: 1 1 8rem; min-width: 0; color: var(--ink-2); }
+/* Si etiqueta y valor no caben en una línea, el valor baja entero a la siguiente: ni la
+   etiqueta queda palabra a palabra ni un nombre de producto se parte («Canchi/ta»). */
+.corto-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; color: inherit; text-decoration: none; }
+.corto-lbl { flex: 1 1 auto; min-width: 0; color: var(--ink-2); }
 .corto-val { flex: 0 1 auto; min-width: 0; font-weight: 600; text-align: right; overflow-wrap: break-word; }
 @media (min-width: 1024px) { .rep-corto { display: none; } }
 

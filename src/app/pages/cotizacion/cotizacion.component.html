@@ -1,4 +1,4 @@
-<app-header [titulo]="modoEdicion ? ('Editar ' + numeroCotizacion) : 'Nueva cotización'"
+<app-header [titulo]="modoEdicion ? numeroCotizacion : 'Nueva cotización'"
             [volverA]="modoEdicion ? '/historial/' + cotizacionId : '/historial'"
             [volverLabel]="modoEdicion ? 'Detalle' : 'Agenda'"
             [soloMovil]="!modoEdicion">
@@ -30,7 +30,7 @@
       <div><dt>Evento</dt><dd>{{ cotizacionForm.get('tipoEvento')?.value || '—' }}</dd></div>
       <div class="doc-wide"><dt>Fecha</dt><dd>{{ fechaElegida ? larga(fechaElegida) : '—' }}</dd></div>
       <div class="doc-wide"><dt>Lugar</dt><dd>{{ cotizacionForm.get('lugarEvento')?.value || '—' }}</dd></div>
-      <div><dt>Servicio</dt><dd>{{ horasEfectivas }} h</dd></div>
+      <div><dt>Servicio</dt><dd>{{ cotizacionForm.get('horasServicio')?.invalid ? '—' : horasEfectivas + ' h' }}</dd></div>
     </dl>
 
     <div class="doc-table" role="table" aria-label="Productos">
@@ -258,7 +258,7 @@
           </span>
           <div class="crow-main">
             <span class="crow-label" id="lbl-tipo">Tipo de evento</span>
-            <div class="chip-row chip-row--fade tipo-chips" role="group" aria-labelledby="lbl-tipo">
+            <div class="chip-row tipo-chips" role="group" aria-labelledby="lbl-tipo">
               @for (tipo of tiposEvento; track tipo.id) {
                 <button type="button" class="dchip"
                         [class.on]="esTipoActivo(tipo)"
@@ -313,7 +313,7 @@
                 }
                 <!-- Importe y × van juntos: si no caben junto al nombre, bajan de línea los dos. -->
                 <span class="it-fin">
-                  <span class="it-sub num">@if (importeFila(item) === null) {—} @else {<span class="cur">S/</span>{{ importeFila(item) | number:'1.2-2' }}}</span>
+                  <span class="it-sub num">@if (importeFila(item) === null) {<span class="it-sub-vacio">{{ textoSinImporte(item) }}</span>} @else {<span class="cur">S/</span>{{ importeFila(item) | number:'1.2-2' }}}</span>
                   <button type="button" class="it-del"
                           (click)="$event.detail > 1 || eliminarItem(i)"
                           [attr.aria-label]="'Eliminar ' + nombreItem(item)">
@@ -835,6 +835,10 @@
           <div class="cell kv">
             <span class="kv-label">Fecha</span>
             <strong class="kv-value">{{ larga(cotizacionForm.get('fechaEvento')?.value) }}</strong>
+          </div>
+          <div class="cell kv" [class.kv--largo]="(cotizacionForm.get('lugarEvento')?.value?.trim()?.length ?? 0) > 32">
+            <span class="kv-label">Lugar</span>
+            <strong class="kv-value">{{ cotizacionForm.get('lugarEvento')?.value?.trim() }}</strong>
           </div>
           <div class="cell kv">
             <span class="kv-label">Servicio</span>

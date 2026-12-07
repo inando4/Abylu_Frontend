@@ -1189,6 +1189,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       error: (err) => {
         this.error = this.mensajeDeError(err, 'No se pudo guardar. Inténtalo de nuevo; lo que escribiste sigue aquí.');
         this.guardandoBorrador = false;
+        this.guardarBorradorLocal();
         rescatarFoco('[data-testid="guardar-borrador"]');
       }
     });
@@ -1254,6 +1255,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
           ? 'No se pudieron guardar los cambios. Inténtalo de nuevo.'
           : 'No se pudo guardar la cotización. Inténtalo de nuevo; lo que escribiste sigue aquí.');
         this.cargando = false;
+        this.guardarBorradorLocal();
         rescatarFoco('[data-testid="generar-pdf"]');
       }
     });
@@ -1327,9 +1329,16 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     return cantidad > 0 && Math.abs(cantidad * precio - fila) > 1e-9 ? fila / cantidad : precio;
   }
 
-  /** Importe con el que cuenta la fila (`null` = aún no cuenta: se muestra «—»). */
+  /** Importe con el que cuenta la fila (`null` = aún no cuenta: se dice por qué en palabras). */
   importeFila(item: AbstractControl): number | null {
     return importeDeFila(item);
+  }
+
+  /** Fila que aún no cuenta: falta el precio, o hay un valor tecleado que no sirve. */
+  textoSinImporte(item: AbstractControl): string {
+    const p = item.get('precioUnitarioManual')?.value;
+    const sinPrecio = p === null || p === '' || +p === 0;
+    return sinPrecio && item.get('cantidad')?.valid ? 'Sin precio' : 'Por corregir';
   }
 
   /** Precio por unidad que no cabe en céntimos (salió de pactar el total): se muestra «≈». */
@@ -1770,7 +1779,10 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   private guardarBorradorLocal(): void {
-    if (!this.browser || this.modoEdicion || this.autoguardadoEnPausa) return;
+    // Guardando o ya guardada: un autoguardado que llegue tarde (debounce) no debe resucitar la
+    // copia del dispositivo; si no, «Cotizar» la ofrecería otra vez y se guardaría duplicada.
+    if (!this.browser || this.modoEdicion || this.autoguardadoEnPausa || this.guardado
+      || this.guardandoBorrador || this.cargando) return;
     const v = this.cotizacionForm.getRawValue();
     const vacio = !v.clienteTelefono && !v.lugarEvento && !v.fechaEvento && this.items.length === 0;
     try {

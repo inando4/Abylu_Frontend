@@ -491,7 +491,7 @@
                 @if (resumen.itemsFueraCatalogo.top.length > 0) {
                   <div class="fuera-chips">
                     @for (i of resumen.itemsFueraCatalogo.top; track i.descripcion) {
-                      <span class="fuera-chip">{{ i.descripcion }} <b>×{{ i.veces }}</b></span>
+                      <span class="fuera-chip">{{ i.descripcion }} · <b>{{ i.veces }} {{ i.veces === 1 ? 'vez' : 'veces' }}</b></span>
                     }
                   </div>
                 }

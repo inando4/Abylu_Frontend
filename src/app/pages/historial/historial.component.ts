@@ -248,6 +248,11 @@ export class HistorialComponent implements OnInit, OnDestroy {
    * Buscar sin red: la búsqueda pide todo al servidor y no llegó, así que lo que hay en memoria
    * (la primera página) no sirve como resultado. No se muestra ni se anuncia nada sobre él.
    */
+  /** La agenda no cargó: el calendario no puede afirmar qué días tienen o no cotizaciones. */
+  get sinDatos(): boolean {
+    return (!!this.error && this.cotizaciones.length === 0) || this.busquedaSinCargar;
+  }
+
   get busquedaSinCargar(): boolean {
     return !!this.error && !!this.telefonoBusqueda && !this.cargadaParaBuscar;
   }

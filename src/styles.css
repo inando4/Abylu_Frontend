@@ -267,7 +267,8 @@ app-splash {
 }
 .large-title h1 {
   margin: 0;
-  font-size: 2.125rem;
+  /* Con letra muy grande en un móvil estrecho, «Productos» cabe entero (no se corta la «s»). */
+  font-size: min(2.125rem, 17vw);
   line-height: 1.12;
   font-weight: 700;
   letter-spacing: -0.026em;
@@ -1412,3 +1413,12 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
   .sheet-layer:has(> .sheet--tall) { padding: 6px 24px; }
   .sheet--tall { height: calc(100dvh - 12px); }
 }
+
+/* Producto sin precio todavía: se dice en palabras (un «—» suelto no se entendía). */
+.it-sub-vacio { font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+
+/* Formulario de cotización: el anillo de foco de teléfono y lugar no pisa la etiqueta de
+   arriba, el «+51» ni el mensaje de error de abajo (deja un hueco de aire a cada lado). */
+.crow-main > :is(.field-input, .field-row) { margin-block: 3px; }
+.crow-main > .field-input:focus-visible,
+.crow-main > .field-row:has(> .field-input:focus-visible) { outline-offset: 2px; }

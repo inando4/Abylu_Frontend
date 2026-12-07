@@ -60,6 +60,7 @@
 }
 .week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .wd {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -74,13 +75,14 @@
   cursor: pointer;
 }
 .wd-l { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.03em; color: var(--ink-3); }
+/* Con letra grande en un móvil estrecho, el número se ajusta a su columna («10» no pisa «11»). */
 .wd-n {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: min(36px, 100cqi);
+  height: min(36px, 100cqi);
   border-radius: 50%;
-  font-size: 1.0625rem;
+  font-size: min(1.0625rem, 42cqi);
   font-weight: 500;
   transition: background-color 160ms ease, color 160ms ease, transform var(--spring-snappy-dur) var(--spring);
 }
@@ -398,6 +400,13 @@
   .pend-date { grid-area: date; font-size: 0.8125rem; }
   .pend-tel { grid-area: tel; margin-top: 2px; font-size: 0.9375rem; }
   .pend-total { grid-area: total; font-size: 1.125rem; letter-spacing: -0.016em; }
+  /* Columna estrecha (1024) o importe muy largo: el importe baja bajo el teléfono y el texto de
+     la izquierda conserva su ancho (no se parte palabra a palabra ni se monta sobre «S/»). */
+  .pend-card { container-type: inline-size; }
+  @container (max-width: 360px) {
+    .pend-open { grid-template-columns: minmax(0, 1fr); grid-template-areas: "when" "date" "tel" "total"; }
+  }
+  .pend-card.pend-largo .pend-open { grid-template-columns: minmax(0, 1fr); grid-template-areas: "when" "date" "tel" "total"; }
   .pend-actions { display: flex; gap: 6px; padding-right: 10px; border: 0; }
   .pa { width: 40px; min-height: 40px; padding: 0; border-radius: 50%; font-size: 0; gap: 0; }
   .pa svg { width: 16px; height: 16px; }

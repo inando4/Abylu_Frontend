@@ -261,6 +261,7 @@
             <div class="cell field">
               <label class="field-label" for="prod-nombre">Nombre <span class="req">*</span></label>
               <input id="prod-nombre" class="field-input" type="text" maxlength="255"
+                     [attr.data-sheet-autofocus]="editando ? null : ''"
                      placeholder="Ej. Estación de nachos"
                      [attr.aria-invalid]="!!errorNombre"
                      [attr.aria-describedby]="errorNombre ? 'err-prod-nombre' : null"

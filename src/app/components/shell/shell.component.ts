@@ -127,7 +127,9 @@ export class ShellComponent implements OnInit {
     // El título que recibe el foco al cambiar de pantalla no mueve la página (al volver a la
     // agenda, la lista se queda donde estaba).
     if (el.matches('h1, h2')) return;
-    requestAnimationFrame(() => this.trasDesplazar(el));
+    // Dos cuadros: un desplazamiento suave recién pedido emite su primer scroll en el siguiente
+    // cuadro; con uno solo se medía antes de que empezara y se cortaba a medio camino.
+    requestAnimationFrame(() => requestAnimationFrame(() => this.trasDesplazar(el)));
   }
 
   /** Último evento de scroll de la página (para no cortar un desplazamiento suave en curso). */
@@ -177,10 +179,14 @@ export class ShellComponent implements OnInit {
       }
     });
     const margen = 12;
+    // Al subir, también la etiqueta del campo (arriba en su fila) queda a la vista, si cabe.
+    const filaCampo = el.closest<HTMLElement>('.crow, .it, .cell');
+    const ft = filaCampo ? filaCampo.getBoundingClientRect().top : r.top;
+    const tope = ft < r.top && r.bottom - ft <= piso - techo - 2 * margen ? ft : r.top;
     if (r.bottom > piso - margen && r.height < piso - techo) {
       window.scrollBy({ top: r.bottom - piso + margen });
-    } else if (r.top < techo + margen) {
-      window.scrollBy({ top: r.top - techo - margen });
+    } else if (tope < techo + margen) {
+      window.scrollBy({ top: tope - techo - margen });
     }
   }
 

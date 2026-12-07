@@ -61,7 +61,8 @@
 .crow-ico svg { width: 18px; height: 18px; }
 .crow--top .crow-ico { margin-top: 1px; }
 .crow-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.crow-main--inline { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+/* Con letra grande o columna estrecha el stepper baja de línea: nunca se sale de la tarjeta. */
+.crow-main--inline { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .crow-label { font-size: 0.8125rem; font-weight: 500; line-height: 1.3; color: var(--ink-2); transition: color 160ms ease; }
 .crow-label--lg { font-size: 1.0625rem; font-weight: 400; letter-spacing: -0.008em; color: var(--ink); }
 .crow:focus-within .crow-label:not(.crow-label--lg) { color: var(--accent-ink); }
@@ -134,8 +135,11 @@
 .dchip--picker { gap: 6px; padding: 0 14px 0 12px; cursor: pointer; }
 .dchip--picker:active { transform: none; }
 .dchip--picker:focus-within { box-shadow: 0 0 0 2px var(--focus-ring, #B94A70); }
-/* Fechas: siempre en varias líneas, para que «otra fecha» no quede escondida al final. */
-.crow .date-chips { flex-wrap: wrap; margin-right: 0; padding-right: 0; overflow: visible; }
+/* Fechas y tipos: siempre en varias líneas, para que ninguna opción quede escondida al final.
+   Con letra grande en una columna estrecha, el chip parte su texto y la fecha se ajusta al ancho. */
+.crow :is(.date-chips, .tipo-chips) { flex-wrap: wrap; margin-right: 0; padding-right: 0; overflow: visible; container-type: inline-size; }
+.crow :is(.date-chips, .tipo-chips) .dchip { flex-shrink: 1; min-width: 0; max-width: 100%; white-space: normal; }
+.crow .date-chips .date-input { min-width: 0; font-size: min(1rem, 8.5cqi); }
 .date-input {
   width: auto;
   height: 34px;
@@ -198,7 +202,7 @@
   outline: none;
 }
 .it-name-input::placeholder { color: var(--ink-3); font-weight: 500; }
-.it-name-input:focus { background-color: var(--bg-elev); box-shadow: inset 0 0 0 1.5px var(--accent-strong), 0 0 0 4px var(--accent-soft); }
+.it-name-input:focus { background-color: var(--bg-elev); box-shadow: inset 0 0 0 2px var(--focus-ring, #B94A70), 0 0 0 4px var(--accent-soft); }
 
 .it-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .it-price {
@@ -232,7 +236,7 @@
   background: var(--fill);
   cursor: text;
 }
-.it-money:focus-within { box-shadow: 0 0 0 2px var(--accent-strong); }
+.it-money:focus-within { box-shadow: 0 0 0 2px var(--focus-ring, #B94A70); }
 .it-money input {
   width: 6ch;
   min-width: 3ch;

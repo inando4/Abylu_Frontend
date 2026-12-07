@@ -21,12 +21,26 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
 import { formatCategoria, paraBuscar, siguePaso } from '../../shared/ui/texto';
 import { ProductoService } from '../../core/services';
 import { CrearProductoRequest, ProductoGestion } from '../../shared/models';
+import { catchError, of } from 'rxjs';
 
 /** Importes en soles: como máximo 2 decimales (el resto se perdería al mostrarlos). */
 const dosDecimales: ValidatorFn = (c) =>
   c.value === null || c.value === '' || Math.abs(+c.value * 100 - Math.round(+c.value * 100)) < 1e-6 ? null : { decimales: true };
 const entero: ValidatorFn = (c) =>
   c.value === null || c.value === '' || Number.isInteger(+c.value) ? null : { entero: true };
+
+/** Mismos topes que el formulario de cotización: una escala fuera de ellos no se podría cotizar. */
+export const MAX_CANTIDAD_ESCALA = 10_000;
+export const MAX_UNITARIO_ESCALA = 100_000;
+/** Precio por unidad de la escala (paquete ÷ cantidad): ni más del tope ni menos de un céntimo. */
+const unitarioCotizable: ValidatorFn = (g) => {
+  const c = Number(g.get('cantidad')?.value);
+  const p = Number(g.get('precioTotal')?.value);
+  if (!(c >= 1) || !(p > 0) || g.get('cantidad')?.invalid || g.get('precioTotal')?.invalid) return null;
+  if (p / c > MAX_UNITARIO_ESCALA) return { unitarioAlto: true };
+  if (p / c < 0.01) return { unitarioBajo: true };
+  return null;
+};
 
 /** Grupo visual de la lista: una categoría con sus productos activos. */
 interface GrupoCategoria {
@@ -302,6 +316,9 @@ export class ProductosComponent implements OnInit {
     // Mismo criterio que la búsqueda: sin tildes, mayúsculas ni espacios de más («Canchita Démo»).
     const nombre = paraBuscar(String((c as FormControl<string>).value ?? ''));
     if (!nombre) return null;
+    // El propio nombre, sin tocar, no se marca: si ya había otro igual (creado desde otra pestaña),
+    // se podría editar igual lo demás del producto.
+    if (this.editando && paraBuscar(this.editando.nombre) === nombre) return null;
     const choca = this.productos.some(p => p.id !== this.editando?.id && paraBuscar(p.nombre) === nombre);
     return choca ? { duplicado: true } : null;
   }
@@ -340,9 +357,9 @@ export class ProductosComponent implements OnInit {
 
   private crearGrupoEscala(cantidad: number | null = null, precioTotal: number | null = null): FormGroup {
     return this.fb.group({
-      cantidad: [cantidad, [Validators.required, Validators.min(1), entero]],
+      cantidad: [cantidad, [Validators.required, Validators.min(1), Validators.max(MAX_CANTIDAD_ESCALA), entero]],
       precioTotal: [precioTotal, [Validators.required, Validators.min(0.01), dosDecimales]],
-    });
+    }, { validators: unitarioCotizable });
   }
 
   /** Se pulsó Crear/Guardar con el formulario mal: desde ahí se marcan también las escalas vacías. */
@@ -353,6 +370,12 @@ export class ProductosComponent implements OnInit {
    * recién añadida y aún vacía no se marca solo por pasar de largo (al pulsar «Añadir escala» otra vez).
    */
   verErrorEscala(i: number, campo: 'cantidad' | 'precioTotal'): boolean {
+    const g = this.escalas.at(i);
+    // Precio por unidad fuera de rango: lo causan los dos campos juntos, se marcan ambos.
+    return this.errorCelda(i, campo) || (!!g?.errors && (g.dirty || this.intentoGuardar));
+  }
+
+  private errorCelda(i: number, campo: 'cantidad' | 'precioTotal'): boolean {
     const c = this.escalas.at(i)?.get(campo);
     return !!c && c.invalid && (c.dirty || this.intentoGuardar);
   }
@@ -360,12 +383,21 @@ export class ProductosComponent implements OnInit {
   /** Resumen de lo que está mal en las escalas (vacías, 0, negativas, decimales de más). */
   get errorEscalas(): string | null {
     const filas = this.escalas.controls.map((g, i) => ({ g, i })).filter(({ i }) =>
-      this.verErrorEscala(i, 'cantidad') || this.verErrorEscala(i, 'precioTotal'));
-    if (filas.length === 0) return null;
-    const nums = filas.map(f => f.i + 1).join(', ');
-    const decimales = filas.some(({ g }) => g.get('precioTotal')?.hasError('decimales'));
-    return `Revisa ${filas.length === 1 ? 'la escala' : 'las escalas'} ${nums}: la cantidad va de 1 en adelante, sin decimales, `
-      + `y el precio debe ser mayor a 0${decimales ? ' con como máximo 2 decimales' : ''}.`;
+      this.errorCelda(i, 'cantidad') || this.errorCelda(i, 'precioTotal'));
+    if (filas.length > 0) {
+      const nums = filas.map(f => f.i + 1).join(', ');
+      const decimales = filas.some(({ g }) => g.get('precioTotal')?.hasError('decimales'));
+      return `Revisa ${filas.length === 1 ? 'la escala' : 'las escalas'} ${nums}: la cantidad va de 1 a 10,000, sin decimales, `
+        + `y el precio debe ser mayor a 0${decimales ? ' con como máximo 2 decimales' : ''}.`;
+    }
+    // Precio por unidad fuera de lo que admite el formulario de cotización.
+    const unit = this.escalas.controls.map((g, i) => ({ g, i }))
+      .filter(({ g }) => g.errors && (g.dirty || this.intentoGuardar));
+    if (unit.length === 0) return null;
+    const { g, i } = unit[0];
+    return g.hasError('unitarioAlto')
+      ? `La escala ${i + 1} sale a más de S/ 100,000 por unidad: así no se podría cotizar. Revisa la cantidad o el precio.`
+      : `La escala ${i + 1} sale a menos de S/ 0.01 por unidad. Revisa la cantidad o el precio.`;
   }
 
   /**
@@ -446,6 +478,26 @@ export class ProductosComponent implements OnInit {
     this.errorGuardar = '';
 
     const eraNuevo = !this.editando;
+    // Otra pestaña u otro dispositivo pudo crear ese nombre después de cargar la lista: se
+    // comprueba con la lista al día (si no carga, se guarda igual y responde el servidor).
+    this.productoService.listarGestion().pipe(catchError(() => of(null))).subscribe(lista => {
+      if (lista) {
+        this.productos = lista;
+        const nombre = this.form.get('nombre')!;
+        nombre.updateValueAndValidity();
+        if (nombre.hasError('duplicado')) {
+          this.guardando = false;
+          nombre.markAsTouched();
+          // El aviso «Ya hay un producto con ese nombre» queda junto al campo, que recibe el foco.
+          if (this.browser) setTimeout(() => this.host.querySelector<HTMLElement>('#prod-nombre')?.focus());
+          return;
+        }
+      }
+      this.enviarProducto(llamada, eraNuevo);
+    });
+  }
+
+  private enviarProducto(llamada: ReturnType<ProductoService['crear']>, eraNuevo: boolean): void {
     llamada.subscribe({
       next: (producto) => {
         this.guardando = false;
