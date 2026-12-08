@@ -421,6 +421,10 @@ button.cell:active:not(:disabled), a.cell:active {
   letter-spacing: -0.028em;
 }
 .kv-discount .kv-value { color: var(--success-ink); }
+/* Totales de 7+ cifras (QA 18): en una línea y con letra menor, sin partir «…998.0 / 0». */
+.kv-total .kv-value[data-largo] { white-space: nowrap; overflow-wrap: normal; }
+.kv-total .kv-value[data-largo="l"] { font-size: 1.375rem; }
+.kv-total .kv-value[data-largo="xl"] { font-size: 1.125rem; }
 /* Valor largo (una dirección): debajo de la etiqueta y alineado a la izquierda, fácil de leer. */
 .kv.kv--largo { flex-direction: column; align-items: stretch; gap: 2px; }
 .kv.kv--largo .kv-value { text-align: left; }
@@ -1276,6 +1280,9 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
 .toast-act:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (min-width: 1024px) {
   .toast-stack { left: var(--shell-left); bottom: 24px; }
+  /* En el cotizador el aviso («Quitaste X · Deshacer») se pisaba con «Guardar borrador» de la
+     barra fija: un clic para guardar deshacía el borrado (QA 18). Va por encima de la barra. */
+  :root:has(.compose-bar) .toast-stack { bottom: 124px; }
 }
 
 /* Píldora de estado compacta (listas): punto + texto. */
@@ -1477,9 +1484,3 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 
 /* Los iconos de los botones conservan su tamaño cuando el texto no cabe (letra grande). */
 .btn > svg { flex-shrink: 0; }
-
-/* Reportes: importes de 7+ cifras caben en su tarjeta (ver ReportesComponent.largo). */
-.hcard-val[data-largo="l"] { font-size: 1.125rem; letter-spacing: -0.02em; }
-.hcard-val[data-largo="xl"] { font-size: 0.9375rem; letter-spacing: -0.01em; }
-.hcard-val.hcard-val--xl[data-largo="l"] { font-size: 2rem; }
-.hcard-val.hcard-val--xl[data-largo="xl"] { font-size: 1.625rem; }

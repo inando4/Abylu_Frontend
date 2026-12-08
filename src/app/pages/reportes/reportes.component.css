@@ -363,3 +363,10 @@
   .range-sep { display: none; }
   .seg--presets .seg-btn { padding: 0 4px; }
 }
+
+/* Importes de 7+ cifras caben en su tarjeta (ver largo() en el componente; QA 17-18).
+   Aquí y no en styles.css: el estilo encapsulado de .hcard-val ganaba a la regla global. */
+.hcard-val[data-largo="l"] { font-size: 1.125rem; letter-spacing: -0.02em; }
+.hcard-val[data-largo="xl"] { font-size: 0.9375rem; letter-spacing: -0.01em; }
+.hcard-val.hcard-val--xl[data-largo="l"] { font-size: 2rem; }
+.hcard-val.hcard-val--xl[data-largo="xl"] { font-size: 1.625rem; }

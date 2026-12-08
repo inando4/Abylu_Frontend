@@ -60,7 +60,9 @@
     </div>
 
     <div class="doc-totals">
-      <div><span>Subtotal</span><span class="num">S/ {{ (movilidadEnTabla ? subtotal + movilidad : subtotal) | number:'1.2-2' }}</span></div>
+      <!-- Con la movilidad como fila (igual que el PDF) el subtotal la incluye: se dice, porque el
+           detalle y la confirmación la muestran aparte (QA 18). -->
+      <div><span>{{ movilidadEnTabla ? 'Subtotal con movilidad' : 'Subtotal' }}</span><span class="num">S/ {{ (movilidadEnTabla ? subtotal + movilidad : subtotal) | number:'1.2-2' }}</span></div>
       @if (movilidad > 0 && !movilidadEnTabla) {
         <div><span>Movilidad</span><span class="num">S/ {{ movilidad | number:'1.2-2' }}</span></div>
       }
@@ -260,7 +262,7 @@
             <span class="crow-err" id="err-horas" data-error="#cot-horas">Entre 1 y 24 horas, en números enteros</span>
           } @else if (horasAutomaticas) {
             <span class="crow-hint" id="hint-horas" data-testid="horas-auto">
-              Automático: {{ horasPorDefecto }} h{{ horasPorDefecto === 4 ? ' (algún producto del catálogo va para 50 o más)' : '' }}. Cámbialo con − y +.
+              Automático: {{ horasPorDefecto }} h{{ horasPorDefecto === 4 ? ' (algún producto del catálogo va para 50 o más)' : ' (serán 4 h si algún producto del catálogo va para 50 o más)' }}. Cámbialo con − y +.
             </span>
           }
           </div>
@@ -696,7 +698,7 @@
             <circle cx="8.5" cy="8.5" r="6" stroke="currentColor" stroke-width="2"/>
             <path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           </svg>
-          <input type="text"
+          <input type="text" #buscadorPicker
                  data-testid="picker-search" data-sheet-autofocus
                  [(ngModel)]="pickerSearch"
                  [ngModelOptions]="{ standalone: true }"
@@ -705,7 +707,7 @@
                  autocomplete="off" />
           @if (pickerSearch) {
             <button type="button" class="search-clear"
-                    (click)="pickerSearch = ''"
+                    (click)="pickerSearch = ''; buscadorPicker.focus()"
                     aria-label="Limpiar búsqueda"></button>
           }
         </div>

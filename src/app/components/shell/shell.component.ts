@@ -72,17 +72,29 @@ export class ShellComponent implements OnInit {
     const raiz = document.documentElement;
     const reducido = window.matchMedia('(prefers-reduced-motion: reduce)');
     let ultimoY = window.scrollY;
+    // Solo un desplazamiento que hace la persona la esconde: el salto que provoca quitar una fila
+    // o mover el foco la dejaba fuera de pantalla sin que nadie hubiera bajado (QA 18).
+    let ultimaInteraccion = 0;
+    const marcar = () => { ultimaInteraccion = performance.now(); };
+    const gestos = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
     const alScroll = () => {
       const y = Math.max(0, window.scrollY);
       const dy = y - ultimoY;
       if (Math.abs(dy) < 8) return;
+      const delUsuario = performance.now() - ultimaInteraccion < 800;
       const alFinal = window.innerHeight + y >= raiz.scrollHeight - 24;
-      raiz.classList.toggle('chrome-min', dy > 0 && y > 140 && !alFinal && !reducido.matches);
+      if (dy < 0 || delUsuario || alFinal) {
+        raiz.classList.toggle('chrome-min', dy > 0 && y > 140 && !alFinal && !reducido.matches);
+      }
       ultimoY = y;
     };
-    this.zone.runOutsideAngular(() => window.addEventListener('scroll', alScroll, { passive: true }));
+    this.zone.runOutsideAngular(() => {
+      window.addEventListener('scroll', alScroll, { passive: true });
+      gestos.forEach(g => window.addEventListener(g, marcar, { passive: true, capture: true }));
+    });
     this.destroyRef.onDestroy(() => {
       window.removeEventListener('scroll', alScroll);
+      gestos.forEach(g => window.removeEventListener(g, marcar, { capture: true }));
       raiz.classList.remove('chrome-min');
     });
   }
@@ -108,11 +120,16 @@ export class ShellComponent implements OnInit {
     }
     this.cerrarCuenta();
     // Los datos de prueba empiezan de cero: la cotización a medias del invitado tampoco sigue.
-    if (this.auth.esInvitado()) {
-      try { localStorage.removeItem(`abylu_compositor_${this.auth.usuario() ?? 'anon'}`); } catch { /* sin almacenamiento */ }
-    }
+    // Se borra después de salir: al cerrarse, el cotizador guarda lo último en el dispositivo y
+    // volvía a dejarla para el siguiente visitante (QA 18).
+    const prefijo = this.auth.esInvitado() ? `abylu_compositor_${this.auth.usuario() ?? 'anon'}` : null;
     this.auth.logout();
-    this.router.navigate(['/login']);
+    this.router.navigate(['/login']).finally(() => {
+      if (!prefijo) return;
+      try {
+        Object.keys(localStorage).filter(k => k === prefijo || k.startsWith(prefijo + '_')).forEach(k => localStorage.removeItem(k));
+      } catch { /* sin almacenamiento */ }
+    });
   }
 
   /**

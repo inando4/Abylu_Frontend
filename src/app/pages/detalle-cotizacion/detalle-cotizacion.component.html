@@ -216,7 +216,7 @@
             }
             <div class="cell kv kv-total">
               <span class="kv-label">Total</span>
-              <span class="kv-value"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</span>
+              <span class="kv-value" [attr.data-largo]="largo(c.total)"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</span>
             </div>
           </div>
         </section>

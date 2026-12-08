@@ -1,5 +1,5 @@
 import { vigilarFoco } from '../../shared/ui/foco';
-import { Component, DestroyRef, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, PLATFORM_ID, afterNextRender, inject } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -56,6 +56,8 @@ export class ReportesComponent implements OnInit {
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
   private browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private host = inject(ElementRef).nativeElement as HTMLElement;
+  private injector = inject(Injector);
 
   /** Desktop: hay sitio para mostrar el detalle de cada tarjeta sin desplegarla. */
   esDesktop = false;
@@ -158,8 +160,10 @@ export class ReportesComponent implements OnInit {
     this[campo] = (event.target as HTMLInputElement).value;
     this.presetActivo = 'custom';
 
-    // Un rango invertido daría 400; se espera a que el usuario termine.
-    if (this.desde && this.hasta && this.desde <= this.hasta) {
+    // Un rango invertido daría 400; se espera a que el usuario termine. Al teclear el año, el
+    // campo pasa por 0002, 0020, 0202…: no se consulta hasta que el año está completo (QA 18).
+    const anioCompleto = (f: string) => /^[1-9]\d{3}-/.test(f) && +f.slice(0, 4) >= 1900;
+    if (this.desde && this.hasta && this.desde <= this.hasta && anioCompleto(this.desde) && anioCompleto(this.hasta)) {
       this.cargar();
     }
   }
@@ -191,6 +195,7 @@ export class ReportesComponent implements OnInit {
           }
           this.construirBarras(data);
           this.cargando = false;
+          this.mostrarUltimosMeses();
         },
         error: (e) => {
           this.error = `No se pudieron cargar los reportes. ${siguePaso(e)}`;
@@ -329,6 +334,27 @@ export class ReportesComponent implements OnInit {
 
   seleccionarBarra(barra: Barra): void {
     this.barraSeleccionada = this.barraSeleccionada?.clave === barra.clave ? null : barra;
+  }
+
+  /**
+   * Con muchos meses el gráfico tiene scroll y se abría en el primero: en un rango largo se veía
+   * vacío con lo vendido fuera, a la derecha (QA 18). Se abre mostrando el último mes con ventas
+   * (o el mes en curso, o el final).
+   */
+  private mostrarUltimosMeses(): void {
+    if (!this.browser || !this.minAnchoGrafico) return;
+    afterNextRender(() => {
+      const w = this.host.querySelector<HTMLElement>('[data-testid="chart-ingresos"]');
+      const n = this.barras.length;
+      if (!w || n === 0 || w.scrollWidth <= w.clientWidth) return;
+      let i = -1;
+      this.barras.forEach((b, k) => { if (b.ingreso > 0) i = k; });
+      if (i < 0) i = this.barras.findIndex(b => b.tipo === 'actual');
+      if (i < 0) i = n - 1;
+      const porBarra = w.scrollWidth / n;
+      // La barra elegida queda a la vista con un par de meses de contexto a su derecha.
+      w.scrollLeft = Math.max(0, Math.min(w.scrollWidth, (i + 3) * porBarra) - w.clientWidth);
+    }, { injector: this.injector });
   }
 
   /** Ancho mínimo en px para que con muchos meses el gráfico haga scroll en vez de aplastarse. */

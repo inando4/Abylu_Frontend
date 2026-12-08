@@ -273,6 +273,13 @@ export class DetalleCotizacionComponent implements OnInit {
   tel(t: string): string { return telefonoLegible(t); }
   larga(iso: string): string { return fechaLarga(iso, 'auto'); }
   rel(iso: string): string { return relativo(iso); }
+
+  /** Importes de 7+ cifras: letra menor para que el total quepa en una línea (QA 18). */
+  largo(v: number | null | undefined): 'l' | 'xl' | null {
+    if (v == null) return null;
+    const d = Math.round(Math.abs(v)).toString().length;
+    return d >= 9 ? 'xl' : d >= 7 ? 'l' : null;
+  }
 }
 
 /** Solo dígitos: «1e3» o «2e0» serían 1000 y 2 para Number(), y abrirían otra cotización. */
