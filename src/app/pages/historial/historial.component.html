@@ -136,7 +136,7 @@
       </div>
       <div class="week-days">
         @for (d of semana; track d.iso) {
-          <button type="button" class="wd"
+          <button type="button" class="wd" [attr.data-iso]="d.iso"
                   [class.is-today]="d.esHoy"
                   [class.is-sel]="diaSeleccionado === d.iso"
                   [class.has-ev]="d.cantidad > 0"
@@ -227,7 +227,7 @@
       @if (diaSeleccionado) {
         <div class="day-filter">
           <span>Eventos del <strong>{{ etiquetaDiaSel }}</strong>@if (fueraDelDia > 0) { · <span data-testid="fuera-del-dia">{{ fueraDelDia }} más en otros días</span>}</span>
-          <button type="button" class="sec-link" (click)="elegirDia(diaSeleccionado)">{{ fueraDelDia > 0 ? 'Ver todas' : 'Ver todo' }}</button>
+          <button type="button" class="sec-link" (click)="verTodoDelDia()">{{ fueraDelDia > 0 ? 'Ver todas' : 'Ver todo' }}</button>
         </div>
       }
 

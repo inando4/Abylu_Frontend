@@ -39,22 +39,28 @@
       <label class="range-pill" [class.is-custom]="presetActivo === 'custom'">
         <span class="range-lbl">Desde</span>
         <input class="range-input" type="date" data-testid="rango-desde"
-               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'desde' ? true : null"
-               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaVacia === 'desde' ? 'err-rango-vacio' : null"
+               min="1900-01-01" max="2100-12-31"
+               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'desde' || fechaFuera === 'desde' ? true : null"
+               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaFuera === 'desde' ? 'err-rango-fuera' : fechaVacia === 'desde' ? 'err-rango-vacio' : null"
                [value]="desde" (change)="onFechaCambiada('desde', $event)" />
       </label>
       <span class="range-sep" aria-hidden="true">→</span>
       <label class="range-pill" [class.is-custom]="presetActivo === 'custom'">
         <span class="range-lbl">Hasta</span>
         <input class="range-input" type="date" data-testid="rango-hasta"
-               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'hasta' ? true : null"
-               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaVacia === 'hasta' ? 'err-rango-vacio' : null"
+               min="1900-01-01" max="2100-12-31"
+               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'hasta' || fechaFuera === 'hasta' ? true : null"
+               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaFuera === 'hasta' ? 'err-rango-fuera' : fechaVacia === 'hasta' ? 'err-rango-vacio' : null"
                [value]="hasta" (change)="onFechaCambiada('hasta', $event)" />
       </label>
     </div>
     @if (rangoInvertido) {
       <p class="field-err rango-err" role="alert" id="err-rango" data-testid="rango-invertido">
         «Desde» es posterior a «Hasta»: cambia una de las dos fechas. Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
+      </p>
+    } @else if (fechaFuera) {
+      <p class="field-err rango-err" role="alert" id="err-rango-fuera" data-testid="rango-fuera">
+        La fecha «{{ fechaFuera === 'desde' ? 'Desde' : 'Hasta' }}» debe estar entre 1900 y 2100. Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
       </p>
     } @else if (fechaVacia) {
       <p class="field-err rango-err" role="alert" id="err-rango-vacio" data-testid="rango-incompleto">

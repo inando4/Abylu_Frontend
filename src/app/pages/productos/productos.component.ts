@@ -559,7 +559,13 @@ export class ProductosComponent implements OnInit {
         this.guardando = false;
         this.sheetOpen = false;
         this.busqueda = '';
-        this.toast.mostrar(eraNuevo ? `«${producto.nombre}» agregado al catálogo` : 'Cambios guardados');
+        // Se desactivó en otra pestaña o dispositivo mientras se editaba aquí: el cambio se guarda,
+        // pero el producto pasa a Desactivados; sin aviso parecía desaparecer (QA 23).
+        if (!eraNuevo && producto.activo === false && this.editando?.activo) {
+          this.toast.mostrar(`Cambios guardados. «${producto.nombre}» ya estaba desactivado (se cambió en otra pestaña o dispositivo): sigue en Desactivados.`, 'info', 7000);
+        } else {
+          this.toast.mostrar(eraNuevo ? `«${producto.nombre}» agregado al catálogo` : 'Cambios guardados');
+        }
         this.cargar(() => this.mostrarProducto(producto.id));
       },
       error: (err) => {

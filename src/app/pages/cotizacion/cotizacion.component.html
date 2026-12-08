@@ -406,8 +406,8 @@
                 @if (origenPrecio(item); as origen) {
                   <p class="it-origen" [class.is-manual]="origen.manual" [class.is-aviso]="origen.aviso">
                     {{ origen.texto }}
-                    @if (origen.manual) {
-                      <button type="button" class="it-origen-btn" (click)="usarPrecioEscala(i, $event)">Usar escala</button>
+                    @if (origen.manual || origen.boton) {
+                      <button type="button" class="it-origen-btn" (click)="usarPrecioEscala(i, $event)">{{ origen.boton ?? 'Usar escala' }}</button>
                     }
                   </p>
                 }
@@ -611,9 +611,9 @@
                 data-testid="guardar-borrador"
                 [attr.aria-label]="modoEdicion ? 'Guardar cambios sin descargar' : 'Guardar borrador'"
                 [title]="modoEdicion ? 'Guardar cambios (sin descargar PDF)' : 'Guardar borrador (sin descargar PDF)'"
-                [attr.aria-disabled]="cargando || guardandoBorrador || null"
+                [attr.aria-disabled]="cargando || guardandoBorrador || comprobandoPrecios || null"
                 (click)="guardarBorrador()">
-          @if (guardandoBorrador) {
+          @if (guardandoBorrador || comprobandoPara === 'borrador') {
             <span class="spinner"></span>
           } @else {
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -643,9 +643,11 @@
         </div>
 
         <button type="button" class="btn btn-primary bar-cta" data-testid="generar-pdf"
-                [attr.aria-disabled]="cargando || guardandoBorrador || null" (click)="generarPdf()">
+                [attr.aria-disabled]="cargando || guardandoBorrador || comprobandoPrecios || null" (click)="generarPdf()">
           @if (cargandoEdicion) {
             <span class="spinner"></span> Cargando…
+          } @else if (comprobandoPara === 'pdf') {
+            <span class="spinner"></span> Comprobando…
           } @else if (cargando) {
             <span class="spinner"></span> Generando…
           } @else {

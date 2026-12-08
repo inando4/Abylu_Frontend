@@ -41,6 +41,8 @@ interface DiaSemana {
 }
 
 const TAM_PAGINA = 100;
+/** Cotización abierta en el panel de escritorio (sobrevive a ir a editar y volver). */
+const CLAVE_SEL = 'abylu.agenda.sel';
 const CLAVE_ESTADO = 'abylu.agenda';
 /** Cómo se nombra lo que deja ver cada filtro (singular, plural). */
 const PALABRAS_FILTRO: Record<Filtro, [string, string]> = {
@@ -172,7 +174,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
       const previo = this.leerScroll();
       this.scrollPendiente = previo?.y ?? null;
       this.panelPendiente = previo?.panel ?? null;
-      this.selPendiente = previo?.sel ?? null;
+      // Al volver de editar o crear (no solo del detalle), el panel sigue en la que se tenía
+      // abierta: antes saltaba a la primera de la lista (QA 23).
+      this.selPendiente = previo?.sel ?? this.selRecordada();
       // Se abrió una de «Pasados»: al volver, la sección sigue desplegada (con ella a la vista).
       if (previo?.pasados) this.pasadosAbiertos = true;
     }
@@ -647,9 +651,15 @@ export class HistorialComponent implements OnInit, OnDestroy {
     else { this.seleccionadaId = null; this.preview = null; }
   }
 
+  private selRecordada(): number | null {
+    if (!this.browser) return null;
+    try { const n = Number(sessionStorage.getItem(CLAVE_SEL)); return n > 0 ? n : null; } catch { return null; }
+  }
+
   seleccionar(id: number): void {
     if (this.seleccionadaId === id && this.preview?.id === id) return;
     this.seleccionadaId = id;
+    if (this.browser) { try { sessionStorage.setItem(CLAVE_SEL, String(id)); } catch { /* sin almacenamiento */ } }
     this.cargandoPreview = true;
     this.errorPreview = '';
     this.previewSub?.unsubscribe();
@@ -870,6 +880,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
     } catch { return; }
     const c = this.cotizaciones.find(x => x.id === id);
     if (!c) return;
+    // Y en escritorio queda abierta en el panel.
+    this.selPendiente = id;
     let cambio = false;
     if (this.filtro !== 'TODAS' && c.estado !== this.filtro) { this.filtro = 'TODAS'; cambio = true; }
     if (this.telefonoBusqueda && !this.coincidentes.some(x => x.id === id)) {
@@ -877,6 +889,14 @@ export class HistorialComponent implements OnInit, OnDestroy {
     }
     if (this.diaSeleccionado && !(c.fechaEvento || '').startsWith(this.diaSeleccionado)) { this.diaSeleccionado = null; cambio = true; }
     if (cambio) this.guardarEstado();
+  }
+
+  /** «Ver todo» quita el día elegido y desaparece: el foco vuelve a ese día de la tira (QA 23). */
+  verTodoDelDia(): void {
+    const iso = this.diaSeleccionado;
+    if (!iso) return;
+    this.elegirDia(iso);
+    rescatarFoco(`.week-days .wd[data-iso="${iso}"]`, '#week-title');
   }
 
   verTodas(): void {

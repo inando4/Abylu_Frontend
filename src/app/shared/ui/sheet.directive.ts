@@ -141,7 +141,7 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     // Devuelve el foco al control que abrió el sheet si el foco quedó huérfano o dentro de él.
     const activo = document.activeElement;
     const huerfano = !activo || activo === document.body || !activo.isConnected || this.el.contains(activo);
-    if (huerfano && !(this.disparador?.isConnected && !(this.disparador as HTMLButtonElement).disabled)) {
+    if (huerfano && this.disparador?.isConnected && (this.disparador as HTMLButtonElement).disabled) {
       // El foco caía a <body> sin anillo visible y el siguiente Tab salía de la página (QA 22).
       rescatarFoco(...this.sheetFocoAlternativo, '#contenido h1', 'main h1');
     }

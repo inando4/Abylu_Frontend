@@ -259,4 +259,6 @@
 @media (prefers-reduced-motion: reduce) {
   .tabbar, .edge-fade, .cta-disc, .tab { transition-property: opacity, visibility, color, background-color; }
   .tab:active, .tab-cta:active .cta-disc, .sb-new:active { transform: none; }
+  /* Al entrar a Cotizar ya no se desliza hacia abajo: solo se desvanece (QA 23). */
+  .tabbar.is-away { transform: none; transition: opacity 200ms ease, visibility 0s 200ms; }
 }

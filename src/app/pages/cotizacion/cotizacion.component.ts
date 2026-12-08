@@ -1101,7 +1101,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   }
 
   /** De dónde sale el precio de un ítem del catálogo, para mostrarlo bajo la cantidad. */
-  origenPrecio(item: AbstractControl): { texto: string; manual: boolean; aviso?: boolean } | null {
+  origenPrecio(item: AbstractControl): { texto: string; manual: boolean; aviso?: boolean; boton?: string } | null {
     const productoId = item.get('productoId')?.value;
     if (productoId == null || item.get('esIlimitado')?.value || item.get('esPersonalizado')?.value) return null;
     // Con la cantidad inválida manda su error: una pista de precio lo contradiría.
@@ -1111,7 +1111,17 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (!escala) return null;
     if (item.get('precioManual')?.value) {
       const cobro = item.get('cobroEscala')?.value;
-      if (cobro) return { texto: `Se cobra el precio de ${cobro}`, manual: true };
+      // Dice qué se cobra y qué hace el botón: «Se cobra el precio de 100 · Usar escala» no decía
+      // cuánto ni que era un ahorro elegido (QA 23).
+      if (cobro) {
+        const soles = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const total = +item.get('subtotalItem')?.value || 0;
+        return {
+          texto: `Cobras el precio de ${cobro} (S/\u00a0${soles(total)}), más barato que por ${cantidad}.`,
+          manual: false,
+          boton: `Cobrar por ${cantidad}: S/\u00a0${soles(this.totalPorEscala(escala, cantidad))}`,
+        };
+      }
       return { texto: this.precioDeCotizacion.has(item) ? 'Precio con el que se cotizó' : 'Precio puesto a mano', manual: true };
     }
     if (escala.cantidad === cantidad) return { texto: `Escala de ${escala.cantidad}`, manual: false };
@@ -1213,6 +1223,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.error = '';
     this.cerradaEnOtraParte = false;
     // La confirmación muestra el total: antes se comprueba que el catálogo no cambió.
+    this.comprobandoPara = 'pdf';
     this.comprobarPrecios(() => {
       this.confirmAccion = 'pdf';
       this.confirmOpen = true;
@@ -1221,6 +1232,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   /** Se están releyendo los precios del catálogo antes de guardar. */
   comprobandoPrecios = false;
+  /** Qué botón pidió la comprobación: ese muestra el spinner desde el primer toque (QA 23). */
+  comprobandoPara: 'borrador' | 'pdf' | null = null;
 
   /**
    * Antes de guardar se releen los precios del catálogo: si alguien los cambió (otra pestaña,
@@ -1235,11 +1248,14 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       return v.productoId != null && !v.esPersonalizado;
     };
     const delCatalogo = (g: AbstractControl) => enCatalogo(g) && !g.getRawValue().precioManual;
-    if (!this.items.controls.some(enCatalogo)) { seguir(); return; }
+    if (!this.items.controls.some(enCatalogo)) { this.comprobandoPara = null; seguir(); return; }
     this.comprobandoPrecios = true;
+    // Con red lenta esto tarda: sin aviso, el botón parecía no responder.
+    this.anunciar('Comprobando los precios del catálogo…');
     forkJoin([this.productoService.listarActivos(), this.productoService.listarEscalas()]).subscribe({
       next: ([productos, escalas]) => {
         this.comprobandoPrecios = false;
+        this.comprobandoPara = null;
         const totalAntes = this.total;
         const cambiados: string[] = [];
         this.productos = productos;
@@ -1271,7 +1287,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         if (!this.validarFormulario()) return;
         seguir();
       },
-      error: () => { this.comprobandoPrecios = false; seguir(); },
+      error: () => { this.comprobandoPrecios = false; this.comprobandoPara = null; seguir(); },
     });
   }
 
@@ -1453,6 +1469,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
     this.error = '';
     this.cerradaEnOtraParte = false;
+    this.comprobandoPara = 'borrador';
     this.comprobarPrecios(() => this.ejecutarGuardarBorrador());
   }
 
@@ -1463,6 +1480,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
    */
   private ejecutarGuardarBorrador(): void {
     this.guardandoBorrador = true;
+    this.anunciar('Guardando…');
 
     const formValue = this.cotizacionForm.value as CotizacionFormValue;
     const request = this.crearCotizacionRequest(formValue);
@@ -1736,7 +1754,24 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     // vacíos, no recién al guardar (QA 21).
     const sinPrecio = this.items.controls.filter(it => this.faltaPrecio(it)).length;
     if (sinPrecio) f.push(sinPrecio === 1 ? 'precio' : 'precios');
+    // Un producto a medida sin descripción también falta: la barra decía solo «Falta: precio»
+    // mientras la fila pedía descripción y precio (QA 23).
+    const sinDescripcion = this.items.controls.filter(it => this.faltaDescripcion(it)).length;
+    if (sinDescripcion) f.push(sinDescripcion === 1 ? 'descripción' : 'descripciones');
     return f;
+  }
+
+  private faltaDescripcion(it: AbstractControl): boolean {
+    return !!it.get('esPersonalizado')?.value && !!it.get('descripcionManual')?.hasError('required');
+  }
+
+  /** La fila solo tiene vacíos (precio o descripción): cuenta como «falta», no como «en rojo». */
+  private soloFalta(it: AbstractControl): boolean {
+    const precio = this.faltaPrecio(it);
+    const descripcion = this.faltaDescripcion(it);
+    if ((!precio && !descripcion) || it.errors) return false;
+    return Object.entries((it as FormGroup).controls).every(([k, c]) => c.valid
+      || (k === 'precioUnitarioManual' && precio) || (k === 'descripcionManual' && descripcion));
   }
 
   /** Fila con la cantidad bien y el precio aún sin poner (lo cuenta `faltantes`, no «en rojo»). */
@@ -1754,7 +1789,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       if (c.invalid && !c.hasError('required')) n++;
     }
     if (f.hasError('descuentoMayor') && !f.get('descuento')!.invalid) n++;
-    n += this.items.controls.filter(it => it.invalid && !this.faltaPrecio(it)).length;
+    n += this.items.controls.filter(it => it.invalid && !this.soloFalta(it)).length;
     return n;
   }
 
@@ -1769,7 +1804,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     let rojos = ['clienteTelefono', 'lugarEvento', 'fechaEvento', 'horasServicio', 'movilidad', 'descuento', 'notas']
       .map(n => g.get(n)!).filter(c => c.invalid && !c.hasError('required') && visto(c)).length;
     if (g.hasError('descuentoMayor') && !g.get('descuento')!.invalid && visto(g.get('descuento')!)) rojos++;
-    rojos += this.items.controls.filter(it => it.invalid && visto(it) && !this.faltaPrecio(it)).length;
+    rojos += this.items.controls.filter(it => it.invalid && visto(it) && !this.soloFalta(it)).length;
     if (f.length === 0 && rojos === 0) return null;
     if (rojos === 0) return f.length <= 2 ? `Falta: ${f.join(' y ')}` : `Faltan ${f.length} datos`;
     if (f.length === 0) return rojos === 1 ? 'Corrige 1 dato en rojo' : `Corrige ${rojos} datos en rojo`;
@@ -2070,7 +2105,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   larga(iso: string): string { const f = fechaLarga(iso); return f.charAt(0).toUpperCase() + f.slice(1); }
 
   nombreItem(item: AbstractControl): string {
-    if (item.get('esPersonalizado')?.value) return item.get('descripcionManual')?.value || 'Producto personalizado';
+    // Solo espacios: la vista previa mostraba la fila sin nombre (QA 23).
+    if (item.get('esPersonalizado')?.value) return String(item.get('descripcionManual')?.value ?? '').trim() || 'Producto personalizado';
     return item.get('nombreProducto')?.value || 'Producto';
   }
 

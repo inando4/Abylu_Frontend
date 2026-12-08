@@ -140,6 +140,8 @@ export class ReportesComponent implements OnInit {
   aplicarPreset(preset: PresetPeriodo, delUsuario = true): void {
     this.anunciarAlCargar = delUsuario;
     this.presetActivo = preset;
+    clearTimeout(this.fueraTimer);
+    this.fechaFuera = null;
     const hoy = new Date();
 
     if (preset === 'todo') {
@@ -161,9 +163,22 @@ export class ReportesComponent implements OnInit {
   }
 
   /** Editar una fecha a mano deja de ser un preset: ningún chip queda activo. */
+  /** Fecha con un año fuera de 1900–2100: con 9999 el servidor fallaba y 0001 se ignoraba sin aviso (QA 23). */
+  fechaFuera: 'desde' | 'hasta' | null = null;
+  private fueraTimer?: ReturnType<typeof setTimeout>;
+
   onFechaCambiada(campo: 'desde' | 'hasta', event: Event): void {
     this[campo] = (event.target as HTMLInputElement).value;
     this.presetActivo = 'custom';
+    clearTimeout(this.fueraTimer);
+    this.fechaFuera = null;
+    const enRango = (f: string) => /^\d{4}-/.test(f) && +f.slice(0, 4) >= 1900 && +f.slice(0, 4) <= 2100;
+    const fuera = this.desde && !enRango(this.desde) ? 'desde' : this.hasta && !enRango(this.hasta) ? 'hasta' : null;
+    if (fuera) {
+      // Al teclear el año el campo pasa por 0002, 0020…: el aviso espera a que se deje de escribir.
+      this.fueraTimer = setTimeout(() => this.fechaFuera = fuera, 900);
+      return;
+    }
 
     // Un rango invertido daría 400; se espera a que el usuario termine. Al teclear el año, el
     // campo pasa por 0002, 0020, 0202…: no se consulta hasta que el año está completo (QA 18).
