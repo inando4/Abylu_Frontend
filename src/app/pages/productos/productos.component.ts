@@ -179,11 +179,35 @@ export class ProductosComponent implements OnInit {
       }
     });
 
+    this.cargarCategorias();
+  }
+
+  /**
+   * Sin categorías el formulario no puede crear: si fallan solas (el catálogo sí cargó), el
+   * selector quedaba vacío y «Crear» pedía «Elige una categoría» sin salida (QA 28). Se avisa en
+   * el propio campo con «Reintentar».
+   */
+  errorCategorias = false;
+  cargandoCategorias = false;
+  cargarCategorias(): void {
+    this.cargandoCategorias = true;
     this.productoService.listarCategorias().subscribe({
-      next: (data) => this.categorias = data,
-      // Sin categorías el formulario no puede crear; el aviso de carga ya cubre el fallo de red.
-      error: () => { /* se reintenta con «Reintentar» o al volver a la pantalla */ },
+      next: (data) => {
+        this.categorias = data; this.errorCategorias = false; this.cargandoCategorias = false;
+        // Formulario nuevo abierto sin categorías: toma la de por defecto.
+        const c = this.form?.get('categoria');
+        if (this.sheetOpen && !this.editando && c && !c.value) {
+          c.setValue(this.categorias.find(x => x !== 'ilimitado') ?? this.categorias[0] ?? '');
+        }
+      },
+      error: () => { this.errorCategorias = true; this.cargandoCategorias = false; },
     });
+  }
+
+  /** Las del ámbito y, si no está entre ellas (o no cargaron), la del producto que se edita. */
+  get opcionesCategoria(): string[] {
+    const actual = this.form.get('categoria')?.value as string;
+    return actual && !this.categorias.includes(actual) ? [actual, ...this.categorias] : this.categorias;
   }
 
   // ══════════ Derivados para la vista ══════════
@@ -285,6 +309,7 @@ export class ProductosComponent implements OnInit {
   private valorInicial = '';
 
   abrirNuevo(): void {
+    if (this.errorCategorias && !this.cargandoCategorias) this.cargarCategorias();
     this.editando = null;
     this.errorGuardar = '';
     this.escalas.clear();
@@ -306,6 +331,7 @@ export class ProductosComponent implements OnInit {
   }
 
   abrirEditar(producto: ProductoGestion): void {
+    if (this.errorCategorias && !this.cargandoCategorias) this.cargarCategorias();
     this.editando = producto;
     this.errorGuardar = '';
     this.escalas.clear();
@@ -351,12 +377,15 @@ export class ProductosComponent implements OnInit {
 
   get errorCategoria(): string | null {
     const c = this.form.get('categoria')!;
+    if (c.invalid && c.touched && this.errorCategorias && this.categorias.length === 0) {
+      return 'No se pudieron cargar las categorías: pulsa «Reintentar».';
+    }
     return c.invalid && c.touched ? 'Elige una categoría.' : null;
   }
 
   /** Con datos escritos, cerrar (Cancelar, Atrás, Esc o el gesto) pregunta antes de descartar. */
   async cerrarSheet(): Promise<void> {
-    if (this.guardando) return;
+    if (this.guardando || this.confirmando) return;
     if (this.form.dirty && JSON.stringify(this.form.getRawValue()) !== this.valorInicial) {
       const descartar = await this.confirm.pedir({
         titulo: '¿Descartar los cambios?',
@@ -499,8 +528,11 @@ export class ProductosComponent implements OnInit {
     }
   }
 
+  /** Esperando «Revisa los precios por cantidad»: aún no se guarda nada (no se muestra «Guardando…», QA 28). */
+  private confirmando = false;
+
   guardar(): void {
-    if (this.guardando) return;
+    if (this.guardando || this.confirmando) return;
     if (this.form.invalid) {
       this.intentoGuardar = true;
       this.form.markAllAsTouched();
@@ -516,7 +548,7 @@ export class ProductosComponent implements OnInit {
     // pregunta antes de guardar, ya que la nota del formulario pasaba desapercibida.
     const aviso = this.avisoEscalas;
     if (aviso) {
-      this.guardando = true;
+      this.confirmando = true;
       this.confirm.pedir({
         titulo: 'Revisa los precios por cantidad',
         texto: aviso.replace(/^Ojo: /, '').replace(/ Revisa si el precio es correcto\.$/, '') + ' ¿Guardar así?',
@@ -524,7 +556,7 @@ export class ProductosComponent implements OnInit {
         cancelar: 'Revisar',
         tono: 'aviso',
       }).then(ok => {
-        this.guardando = false;
+        this.confirmando = false;
         if (ok) { this.enviarGuardado(); return; }
         if (this.browser) setTimeout(() => this.host.querySelector<HTMLElement>(`[aria-label="Precio total de la escala ${this.escalaMasBarataIdx + 1}"]`)?.focus());
       });

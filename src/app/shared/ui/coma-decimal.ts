@@ -24,6 +24,15 @@ export function instalarComaDecimal(): void {
     if (!esNumero(e.target) || !e.data || !e.data.includes(',') || e.inputType === 'insertFromPaste') return;
     e.preventDefault();
     const campo = e.target;
+    // «1,000,000»: una segunda coma tras 3 cifras dice que la primera era de miles. Se quita su
+    // punto y, desde ahí, las comas de miles se ignoran. Antes quedaba «1.000000» → S/ 1 (QA 28).
+    if (campo.dataset['miles']) return;
+    if (campo.dataset['comaTecleada'] && /^-?\d+\.\d{3}$/.test(campo.value)) {
+      campo.dataset['miles'] = '1';
+      campo.value = campo.value.replace('.', '');
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
     // «50,5» es decimal, pero «1,500» (como la app escribe los miles) no se sabe hasta terminar.
     // Se pone punto y, al salir del campo, si quedaron grupos de 3 cifras, eran miles. En los
     // campos de enteros «10,5» queda como 10.5 y su validación lo marca (no se vuelve 105).
@@ -34,11 +43,21 @@ export function instalarComaDecimal(): void {
   // En captura y con «blur»: corre antes que los manejadores del propio campo al salir.
   document.addEventListener('blur', (e: FocusEvent) => {
     const campo = e.target;
-    if (!esNumero(campo) || !campo.dataset['comaTecleada']) return;
+    if (!esNumero(campo)) return;
+    delete campo.dataset['miles'];
+    if (!campo.dataset['comaTecleada']) return;
     delete campo.dataset['comaTecleada'];
     if (!/^-?\d{1,3}(\.\d{3})+$/.test(campo.value)) return;
     campo.value = campo.value.replace(/\./g, '');
     campo.dispatchEvent(new Event('input', { bubbles: true }));
+  }, true);
+
+  // Campo vaciado sin salir de él: lo que se escriba ahora es otro número («50,5» vuelve a ser decimal).
+  document.addEventListener('input', (e: Event) => {
+    if (esNumero(e.target) && e.target.value === '' && !e.target.validity.badInput) {
+      delete e.target.dataset['miles'];
+      delete e.target.dataset['comaTecleada'];
+    }
   }, true);
 
   document.addEventListener('paste', (e: ClipboardEvent) => {

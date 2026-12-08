@@ -27,18 +27,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
     : req;
 
-  // Una lectura que nunca responde (servidor colgado) dejaba «Cargando…» para siempre: a los
-  // 20 s se da por fallida como sin conexión, y cada pantalla ofrece su «Reintentar». Solo en
-  // lecturas: un guardado lento sí puede estar ocurriendo, y el PDF tarda lo suyo.
-  const conTope = req.method === 'GET' && !/\/(pdf|docx)(\?|$)/.test(req.url);
-  const respuesta$ = conTope
-    ? next(request).pipe(
-        timeout(20_000),
-        catchError(e => throwError(() => e instanceof TimeoutError
-          ? new HttpErrorResponse({ status: 0, statusText: 'Timeout', url: req.urlWithParams })
-          : e)),
-      )
-    : next(request);
+  // Una petición que nunca responde (servidor colgado) dejaba «Cargando…», «Entrando…» o
+  // «Guardando…» para siempre (QA 28: en un envío no se podía ni cancelar). Se da por fallida como
+  // sin conexión y cada pantalla ofrece su «Reintentar». Las lecturas a los 20 s; un guardado
+  // lento sí puede estar ocurriendo (o el servidor despertando: el primer envío tras un rato
+  // tarda), así que espera un minuto, y el PDF (hasta medio minuto) dos.
+  const esDocumento = /\/(pdf|docx)(\?|$)/.test(req.url);
+  const tope = esDocumento ? 120_000 : req.method === 'GET' ? 20_000 : 60_000;
+  const respuesta$ = next(request).pipe(
+    timeout(tope),
+    catchError(e => throwError(() => e instanceof TimeoutError
+      ? new HttpErrorResponse({ status: 0, statusText: 'Timeout', url: req.urlWithParams })
+      : e)),
+  );
 
   return respuesta$.pipe(
     catchError((error: HttpErrorResponse) => {

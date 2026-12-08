@@ -189,7 +189,8 @@ button, [role="tab"], .cell {
 }
 /* Dentro de un grupo (overflow: hidden) el anillo va por dentro para no recortarse. */
 .group :focus-visible,
-.sheet :focus-visible { outline-offset: -2px; }
+.sheet :focus-visible,
+.pend-card :focus-visible { outline-offset: -2px; }
 .group .btn:focus-visible, .sheet .btn:focus-visible { outline-offset: 2px; }
 
 input:focus, select:focus, textarea:focus { box-shadow: none; outline: none; }
@@ -1155,6 +1156,9 @@ h1.empty-title { margin: 0; }
   cursor: pointer;
   transition: background-color 120ms ease, transform var(--spring-snappy-dur) var(--spring);
 }
+/* 34 px de alto a la vista, 44 px al dedo (QA 28). */
+.stepper button { position: relative; }
+.stepper button::before { content: ""; position: absolute; inset: -5px 0; }
 .stepper button:active:not(:disabled, [aria-disabled="true"]) { background: var(--fill-2); transform: scale(0.9); transition-duration: 0ms, 90ms; }
 .stepper button:is(:disabled, [aria-disabled="true"]) { color: var(--ink-4); cursor: default; }
 .stepper input {
@@ -1177,6 +1181,10 @@ h1.empty-title { margin: 0; }
 .stepper input::-webkit-inner-spin-button,
 .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .stepper:focus-within { box-shadow: 0 0 0 2px var(--focus-ring, #B94A70); }
+/* El anillo del grupo es del número; con el foco en − o + manda el anillo del propio botón, y el
+   número enfocado se subraya: se distingue dónde está el foco (QA 28). */
+.stepper:has(button:focus-visible) { box-shadow: none; }
+.stepper input:focus-visible { text-decoration: underline 2px var(--focus-ring, #B94A70); text-underline-offset: 4px; }
 .stepper .unit { margin-right: 2px; font-size: 0.875rem; color: var(--ink-2); }
 
 /* ═══════════ Fila con acciones al deslizar (ver SwipeRowDirective) ═══════════ */

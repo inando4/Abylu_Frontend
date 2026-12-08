@@ -102,10 +102,11 @@
    grande no se pisan). */
 .hcard-t { flex: 1 1 auto; min-width: 0; font-size: 0.875rem; font-weight: 600; letter-spacing: -0.006em; color: var(--ink); }
 .hcard-when { font-size: 0.8125rem; color: var(--ink-2); white-space: nowrap; }
-.hcard-chev { position: absolute; top: 18px; right: 14px; color: var(--ink-4); transition: transform var(--spring-dur) var(--spring); }
+.hcard-chev { position: absolute; top: 18px; right: 14px; color: var(--ink-4); transform: rotate(90deg); transition: transform var(--spring-dur) var(--spring); }
 .hcard-btn .hcard-head { align-items: flex-start; padding-right: 14px; }
 .hcard-btn .hcard-t { line-height: 1.25; padding-top: 3px; }
-.hcard.is-open .hcard-chev { transform: rotate(90deg); }
+/* Se despliegan en su sitio: ⌄ cerrada, ⌃ abierta (› parecía ir a otra pantalla, QA 28). */
+.hcard.is-open .hcard-chev { transform: rotate(-90deg); }
 .hcard-val {
   font-size: min(1.625rem, calc(165cqi / var(--cifras, 6)));
   font-weight: 700;
@@ -200,7 +201,8 @@
 @media (hover: hover) and (pointer: fine) {
   .bar:hover { fill: var(--accent-press); }
 }
-.bar-actual { fill: var(--accent-strong); }
+/* El mes en curso no se distingue solo por el tono: lleva borde (daltonismo, QA 28). */
+.bar-actual { fill: var(--accent-strong); stroke: var(--ink); stroke-width: 1.5px; }
 /* «Por venir» no se distingue solo por el color: lleva borde punteado (igual en la leyenda). */
 .bar-futuro { fill: var(--peach); stroke: var(--coral-ink); stroke-width: 1.2; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
 .bar.sel { fill: var(--accent-ink); }
@@ -221,7 +223,7 @@
 .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 .sw-pasado { background: var(--accent); }
-.sw-actual { background: var(--accent-strong); }
+.sw-actual { background: var(--accent-strong); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .sw-futuro { background: var(--peach); outline: 1.2px dashed var(--coral-ink); outline-offset: -1.2px; }
 
 /* ── Rankings ── */
@@ -261,8 +263,8 @@
 
 .toggle { gap: 6px; font-weight: 500; }
 .count { font-weight: 400; color: var(--ink-2); }
-.chev-rot { margin-left: auto; transition: transform var(--spring-dur) var(--spring); }
-.chev-rot.open { transform: rotate(90deg); }
+.chev-rot { margin-left: auto; transform: rotate(90deg); transition: transform var(--spring-dur) var(--spring); }
+.chev-rot.open { transform: rotate(-90deg); }
 .ss-row { justify-content: space-between; min-height: 44px; font-size: 0.9375rem; animation: fade-in 200ms ease-out backwards; }
 .ss-name { overflow-wrap: anywhere; }
 .ss-cat { font-size: 0.8125rem; color: var(--ink-2); }

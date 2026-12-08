@@ -313,7 +313,7 @@
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, transform var(--spring-snappy-dur) var(--spring);
 }
-.it-del::before { content: ""; position: absolute; inset: -8px; }
+.it-del::before { content: ""; position: absolute; inset: -9px; }
 .it-del:active { transform: scale(0.88); transition-duration: 0ms, 0ms, 90ms; }
 @media (hover: hover) and (pointer: fine) {
   .it-del:hover { background: var(--danger-soft); color: var(--danger-ink); }

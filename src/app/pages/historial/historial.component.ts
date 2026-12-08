@@ -182,9 +182,14 @@ export class HistorialComponent implements OnInit, OnDestroy {
       this.selPendiente = previo?.sel ?? this.selRecordada();
       // Se abrió una de «Pasados»: al volver, la sección sigue desplegada (con ella a la vista).
       if (previo?.pasados) this.pasadosAbiertos = true;
+      this.focoPendiente = previo?.id ?? null;
     }
 
     if (this.browser) {
+      // Abierta de un día para otro: «hoy», el calendario y los «en N días» siguen al reloj (QA 28).
+      this.relojDia = setInterval(this.revisarDia, 60_000);
+      document.addEventListener('visibilitychange', this.revisarDia);
+      addEventListener('focus', this.revisarDia);
       addEventListener('scroll', this.alDesplazar, { passive: true });
       // En escritorio la lista se desplaza dentro de su panel (el scroll no llega a la ventana).
       addEventListener('scroll', this.alDesplazarPanel, { passive: true, capture: true });
@@ -217,7 +222,24 @@ export class HistorialComponent implements OnInit, OnDestroy {
     this.subs.forEach(s => s.unsubscribe());
     this.previewSub?.unsubscribe();
     this.quitarMedia?.();
+    clearInterval(this.relojDia);
+    if (this.browser) {
+      document.removeEventListener('visibilitychange', this.revisarDia);
+      removeEventListener('focus', this.revisarDia);
+    }
   }
+
+  private relojDia?: ReturnType<typeof setInterval>;
+  private diaVisto = hoy();
+  /** Pasó la medianoche: si se veía la semana de hoy, se pasa a la nueva, y todo se recalcula. */
+  private revisarDia = (): void => {
+    const ahora = hoy();
+    if (isoLocal(ahora) === isoLocal(this.diaVisto)) return;
+    const eraLaActual = isoLocal(this.semanaInicio) === isoLocal(inicioSemana(this.diaVisto));
+    this.diaVisto = ahora;
+    if (eraLaActual) this.semanaInicio = inicioSemana(ahora);
+    this.recalcular();
+  };
 
   // ══════════ Datos ══════════
 
@@ -293,16 +315,18 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (el?.classList?.contains('ag-list-pane')) this.ultimoPanel = el.scrollTop;
   };
 
-  private leerScroll(): { y: number | null; panel: number | null; sel: number | null; pasados: boolean } | null {
+  private leerScroll(): { y: number | null; panel: number | null; sel: number | null; pasados: boolean; id: number | null } | null {
     if (!this.browser) return null;
     try {
       const s = JSON.parse(sessionStorage.getItem(CLAVE_SCROLL) ?? 'null');
       sessionStorage.removeItem(CLAVE_SCROLL);
       if (!s || !/^\/historial\/\d+/.test(s.destino)) return null;
       const n = (v: unknown) => typeof v === 'number' && v > 0 ? v : null;
-      return { y: n(s.y), panel: n(s.panel), sel: n(s.sel), pasados: s.pasados === true };
+      return { y: n(s.y), panel: n(s.panel), sel: n(s.sel), pasados: s.pasados === true, id: n(+s.destino.split('/')[2]) };
     } catch { return null; }
   }
+
+  private focoPendiente: number | null = null;
 
   /** Con la lista ya pintada: vuelve a la posición guardada y deja a la vista el filtro activo. */
   private trasPintar(): void {
@@ -311,8 +335,16 @@ export class HistorialComponent implements OnInit, OnDestroy {
     const panel = this.panelPendiente;
     this.scrollPendiente = null;
     this.panelPendiente = null;
+    const id = this.focoPendiente;
+    this.focoPendiente = null;
     setTimeout(() => requestAnimationFrame(() => {
       if (y != null) window.scrollTo(0, y);
+      // Al volver del detalle, el teclado sigue donde estaba: en la cotización que se abrió, no
+      // en el título de la Agenda (QA 28). Solo si nadie movió el foco entretanto.
+      const activo = document.activeElement;
+      const abierta = id == null ? null : [...this.host.querySelectorAll<HTMLElement>(`[data-row-id="${id}"]`)]
+        .find(e => e.getClientRects().length > 0);
+      if (abierta && (!activo || activo === document.body || activo.tagName === 'H1')) abierta.focus({ preventScroll: true });
       const lista = this.host.querySelector<HTMLElement>('.ag-list-pane');
       if (panel != null && lista) { lista.scrollTop = panel; this.ultimoPanel = panel; }
       const chip = this.host.querySelector<HTMLElement>('.ag-filtros .fchip.on');
@@ -431,7 +463,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
     const mes = MESES_LARGOS[a.getMonth()];
     if (a.getMonth() === fin.getMonth()) return `${mes.charAt(0).toUpperCase()}${mes.slice(1)} ${a.getFullYear()}`;
     const mesFin = MESES_LARGOS[fin.getMonth()];
-    return `${mes.charAt(0).toUpperCase()}${mes.slice(1, 3)} – ${mesFin.slice(0, 3)} ${fin.getFullYear()}`;
+    // Semana entre dos años: cada mes con el suyo («Dic 2026 – ene 2027», no «Dic – ene 2027», QA 28).
+    const anioA = a.getFullYear() !== fin.getFullYear() ? ` ${a.getFullYear()}` : '';
+    return `${mes.charAt(0).toUpperCase()}${mes.slice(1, 3)}${anioA} – ${mesFin.slice(0, 3)} ${fin.getFullYear()}`;
   }
 
   /** Las que coinciden con la búsqueda y con el filtro de estado (lo que la lista puede mostrar). */

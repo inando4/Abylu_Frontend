@@ -430,6 +430,7 @@
                         @for (e of escalasDe(item.get('productoId')?.value); track e.id) {
                           <button type="button" class="esc"
                                   [class.on]="+item.get('cantidad')?.value === e.cantidad"
+                                  [attr.aria-pressed]="+item.get('cantidad')?.value === e.cantidad"
                                   (click)="elegirEscala(i, e.cantidad)">{{ e.cantidad }} → S/&nbsp;{{ e.precioTotal | number:digitosSoles(e.precioTotal) }}</button>
                         }
                       </div>

@@ -473,6 +473,12 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       ? this.tramoEscala(det.productoId!, det.cantidad) : null;
     const precioManual = !!escala
       && Math.abs(this.totalPorEscala(escala, det.cantidad!) - det.subtotal) > 0.009;
+    // «Cobrar el precio de 150» con 145: lo guardado es el total de una escala mayor. Se reconoce
+    // como tal y no como «precio con el que se cotizó»: al cambiar la cantidad vuelve a la escala,
+    // como en una cotización nueva (con 150 cobraba S/ 946.55, más que su escala de S/ 915, QA 28).
+    const cobro = precioManual && det.cantidad
+      ? this.escalasDe(det.productoId!).find(e => e.cantidad > det.cantidad! && Math.abs(e.precioTotal - det.subtotal) < 0.009)
+      : undefined;
     const manual = precioManual || (!esPersonalizado && !det.esIlimitado && this.escalas.length === 0);
     // El precio de escala se muestra al céntimo; uno puesto a mano se conserva tal cual
     // (es el que reproduce el subtotal guardado).
@@ -492,6 +498,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     // Precio puesto a mano al cotizar: el importe guardado y su cantidad son el par exacto.
     const conBase = manual && !det.esIlimitado && !!det.cantidad && det.subtotal > 0;
     const grupo = this.grupoItem({
+      cobroEscala: cobro?.cantidad ?? null,
       subtotalFijo,
       importeBase: conBase ? det.subtotal : null,
       cantidadBase: conBase ? det.cantidad : null,
@@ -507,7 +514,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       subtotalItem: precioNuevo ?? det.subtotal,
     });
     if (precioNuevo != null) this.precioAnterior.set(grupo, det.subtotal);
-    if (precioManual) this.precioDeCotizacion.add(grupo);
+    if (precioManual && !cobro) this.precioDeCotizacion.add(grupo);
     return grupo;
   }
 
@@ -519,11 +526,20 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       fechaEvento:     ['', [Validators.required, this.fechaNoPasada]],
       notas:           ['', Validators.maxLength(MAX_TEXTO)],
       // Vacíos (placeholder «0»): con un 0 escrito, teclear «30» delante de él daba 300.
-      descuento:       [null as number | null, [Validators.min(0), Validators.max(1000), entero]],
-      movilidad:       [null as number | null, [Validators.min(0), Validators.max(100000)]],
+      descuento:       [null as number | null, [Validators.min(0), Validators.max(1000), entero, this.legible('cot-descuento')]],
+      movilidad:       [null as number | null, [Validators.min(0), Validators.max(100000), this.legible('cot-movilidad')]],
       horasServicio:   ['', [Validators.min(1), Validators.max(24), entero]],
       items:           this.fb.array([])
     }, { validators: this.descuentoCabe });
+  }
+
+  /**
+   * «15-» o «-» en un campo numérico: el navegador lo entrega vacío y contaba como S/ 0 sin
+   * avisar (QA 28). El texto escrito solo se ve en el propio campo (validity.badInput).
+   */
+  private legible(id: string): ValidatorFn {
+    return () => this.browser && (document.getElementById(id) as HTMLInputElement | null)?.validity?.badInput
+      ? { formato: true } : null;
   }
 
   /**
@@ -1154,7 +1170,10 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
           boton: `Cobrar por ${cantidad}: S/\u00a0${soles(this.totalPorEscala(escala, cantidad))}`,
         };
       }
-      return { texto: this.precioDeCotizacion.has(item) ? 'Precio con el que se cotizó' : 'Precio puesto a mano', manual: true };
+      // El botón dice a cuánto queda la fila antes de pulsarlo (QA 28).
+      const conEscala = this.totalPorEscala(escala, cantidad).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return { texto: this.precioDeCotizacion.has(item) ? 'Precio con el que se cotizó' : 'Precio puesto a mano', manual: true,
+        boton: `Usar escala: S/\u00a0${conEscala}` };
     }
     if (escala.cantidad === cantidad) return { texto: `Escala de ${escala.cantidad}`, manual: false };
     if (cantidad > 0 && cantidad < escala.cantidad) {
@@ -1401,6 +1420,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   get errorDescuento(): string | null {
     const c = this.cotizacionForm.get('descuento')!;
+    if (c.hasError('formato')) return 'Escribe el descuento solo con números, como 50';
     if (c.hasError('min')) return 'El descuento no puede ser negativo';
     if (c.hasError('entero')) return 'El descuento va en soles enteros, sin céntimos';
     if (c.hasError('max')) return 'El descuento máximo es S/ 1,000';
@@ -1420,8 +1440,18 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   /** Qué corregir en un ítem del carrito (null si está bien). */
   /** Un campo de la fila con error visible: lleva aria-invalid y apunta al mensaje de la fila. */
   campoConError(item: AbstractControl, nombre: string): boolean {
-    const c = item.get(nombre);
-    return !!c && c.invalid && (this.intentado || c.touched || c.dirty);
+    return this.errorVisible(item.get(nombre));
+  }
+
+  /**
+   * Un campo vacío que solo se enfocó y se dejó no regaña hasta intentar guardar: al ir a
+   * «Agregar del catálogo» sin poner aún el precio salía «Ponle un precio» en rojo mientras la
+   * barra decía «Falta: precio» (QA 28). Lo escrito se juzga al salir del campo, como siempre.
+   */
+  private errorVisible(c: AbstractControl | null): boolean {
+    if (!c || !c.invalid) return false;
+    const vacio = c.value == null || String(c.value).trim() === '';
+    return this.intentado || c.dirty || (c.touched && !vacio);
   }
 
   errorItem(item: AbstractControl): string | null {
@@ -1432,7 +1462,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         : 'Ya no está en tu catálogo: pásalo a medida o quítalo para poder guardar';
     }
     // Cada campo se juzga cuando ya se tocó: escribir la descripción no regaña por el precio.
-    const ver = (n: string) => { const c = item.get(n); return !!c && c.invalid && (this.intentado || c.touched || c.dirty); };
+    const ver = (n: string) => this.errorVisible(item.get(n));
     const errores: string[] = [];
     if (ver('descripcionManual')) {
       errores.push(item.get('descripcionManual')!.hasError('maxlength') ? `Máximo ${MAX_TEXTO} caracteres` : 'Escribe qué incluye');
@@ -1499,6 +1529,10 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   private mensajeDeError(err: unknown, porDefecto: string): string {
     const e = err as HttpErrorResponse;
     if (e?.status === 400 && typeof e.error?.message === 'string') return e.error.message;
+    // Sin respuesta a tiempo al crear: quizá sí se guardó, y reintentar la duplicaría.
+    if (e?.status === 0 && e.statusText === 'Timeout' && !this.modoEdicion) {
+      return 'El servidor no respondió a tiempo y puede que sí se haya guardado: búscala en la Agenda antes de intentarlo de nuevo. Lo que escribiste sigue aquí.';
+    }
     if (e?.status === 0) return 'No hay conexión con el servidor. Lo que escribiste sigue aquí: inténtalo de nuevo.';
     return porDefecto;
   }
@@ -1651,7 +1685,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         cantidad: +item.cantidad!,
         esIlimitado: false,
         precioUnitarioManual: this.precioAEnviar(item),
-        descripcionManual: (item.descripcionManual ?? '').trim(),
+        // «Servicio  de mozos» (doble espacio) se veía igual pero Reportes lo contaba aparte (QA 28).
+        descripcionManual: (item.descripcionManual ?? '').replace(/[ \t]{2,}/g, ' ').trim(),
       };
     }
 
@@ -1724,6 +1759,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   /** Mensaje del error de movilidad según lo que falla. */
   get errorMovilidad(): string {
     const c = this.cotizacionForm.get('movilidad');
+    if (c?.hasError('formato')) return 'Escribe la movilidad solo con números, como 50 o 50.50';
     return c?.hasError('max')
       ? 'La movilidad no puede pasar de S/ 100,000'
       : 'La movilidad no puede ser negativa';
@@ -1868,11 +1904,19 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   seleccionarTodo(event: FocusEvent): void {
     const input = event.target as HTMLInputElement;
     this.recienEnfocado = input;
-    // Si ya se tecleó algo (tecleo muy rápido tras el clic), no se selecciona: lo escrito se
-    // reemplazaría con la tecla siguiente («25» quedaba en «5»).
-    const valor = input.value;
-    setTimeout(() => { if (input.value === valor && document.activeElement === input) input.select(); });
-    setTimeout(() => { if (this.recienEnfocado === input) this.recienEnfocado = null; }, 800);
+    // Si ya se tecleó algo tras enfocar, no se selecciona: la tecla siguiente reemplazaría lo
+    // escrito («25» quedaba en «5»). Se mira si hubo tecleo, no si cambió el valor: borrar y volver
+    // a escribir la misma cifra («5» → «50») o un «-» (que deja el valor vacío) lo burlaban, y
+    // «50» quedaba en «0» y «-5» en «5» (QA 28).
+    let tecleado = false;
+    const marcar = () => { tecleado = true; if (this.recienEnfocado === input) this.recienEnfocado = null; };
+    input.addEventListener('keydown', marcar, { once: true });
+    input.addEventListener('input', marcar, { once: true });
+    setTimeout(() => { if (!tecleado && document.activeElement === input) input.select(); });
+    setTimeout(() => {
+      input.removeEventListener('keydown', marcar); input.removeEventListener('input', marcar);
+      if (this.recienEnfocado === input) this.recienEnfocado = null;
+    }, 800);
   }
 
   /** El toque que enfocó el campo deja el cursor donde cayó: se vuelve a seleccionar todo. */
@@ -2113,12 +2157,14 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   get movilidadSinAplicar(): boolean {
     const c = this.cotizacionForm.get('movilidad');
     const v = c?.value;
+    if (c?.hasError('formato')) return true;
     return v !== null && v !== '' && v !== undefined && !!c?.invalid;
   }
 
   get descuentoSinAplicar(): boolean {
     const c = this.cotizacionForm.get('descuento');
     const v = c?.value;
+    if (c?.hasError('formato')) return true;
     if (v === null || v === '' || v === undefined || !(+v > 0) && c?.valid) return false;
     return !c?.valid || this.cotizacionForm.hasError('descuentoMayor');
   }

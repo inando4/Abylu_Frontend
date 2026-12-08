@@ -290,12 +290,18 @@
                 @if (!form.get('categoria')?.value) {
                   <option value="" disabled>Selecciona…</option>
                 }
-                @for (c of categorias; track c) {
+                @for (c of opcionesCategoria; track c) {
                   <option [value]="c">{{ formatCategoria(c) }}</option>
                 }
               </select>
               @if (errorCategoria; as e) {
                 <span class="field-err" role="alert" id="err-prod-categoria">{{ e }}</span>
+              }
+              @if (errorCategorias && !cargandoCategorias) {
+                <p class="group-note" role="status" data-testid="error-categorias">
+                  No se pudieron cargar las categorías.
+                  <button type="button" class="btn btn-tinted btn-sm" (click)="cargarCategorias()">Reintentar</button>
+                </p>
               }
             </div>
             @if (esIlimitado) {

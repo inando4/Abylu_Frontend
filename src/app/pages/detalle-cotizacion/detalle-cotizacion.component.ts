@@ -78,6 +78,7 @@ export class DetalleCotizacionComponent implements OnInit {
     this.noCargo = null;
     this.cargando = true;
     this.error = '';
+    this.reintentoEstado = null;
 
     this.cotizacionService.buscarPorId(id).subscribe({
       next: (data) => {
@@ -96,16 +97,20 @@ export class DetalleCotizacionComponent implements OnInit {
   }
 
   /** Aceptó / Rechazó piden confirmación: son definitivos. */
-  async cambiarEstado(nuevoEstado: EstadoCotizacion): Promise<void> {
+  /** Repite el último cambio de estado que falló (sin volver a preguntar, QA 28). */
+  reintentoEstado: (() => void) | null = null;
+
+  async cambiarEstado(nuevoEstado: EstadoCotizacion, yaConfirmado = false): Promise<void> {
     if (!this.cotizacion || this.cambiandoEstado) return;
     const origen = typeof document !== 'undefined' ? document.activeElement : null;
-    if (nuevoEstado === 'ACEPTADA' || nuevoEstado === 'RECHAZADA') {
+    if (!yaConfirmado && (nuevoEstado === 'ACEPTADA' || nuevoEstado === 'RECHAZADA')) {
       const ok = await confirmarRespuesta(this.confirm, this.cotizacion, nuevoEstado);
       if (!ok || !this.cotizacion) return;
     }
 
     this.cambiandoEstado = true;
     this.error = '';
+    this.reintentoEstado = null;
     this.cotizacionService.cambiarEstado(this.cotizacion.id, nuevoEstado).subscribe({
       next: (data) => {
         this.cotizacion = data;
@@ -113,7 +118,7 @@ export class DetalleCotizacionComponent implements OnInit {
         this.toast.mostrar(`${data.numeroCotizacion} · ${ETIQUETA_ESTADO[data.estado].toLowerCase()}`);
         rescatarFoco('.hero');
       },
-      error: (e) => this.trasFalloEstado(e,
+      error: (e) => this.trasFalloEstado(e, () => this.cambiarEstado(nuevoEstado, true),
         'No se pudo cambiar el estado. Revisa tu conexión e inténtalo de nuevo.',
         'No se pudo cambiar el estado: el servidor no respondió bien. Inténtalo de nuevo en un momento.', origen),
     });
@@ -124,10 +129,13 @@ export class DetalleCotizacionComponent implements OnInit {
    * o dispositivo (el servidor rechaza Aceptó sobre una aceptada): se vuelve a leer y, si cambió,
    * se muestra como está ahora en vez de dejar botones que nunca van a funcionar.
    */
-  private trasFalloEstado(e: unknown, sinRed: string, otroFallo: string, origen: Element | null): void {
+  private trasFalloEstado(e: unknown, reintento: () => void, sinRed: string, otroFallo: string, origen: Element | null): void {
     const antes = this.cotizacion;
     // El foco vuelve al botón pulsado (para reintentar); si ya no está, a la cabecera.
-    const fin = (texto: string) => { this.cambiandoEstado = false; this.error = texto; devolverFoco(origen, '.hero'); };
+    const fin = (texto: string) => {
+      this.cambiandoEstado = false; this.error = texto; this.reintentoEstado = texto ? reintento : null;
+      devolverFoco(origen, '.hero');
+    };
     if (!antes || (e as { status?: number } | null)?.status === 0) { fin(sinRed); return; }
     this.cotizacionService.buscarPorId(antes.id).subscribe({
       next: (data) => {
@@ -144,14 +152,15 @@ export class DetalleCotizacionComponent implements OnInit {
    * El cliente aceptó una cotización que seguía en borrador (se la mandaron por otro lado):
    * se registra en un paso, pasando por «enviada» como exige el flujo de estados.
    */
-  async aceptarDesdeBorrador(): Promise<void> {
+  async aceptarDesdeBorrador(yaConfirmado = false): Promise<void> {
     const c = this.cotizacion;
     if (!c || c.estado !== 'BORRADOR' || this.cambiandoEstado) return;
     const origen = typeof document !== 'undefined' ? document.activeElement : null;
-    if (!(await confirmarRespuesta(this.confirm, c, 'ACEPTADA'))) return;
+    if (!yaConfirmado && !(await confirmarRespuesta(this.confirm, c, 'ACEPTADA'))) return;
 
     this.cambiandoEstado = true;
     this.error = '';
+    this.reintentoEstado = null;
     // Dos pasos en el servidor: si falla el segundo, la cotización ya quedó enviada.
     let enviada = false;
     this.cotizacionService.cambiarEstado(c.id, 'ENVIADA').pipe(
@@ -166,13 +175,15 @@ export class DetalleCotizacionComponent implements OnInit {
       },
       error: (e) => {
         if (!enviada) {
-          this.trasFalloEstado(e,
+          this.trasFalloEstado(e, () => this.aceptarDesdeBorrador(true),
             'No se pudo registrar la respuesta. Revisa tu conexión e inténtalo de nuevo.',
             'No se pudo registrar la respuesta: el servidor no respondió bien. Inténtalo de nuevo en un momento.', origen);
           return;
         }
         this.cambiandoEstado = false;
         this.error = 'Quedó marcada como enviada, pero no se pudo registrar que el cliente aceptó. Pulsa «Aceptó» para intentarlo de nuevo.';
+        // Ya está enviada: «Reintentar» registra solo que aceptó.
+        this.reintentoEstado = () => this.cambiarEstado('ACEPTADA', true);
         devolverFoco(origen, '.hero');
       }
     });
@@ -185,6 +196,7 @@ export class DetalleCotizacionComponent implements OnInit {
   descargarPdf(): void {
     if (!this.cotizacion || this.descargandoPdf) return;
     this.error = '';
+    this.reintentoEstado = null;
     this.errorPdf = false;
     this.descargandoPdf = true;
     const numero = this.cotizacion.numeroCotizacion;

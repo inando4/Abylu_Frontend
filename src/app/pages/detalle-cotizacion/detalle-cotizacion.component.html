@@ -86,6 +86,8 @@
             {{ error }}
             @if (errorPdf) {
               <button type="button" class="btn btn-tinted btn-sm banner-retry" [attr.aria-disabled]="descargandoPdf || null" (click)="descargarPdf()">Reintentar</button>
+            } @else if (reintentoEstado) {
+              <button type="button" class="btn btn-tinted btn-sm banner-retry" [attr.aria-disabled]="cambiandoEstado || null" (click)="cambiandoEstado || reintentoEstado()">Reintentar</button>
             }
           </div>
         }

@@ -558,6 +558,28 @@ export class ReportesComponent implements OnInit {
     return !!this.desde && !!this.hasta && this.desde > this.hasta;
   }
 
+  /**
+   * Ítems a medida que el ojo ve iguales van juntos: el servidor agrupa sin distinguir mayúsculas
+   * pero no junta «Servicio  de mozos» (doble espacio) con «Servicio de mozos», y salían dos
+   * chips idénticos (QA 28). Se suman y se queda el nombre de la variante más usada.
+   */
+  private fueraDe: { de: unknown; v: { descripcion: string; veces: number }[] } = { de: null, v: [] };
+  get fueraTop(): { descripcion: string; veces: number }[] {
+    const top = this.resumen?.itemsFueraCatalogo?.top ?? [];
+    if (this.fueraDe.de === top) return this.fueraDe.v;
+    const grupos = new Map<string, { descripcion: string; veces: number; max: number }>();
+    for (const i of top) {
+      const clave = i.descripcion.replace(/\s+/g, ' ').trim().toLocaleLowerCase('es');
+      const g = grupos.get(clave);
+      if (!g) { grupos.set(clave, { descripcion: i.descripcion.replace(/\s+/g, ' ').trim(), veces: i.veces, max: i.veces }); continue; }
+      g.veces += i.veces;
+      if (i.veces > g.max) { g.max = i.veces; g.descripcion = i.descripcion.replace(/\s+/g, ' ').trim(); }
+    }
+    const v = [...grupos.values()].sort((a, b) => b.veces - a.veces).map(({ descripcion, veces }) => ({ descripcion, veces }));
+    this.fueraDe = { de: top, v };
+    return v;
+  }
+
   categoria(c: string): string {
     return formatCategoria(c);
   }

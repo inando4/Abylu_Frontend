@@ -434,7 +434,8 @@
           <section class="hsec" aria-labelledby="sec-top">
             <div class="hsec-head">
               <h2 id="sec-top">Más vendidos</h2>
-              @if (resumen.topProductos.length > 0) {<span class="meta">Top {{ resumen.topProductos.length }}</span>}
+              <!-- Dice su criterio: ordena por soles y deja aparte lo hecho a medida (QA 28). -->
+              @if (resumen.topProductos.length > 0) {<span class="meta">Por ingresos · solo catálogo</span>}
             </div>
             <div class="group">
               @if (resumen.topProductos.length > 0) {
@@ -502,9 +503,9 @@
                   ítem{{ resumen.itemsFueraCatalogo.total !== 1 ? 's' : '' }} escrito{{ resumen.itemsFueraCatalogo.total !== 1 ? 's' : '' }} a mano.
                   Si alguno se repite, quizá deba estar en el catálogo.
                 </p>
-                @if (resumen.itemsFueraCatalogo.top.length > 0) {
+                @if (fueraTop.length > 0) {
                   <div class="fuera-chips">
-                    @for (i of resumen.itemsFueraCatalogo.top; track i.descripcion) {
+                    @for (i of fueraTop; track i.descripcion) {
                       <span class="fuera-chip">{{ i.descripcion }} · <b>{{ i.veces }} {{ i.veces === 1 ? 'vez' : 'veces' }}</b></span>
                     }
                   </div>
