@@ -123,7 +123,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   private browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly cantidadDefault = 50;
 
-  /** Desktop (≥1024 px): vista previa en vivo a la derecha. */
+  /** Desktop (≥64em, 1024 px con la letra normal): vista previa en vivo a la derecha. */
   esDesktop = false;
   /** Vista previa en sheet (móvil). */
   previewAbierta = false;
@@ -304,7 +304,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.cargarEscalas();
 
     if (this.browser) {
-      const mq = window.matchMedia('(min-width: 1024px)');
+      const mq = window.matchMedia('(min-width: 64em)');
       this.esDesktop = mq.matches;
       const alCambiar = () => { this.esDesktop = mq.matches; if (this.esDesktop) this.previewAbierta = false; };
       mq.addEventListener('change', alCambiar);
@@ -2258,6 +2258,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       this.onTelefonoBlur();
       (items ?? []).forEach(item => this.items.push(this.grupoItem(item as ValoresItem)));
       this.repasoRecuperado = { filas: new Map(this.items.controls.map(g => [g, importeDeFila(g)])), total: this.total };
+      // Se dejó otro día y la fecha ya pasó: se marca al recuperarla, no recién al guardar (QA 25).
+      const fecha = this.cotizacionForm.get('fechaEvento')!;
+      if (fecha.hasError('pasada') || fecha.hasError('invalida')) { fecha.markAsDirty(); fecha.markAsTouched(); }
       this.borradorRecuperado = !soloAtajo;
       if (soloAtajo) this.valorAtajo = JSON.stringify(this.cotizacionForm.getRawValue());
     } catch {
@@ -2278,8 +2281,27 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.altoBarra.observe(barra);
   }
 
+  /**
+   * Enter en un campo que anuncia «siguiente» (enterkeyhint="next") pasa al siguiente control,
+   * como promete el teclado; antes no hacía nada y lo que se seguía escribiendo caía en el
+   * teléfono (QA 25).
+   */
+  siguienteCampo(ev: Event): void {
+    if (!this.browser || (ev as KeyboardEvent).isComposing) return;
+    const actual = ev.target as HTMLElement;
+    const form = actual.closest('form');
+    if (!form) return;
+    ev.preventDefault();
+    const controles = [...form.querySelectorAll<HTMLElement>('input, select, textarea, button')].filter(e =>
+      !(e as HTMLInputElement).disabled && e.tabIndex >= 0 && e.getClientRects().length > 0 && !e.closest('[inert]'));
+    controles[controles.indexOf(actual) + 1]?.focus();
+  }
+
   /** La pantalla ya se cerró (la persona se fue a otra mientras se guardaba). */
   private destruido = false;
+
+  /** Se entró como invitado (al salir del modo invitado, su cotización a medias se descarta). */
+  private readonly eraInvitado = this.auth.esInvitado();
 
   /**
    * Tras guardar se abre el detalle; si mientras esperaba la persona se fue a otra pantalla
@@ -2302,6 +2324,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (!this.browser || this.modoEdicion) return;
     try {
       sessionStorage.removeItem(this.claveLocal);
+      // Se salió del modo invitado: sus datos empiezan de cero (también lo que quedó a medias),
+      // así que no se promete que quedó guardado (QA 25).
+      if (this.eraInvitado && !this.auth.usuario()) return;
       if (localStorage.getItem(this.claveLocal)) {
         this.toast.mostrar('Tu cotización a medias quedó guardada en este dispositivo', 'info', 3600);
       }

@@ -165,7 +165,11 @@
   .bar-btn:not(.bar-btn--primary):hover:not(:disabled) { opacity: 0.7; }
 }
 
-.escala-row { gap: 12px; padding-top: 10px; padding-bottom: 10px; }
+.escala-row { gap: 12px; padding-top: 10px; padding-bottom: 10px; flex-wrap: wrap; row-gap: 8px; }
+/* Cada campo pide sitio para su valor (en ch: crece con la letra). Si cantidad y «→ precio» no
+   caben juntos, el precio baja de línea en vez de recortar el número (QA 25: «S/ 10(» por 1005). */
+.escala-row > .escala-field { flex: 1 1 calc(7ch + 8px); }
+.escala-dest { display: flex; gap: 12px; flex: 2 1 calc(11ch + 44px); min-width: 0; }
 .escala-quitar {
   display: grid;
   place-items: center;
@@ -195,7 +199,7 @@
 .escala-arrow { padding-top: 14px; color: var(--ink-3); }
 
 /* ── Desktop: catálogo a dos columnas (cada categoría no se parte) ── */
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .prod-screen { max-width: 1120px; }
   .nav-new { padding: 0 16px; background: var(--accent-soft); font-size: 0.9375rem; font-weight: 600; min-height: 38px; }
   .nav-new-extra { display: inline; }

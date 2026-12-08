@@ -155,7 +155,7 @@
 .notas { margin: 0; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; }
 
 /* ═══════════ Desktop ═══════════ */
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .detail-screen { max-width: 1120px; padding-top: calc(var(--nav-h) + 16px); }
   .detail { max-width: 680px; padding-top: 0; }
   .detail-main > .group-block:first-child { margin-top: 0; }
@@ -164,7 +164,7 @@
   .hero-total { font-size: min(2.75rem, 13cqi, calc(160cqi / var(--cifras, 10))); }
 }
 /* Dos columnas solo cuando la derecha tiene sitio: a 1024 partía «Quinceañe/ro» y el teléfono. */
-@media (min-width: 1200px) {
+@media (min-width: 75em) {
   .detail {
     display: grid;
     grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);

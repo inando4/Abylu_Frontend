@@ -295,7 +295,7 @@
 @keyframes track-grow { from { transform: scaleX(0); } }
 
 /* ═══════════ Desktop ═══════════ */
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .rep-screen { max-width: 1160px; }
   .rep-bar {
     flex-direction: row;
@@ -330,7 +330,7 @@
 }
 /* Con la barra lateral, a 1024 el contenido mide ~700 px: 4 tarjetas o 3 listas por fila
    partían palabras («Estaci/ón»). Las columnas extra llegan cuando hay sitio de verdad. */
-@media (min-width: 1200px) {
+@media (min-width: 75em) {
   .hgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; }
   .hcard--hero { grid-column: span 2; grid-row: span 2; }
   .rep-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -349,7 +349,7 @@
 .corto-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; color: inherit; text-decoration: none; }
 .corto-lbl { flex: 1 1 auto; min-width: 0; color: var(--ink-2); }
 .corto-val { flex: 0 1 auto; min-width: 0; font-weight: 600; text-align: right; overflow-wrap: break-word; }
-@media (min-width: 1024px) { .rep-corto { display: none; } }
+@media (min-width: 64em) { .rep-corto { display: none; } }
 
 .rango-err { margin: 8px 4px 0; }
 .rango-nota { margin: 8px 4px 0; font-size: 0.8125rem; line-height: 1.35; color: var(--ink-2); }

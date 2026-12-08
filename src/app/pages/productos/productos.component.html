@@ -127,7 +127,7 @@
                 <div class="swipe-actions" data-swipe-actions>
                   <button type="button" class="swipe-act act-off"
                           [attr.aria-label]="'Desactivar ' + p.nombre"
-                          [disabled]="desactivandoId === p.id"
+                          [disabled]="desactivando.has(p.id)"
                           (click)="sw.cerrar(); desactivar(p)">
                     <svg width="20" height="20" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                       <path d="M8 2v5.5 M4.4 4.8a5.1 5.1 0 1 0 7.2 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
@@ -144,6 +144,9 @@
                     <span class="prod-text">
                       <span class="prod-name">{{ p.nombre }}</span>
                       <span class="prod-chips" [id]="'precios-' + p.id">
+                        @if (desactivando.has(p.id)) {
+                          <span class="sin-precio">Desactivando…</span>
+                        }
                         @if (p.precioUnitario > 0) {
                           <span class="chip chip-precio">S/&nbsp;{{ p.precioUnitario | number:formatoSoles(p.precioUnitario) }}</span>
                         }
@@ -348,6 +351,8 @@
                              [attr.aria-label]="'Cantidad de la escala ' + (i + 1)"
                              formControlName="cantidad" />
                     </label>
+                    <!-- «→ precio» va junto: si no cabe en la fila, baja entero a la siguiente línea. -->
+                    <span class="escala-dest">
                     <span class="escala-arrow" aria-hidden="true">→</span>
                     <label class="escala-field">
                       <span class="escala-lbl" aria-hidden="true">Precio total</span>
@@ -361,6 +366,7 @@
                                formControlName="precioTotal" />
                       </span>
                     </label>
+                    </span>
                   </div>
                 }
                 <button type="button" class="cell add-row add-escala" (click)="agregarEscala()">

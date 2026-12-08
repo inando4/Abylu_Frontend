@@ -147,6 +147,7 @@
                      autocomplete="tel-national" enterkeyhint="next"
                      data-testid="cliente-telefono"
                      formControlName="clienteTelefono"
+                     (keydown.enter)="siguienteCampo($event)"
                      (paste)="onPegarTelefono($event)"
                      (input)="onTelefonoInput($event)"
                      (blur)="onTelefonoBlur()"
@@ -171,6 +172,7 @@
           <div class="crow-main">
             <label class="crow-label" for="cot-lugar">Lugar del evento <span class="req" aria-hidden="true">*</span></label>
             <input id="cot-lugar" aria-required="true" class="field-input" type="text" enterkeyhint="next"
+                   (keydown.enter)="siguienteCampo($event)"
                    data-testid="lugar-evento"
                    formControlName="lugarEvento"
                    [attr.maxlength]="maxTexto"

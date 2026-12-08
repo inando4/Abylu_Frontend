@@ -511,7 +511,7 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
   }
 
   private esMovil(): boolean {
-    return !window.matchMedia('(min-width: 640px)').matches;
+    return !window.matchMedia('(min-width: 40em)').matches;
   }
 
   private movimientoReducido(): boolean {

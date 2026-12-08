@@ -87,7 +87,7 @@ export class ReportesComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.browser) {
-      const mq = window.matchMedia('(min-width: 1024px)');
+      const mq = window.matchMedia('(min-width: 64em)');
       this.esDesktop = mq.matches;
       const alCambiar = () => this.esDesktop = mq.matches;
       mq.addEventListener('change', alCambiar);

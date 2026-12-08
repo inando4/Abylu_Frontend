@@ -448,7 +448,7 @@
 .picker-count { font-size: 0.9375rem; font-weight: 500; color: var(--ink-2); }
 .picker-done { min-width: 120px; }
 
-@media (max-width: 374px) {
+@media (max-width: 23.375em) {
   .bar-cta { padding: 0 14px; font-size: 1rem; }
   .bar-total-val { font-size: 1.125rem; }
   .bar-draft { width: 50px; }
@@ -563,7 +563,7 @@
 .doc-foot.is-over { color: var(--danger-ink); }
 
 /* ═══════════ Desktop: compositor | documento en vivo ═══════════ */
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .composer-page {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(400px, 36%);
@@ -681,7 +681,7 @@ textarea.it-name-input { resize: none; overflow: hidden; field-sizing: content; 
 /* Pantalla bajita o letra muy grande: la barra de acción ocupa lo mínimo para que el
    formulario no quede en una franja. «Guardar borrador» queda en icono (conserva su nombre
    accesible y el título) y la barra aprovecha el ancho para ir en una sola fila. */
-@media (max-width: 1023px) and (max-height: 32rem) {
+@media (max-width: 63.9375em) and (max-height: 32rem) {
   .compose-bar { width: min(calc(100% - 16px), 760px); bottom: calc(6px + var(--safe-b)); }
   .bar-inner { padding: 4px; }
   .bar-draft { flex: 0 0 auto; width: 44px; height: 44px; min-height: 0; padding: 0; }
@@ -694,3 +694,8 @@ textarea.it-name-input { resize: none; overflow: hidden; field-sizing: content; 
 
 /* Edición aún sin datos: el formulario vacío no debe parecer uno nuevo listo para escribir (QA 19). */
 .composer.is-cargando > .group-block { opacity: 0.45; transition: opacity 200ms ease; }
+
+/* Teléfono: si «+51» y el número completo no caben en una línea (letra al 200 % en 320 px), el
+   número baja bajo el prefijo en vez de recortarse («+51 987 654», QA 25). */
+.field-row:has(> #cot-telefono) { flex-wrap: wrap; row-gap: 2px; }
+#cot-telefono { flex: 1 1 12ch; }

@@ -113,10 +113,10 @@
   :root { --hairline: 0.5px; --separator: rgba(64, 44, 52, 0.2); }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 48em) {
   :root { --gutter: 32px; }
 }
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   :root { --nav-h: 60px; --tab-space: 0px; --shell-left: var(--sidebar-w); --gutter: 40px; }
 }
 
@@ -245,7 +245,7 @@ app-splash {
 
 /* Texto completo donde cabe; versión corta en pantallas angostas. */
 .lbl-short { display: none; }
-@media (max-width: 379px) {
+@media (max-width: 23.6875em) {
   .lbl-full { display: none; }
   .lbl-short { display: inline; }
 }
@@ -290,7 +290,7 @@ app-splash {
   gap: 12px;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .large-title { padding: 12px 4px 4px; }
   .large-title h1 { font-size: 2.5rem; letter-spacing: -0.03em; }
   .large-sub { font-size: 1rem; }
@@ -952,7 +952,7 @@ h1.empty-title { margin: 0; }
 }
 .confirm-actions > .btn:last-child { flex-grow: 1.45; }
 
-@media (min-width: 640px) {
+@media (min-width: 40em) {
   .sheet-layer { justify-content: center; padding: 24px; }
   .sheet,
   .sheet--compact {
@@ -1010,7 +1010,7 @@ h1.empty-title { margin: 0; }
 }
 .picker-row:active:not(:disabled) .pr-add { transform: scale(0.84); transition-duration: 90ms; transition-timing-function: ease-out; }
 
-@media (min-width: 768px) {
+@media (min-width: 48em) {
   .sheet--tall { height: min(740px, calc(100dvh - 48px)); }
 }
 
@@ -1075,7 +1075,7 @@ h1.empty-title { margin: 0; }
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .chip-row--fade { padding-right: var(--gutter); -webkit-mask-image: none; mask-image: none; }
 }
 
@@ -1286,7 +1286,7 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
 }
 .toast-act:active { background: rgba(255, 255, 255, 0.26); }
 .toast-act:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .toast-stack { left: var(--shell-left); bottom: 24px; }
   /* En el cotizador el aviso («Quitaste X · Deshacer») se pisaba con «Guardar borrador» de la
      barra fija: un clic para guardar deshacía el borrado (QA 18). Va por encima de la barra. */
@@ -1362,13 +1362,13 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
 }
 .confirm-pie > .confirm-total { display: flex; flex-wrap: wrap; gap: 4px 12px; min-height: 0; padding: 4px 16px 0; }
 .confirm-pie > .confirm-actions { margin-top: 12px; }
-@media (min-width: 640px) {
+@media (min-width: 40em) {
   .sheet-body > .confirm-actions,
   .sheet-body > .confirm-pie { margin-inline: -20px; padding-inline: 20px; }
 }
 
 /* Con la barra fija del compositor, lo que se escribe (p. ej. Notas) se lleva por encima de ella. */
-@media (max-width: 1023px) {
+@media (max-width: 63.9375em) {
   /* Fuera del compositor, lo enfocado con Tab tampoco queda bajo la cabecera ni la tab bar (QA 19). */
   :root { scroll-padding-top: calc(var(--nav-h) + 12px); scroll-padding-bottom: calc(var(--tab-space) + 16px); }
   /* La barra crece con letra grande o zoom (QA 22): lo enfocado queda por encima de su alto real. */
@@ -1426,7 +1426,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 
 /* Pantallas angostas con acción a la derecha (p. ej. «Vista previa»): atrás queda solo con la
    flecha para que el título no choque (el nombre accesible sigue diciendo adónde vuelve). */
-@media (max-width: 400px) {
+@media (max-width: 25em) {
   app-header .navbar:has(.nav-trail > *) .nav-back span { display: none; }
 }
 
@@ -1448,7 +1448,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
   .sheet-layer .sheet--picker .picker-foot { padding-block: 6px calc(6px + var(--safe-b)); }
   .sheet-layer .sheet--picker .picker-done { min-height: 40px; min-width: 96px; }
 }
-@media (max-height: 32rem) and (min-width: 640px) {
+@media (max-height: 32rem) and (min-width: 40em) {
   .sheet-layer:has(> .sheet--tall) { padding: 6px 24px; }
   .sheet--tall { height: calc(100dvh - 12px); }
 }
@@ -1465,7 +1465,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 /* Barra del total con letra grande en un móvil en vertical (alto de sobra en píxeles): en vez
    de dejar «Guardar borrador» en un icono suelto, la barra pasa a dos filas: arriba el total,
    abajo los dos botones con su texto. En horizontal (poco alto) sigue la barra compacta. */
-@media (max-width: 1023px) and (max-height: 32rem) and (min-height: 521px) {
+@media (max-width: 63.9375em) and (max-height: 32rem) and (min-height: 521px) {
   .compose-bar .bar-inner { flex-wrap: wrap; row-gap: 4px; border-radius: 28px; }
   .compose-bar .bar-inner > .bar-total { order: -1; flex: 1 0 100%; padding: 2px 12px 0; }
   .compose-bar .bar-inner > .bar-draft {
@@ -1481,7 +1481,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 
 /* Edición que no se pudo abrir (escritorio): el aviso va centrado y a su altura, bajo la
    cabecera, en vez de estirarse en la columna del formulario pegado al enlace «Agenda». */
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   main.composer-page > .group.no-cargo {
     grid-column: 1 / -1; align-self: start; justify-self: center;
     width: min(calc(100% - 48px), 520px); margin: calc(var(--nav-h) + 40px) auto 0;

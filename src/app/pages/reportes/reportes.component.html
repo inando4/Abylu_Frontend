@@ -295,9 +295,10 @@
               </svg>
             </span>
             <span class="hcard-sub">
+              <!-- Cuenta también las aceptadas o rechazadas sin pasar por «enviada» (QA 25). -->
               {{ resumen.conversion.aceptadas }} de
               {{ resumen.conversion.aceptadas + resumen.conversion.rechazadas + resumen.conversion.enviadas }}
-              enviadas
+              (sin borradores)
               @if (comparado && deltaConversionPts !== null) {
                 · <span class="delta-sm" [class]="'delta-sm ' + claseNum(deltaConversionPts)">{{ formatearPts(deltaConversionPts) }}</span>
               }

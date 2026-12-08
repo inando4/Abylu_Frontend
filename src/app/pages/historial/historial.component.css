@@ -363,7 +363,7 @@
 .ag-more-btn { margin-top: 20px; }
 
 /* ═══════════ Desktop: split view ═══════════ */
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .agenda {
     display: grid;
     grid-template-columns: minmax(380px, 440px) minmax(0, 1fr);
@@ -484,7 +484,7 @@
 }
 
 /* Escritorio estrecho (≈1024 px): la lista y la vista previa no caben a lo ancho. */
-@media (min-width: 1024px) and (max-width: 1279px) {
+@media (min-width: 64em) and (max-width: 79.9375em) {
   .agenda { grid-template-columns: minmax(340px, 380px) minmax(0, 1fr); }
   .ag-preview { padding: 20px 20px 48px; }
 }

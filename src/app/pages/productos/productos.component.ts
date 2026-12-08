@@ -117,8 +117,11 @@ export class ProductosComponent implements OnInit {
     escalas: this.fb.array([], cantidadesUnicas),
   });
 
-  /** Producto que se está desactivando (evita el doble toque). */
-  desactivandoId: number | null = null;
+  /**
+   * Productos que se están desactivando (evita el doble toque). Por producto: con uno solo a la
+   * vez, desactivar otro mientras tanto se perdía sin aviso (QA 25).
+   */
+  desactivando = new Set<number>();
 
   /** Sección de desactivados (colapsada por defecto). */
   desactivadosOpen = false;
@@ -153,18 +156,24 @@ export class ProductosComponent implements OnInit {
   }
 
   /** `alTerminar` corre con la lista ya pintada (p. ej. para llevar la vista al producto). */
+  /** Con dos cargas a la vez (dos desactivar seguidos) vale la última: la otra puede traer la lista vieja. */
+  private cargaN = 0;
+
   cargar(alTerminar?: () => void): void {
     this.cargando = true;
     this.error = '';
+    const n = ++this.cargaN;
 
     this.productoService.listarGestion().subscribe({
       next: (data) => {
+        if (n !== this.cargaN) return;
         this.productos = data;
         this.cargando = false;
         // Con la lista ya pintada (la detección de cambios puede ir después de un setTimeout).
         if (alTerminar) { this.cdr.detectChanges(); setTimeout(alTerminar); }
       },
       error: (e) => {
+        if (n !== this.cargaN) return;
         this.error = `No se pudo cargar el catálogo. ${siguePaso(e)}`;
         this.cargando = false;
       }
@@ -328,7 +337,9 @@ export class ProductosComponent implements OnInit {
 
   get errorNombre(): string | null {
     const c = this.form.get('nombre')!;
-    if (!c.invalid || !(c.touched || c.dirty)) return null;
+    // Solo tras escribir algo o intentar guardar: pasar por el campo vacío (p. ej. tocar
+    // «Añadir escala» con el foco aún en el nombre) no es un error todavía (QA 25).
+    if (!c.invalid || !(c.dirty || this.intentoGuardar)) return null;
     if (c.hasError('duplicado')) return 'Ya hay un producto con ese nombre (revisa también los desactivados).';
     if (c.hasError('maxlength')) return 'El nombre admite como máximo 255 caracteres.';
     return 'El nombre es obligatorio.';
@@ -591,15 +602,15 @@ export class ProductosComponent implements OnInit {
    * Una confirmación además del «Deshacer» sería pedir permiso dos veces.
    */
   desactivar(producto: ProductoGestion): void {
-    if (this.desactivandoId != null) return;
-    this.desactivandoId = producto.id;
+    if (this.desactivando.has(producto.id)) return;
+    this.desactivando.add(producto.id);
     // Tras desactivar, el foco pasa al producto vecino (el de abajo o, si era el último, el de arriba).
     const orden = this.grupos.flatMap(g => g.productos);
     const i = orden.findIndex(p => p.id === producto.id);
     const vecino = orden[i + 1] ?? orden[i - 1];
     this.productoService.eliminar(producto.id).subscribe({
       next: () => {
-        this.desactivandoId = null;
+        this.desactivando.delete(producto.id);
         this.desactivadosOpen = true; // que se vea a dónde fue
         this.toast.mostrar(`«${producto.nombre}» pasó a Desactivados`, 'ok', 6000,
           { etiqueta: 'Deshacer', ejecutar: () => this.reactivar(producto, true) });
@@ -608,7 +619,7 @@ export class ProductosComponent implements OnInit {
           '.toggle-desactivados', '[data-testid="btn-nuevo-producto"]'));
       },
       error: () => {
-        this.desactivandoId = null;
+        this.desactivando.delete(producto.id);
         this.toast.mostrar('No se pudo desactivar el producto. Revisa tu conexión.', 'error', 6000,
           { etiqueta: 'Reintentar', ejecutar: () => this.desactivar(producto) });
         rescatarFoco('.pr-page h1', 'h1');

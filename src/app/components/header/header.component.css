@@ -76,7 +76,7 @@
 
 .nav-trail { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
 
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .navbar.solo-movil { display: none; }
   .brand { display: none; }
   .nav-back:hover { background: var(--accent-wash); }

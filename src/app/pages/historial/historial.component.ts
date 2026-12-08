@@ -104,8 +104,11 @@ export class HistorialComponent implements OnInit, OnDestroy {
   semanaInicio = inicioSemana(hoy());
   pasadosAbiertos = false;
 
-  /** Cotización con una acción en curso (estado o PDF). */
-  ocupadoId: number | null = null;
+  /**
+   * Cotizaciones con una acción en curso (estado o PDF) y lo que su fila muestra mientras tanto.
+   * Por cotización: con una sola a la vez, la acción sobre otra se perdía sin aviso (QA 25).
+   */
+  ocupados = new Map<number, string>();
 
   // ── Derivados (se recalculan al cambiar datos o filtros) ──
   pendientes: CotizacionSummaryResponse[] = [];
@@ -185,7 +188,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
       addEventListener('scroll', this.alDesplazar, { passive: true });
       // En escritorio la lista se desplaza dentro de su panel (el scroll no llega a la ventana).
       addEventListener('scroll', this.alDesplazarPanel, { passive: true, capture: true });
-      const mq = window.matchMedia('(min-width: 1024px)');
+      const mq = window.matchMedia('(min-width: 64em)');
       this.esDesktop = mq.matches;
       const alCambiar = () => {
         this.esDesktop = mq.matches;
@@ -733,16 +736,16 @@ export class HistorialComponent implements OnInit, OnDestroy {
 
   /** Aceptó / Rechazó piden confirmación (son definitivos); marcar enviada no. */
   async cambiarEstado(c: CotizacionSummaryResponse | CotizacionResponse, estado: EstadoCotizacion, fila?: SwipeRowDirective, yaConfirmado = false): Promise<void> {
-    if (this.ocupadoId != null) return;
+    if (this.ocupados.has(c.id)) return;
     const origen = this.browser ? document.activeElement : null;
     if (!yaConfirmado && (estado === 'ACEPTADA' || estado === 'RECHAZADA')) {
       const ok = await confirmarRespuesta(this.confirm, c, estado);
       if (!ok) { fila?.cerrar(); return; }
     }
-    this.ocupadoId = c.id;
+    this.ocupados.set(c.id, 'Guardando…');
     this.cotizacionService.cambiarEstado(c.id, estado).subscribe({
       next: (res) => {
-        this.ocupadoId = null;
+        this.ocupados.delete(c.id);
         fila?.cerrar();
         this.cotizaciones = this.cotizaciones.map(x => x.id === res.id ? { ...x, estado: res.estado, total: res.total } : x);
         if (this.preview?.id === res.id) this.preview = res;
@@ -751,7 +754,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
         this.focoTrasRespuesta(res.id);
       },
       error: (e) => {
-        this.ocupadoId = null;
+        this.ocupados.delete(c.id);
         // Desde las acciones deslizables, el foco vuelve a «⋯»: devolverlo al botón pulsado lo
         // dejaba dentro de las acciones, que al cerrarse quedan inertes, y caía a <body> (QA 24).
         const enAcciones = origen instanceof Element && !!origen.closest('[data-swipe-actions]');
@@ -783,10 +786,10 @@ export class HistorialComponent implements OnInit, OnDestroy {
 
   /** Borrador que el cliente aceptó sin haberse marcado como enviado: se registra en un paso. */
   async aceptarDesdeBorrador(c: CotizacionResponse): Promise<void> {
-    if (this.ocupadoId != null || c.estado !== 'BORRADOR') return;
+    if (this.ocupados.has(c.id) || c.estado !== 'BORRADOR') return;
     const origen = this.browser ? document.activeElement : null;
     if (!(await confirmarRespuesta(this.confirm, c, 'ACEPTADA'))) return;
-    this.ocupadoId = c.id;
+    this.ocupados.set(c.id, 'Guardando…');
     // Son dos pasos en el servidor: si el segundo falla, la cotización ya quedó enviada y
     // la pantalla tiene que mostrarlo así (reintentar desde «enviada», no desde «borrador»).
     let enviada: CotizacionResponse | null = null;
@@ -795,7 +798,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
       concatMap(() => this.cotizacionService.cambiarEstado(c.id, 'ACEPTADA')),
     ).subscribe({
       next: (res) => {
-        this.ocupadoId = null;
+        this.ocupados.delete(c.id);
         this.cotizaciones = this.cotizaciones.map(x => x.id === res.id ? { ...x, estado: res.estado, total: res.total } : x);
         if (this.preview?.id === res.id) this.preview = res;
         this.recalcular();
@@ -803,7 +806,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
         this.focoTrasRespuesta(res.id);
       },
       error: (err) => {
-        this.ocupadoId = null;
+        this.ocupados.delete(c.id);
         const e = enviada as CotizacionResponse | null;
         if (e) {
           this.cotizaciones = this.cotizaciones.map(x => x.id === e.id ? { ...x, estado: e.estado, total: e.total } : x);
@@ -821,14 +824,14 @@ export class HistorialComponent implements OnInit, OnDestroy {
   }
 
   descargarPdf(c: CotizacionSummaryResponse | CotizacionResponse, fila?: SwipeRowDirective): void {
-    if (this.ocupadoId != null) return;
-    this.ocupadoId = c.id;
+    if (this.ocupados.has(c.id)) return;
+    this.ocupados.set(c.id, '');
     fila?.cerrar();
     const aviso = this.toast.enCurso(`Generando PDF de ${c.numeroCotizacion}… puede tardar hasta medio minuto`);
     this.cotizacionService.descargarPdf(c.id).subscribe({
       next: (blob) => {
         guardarBlob(blob, `Cotizacion-${c.numeroCotizacion}.pdf`);
-        this.ocupadoId = null;
+        this.ocupados.delete(c.id);
         // Un borrador recién descargado suele ser porque se va a mandar: se ofrece marcarlo.
         const actual = this.cotizaciones.find(x => x.id === c.id) ?? c;
         if (actual.estado === 'BORRADOR') {
@@ -839,7 +842,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
         }
       },
       error: () => {
-        this.ocupadoId = null;
+        this.ocupados.delete(c.id);
         this.toast.actualizar(aviso, 'No se pudo generar el PDF. Revisa tu conexión.', 'error', 8000,
           { etiqueta: 'Reintentar', ejecutar: () => this.descargarPdf(c) });
       }

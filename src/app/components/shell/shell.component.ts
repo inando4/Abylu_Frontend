@@ -20,11 +20,11 @@ import { SheetDirective } from '../../shared/ui/sheet.directive';
 /**
  * Estructura de app nativa (iOS / iPadOS):
  *
- * - Móvil (<1024 px): tab bar flotante abajo — Agenda · Productos · [Cotizar] ·
+ * - Móvil (<64em: 1024 px con la letra normal): tab bar flotante abajo — Agenda · Productos · [Cotizar] ·
  *   Reportes · Cuenta. Cotizar es la acción central, al alcance del pulgar.
  *   La cuenta abre un sheet. En el compositor la tab bar se retira y su sitio lo
  *   ocupa la barra de acción de la cotización (total + generar).
- * - Desktop (≥1024 px): barra lateral fija con «Nueva cotización», las secciones
+ * - Desktop (≥64em: 1024 px con la letra normal): barra lateral fija con «Nueva cotización», las secciones
  *   y la cuenta abajo; el contenido vive a su derecha.
  *
  * Cambiar de pestaña no anima nada: se hace decenas de veces al día.
@@ -202,7 +202,7 @@ export class ShellComponent implements OnInit {
     const fila = el.closest<HTMLElement>('.chip-row');
     if (fila && fila !== el && fila.scrollWidth > fila.clientWidth + 1) {
       const fr = fila.getBoundingClientRect();
-      const fade = fila.classList.contains('chip-row--fade') && window.innerWidth < 1024 ? 28 : 0;
+      const fade = fila.classList.contains('chip-row--fade') && !window.matchMedia('(min-width: 64em)').matches ? 28 : 0;
       const izq = fr.left + 8;
       const der = fr.right - 8 - fade;
       if (r.right > der) fila.scrollBy({ left: Math.min(r.right - der, r.left - izq) });
@@ -235,7 +235,7 @@ export class ShellComponent implements OnInit {
   /** La hoja de cuenta es solo de móvil: se cierra si la ventana pasa a desktop. */
   @HostListener('window:resize')
   onResize(): void {
-    if (this.browser && window.innerWidth >= 1024 && this.cuentaAbierta()) {
+    if (this.browser && window.matchMedia('(min-width: 64em)').matches && this.cuentaAbierta()) {
       this.cuentaAbierta.set(false);
     }
   }
