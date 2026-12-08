@@ -477,7 +477,8 @@
   .pv-item-name { font-weight: 500; overflow-wrap: anywhere; }
   .pv-item-calc { font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .pv-item-sub { font-weight: 600; white-space: nowrap; }
-  .pv-notas { margin: 0; color: var(--ink-2); white-space: pre-line; }
+  /* Un enlace pegado (Google Maps) se parte, como en el detalle; si no, la tarjeta lo cortaba (QA 21). */
+  .pv-notas { margin: 0; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; }
   .pv-sk-big { width: 40%; height: 40px; margin: 12px 0; }
   .pv-empty { height: 70%; justify-content: center; }
 }

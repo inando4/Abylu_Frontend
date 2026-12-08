@@ -450,23 +450,23 @@
                 <span class="pv-item-main">
                   <span class="pv-item-name">{{ d.productoNombre }}</span>
                   <span class="pv-item-calc">
-                    @if (!d.esIlimitado && d.cantidad) { {{ d.cantidad }} × {{ aprox(d.precioUnitario) ? '≈ ' : '' }}S/ {{ d.precioUnitario | number:'1.2-2' }} } @else { Ilimitado · precio fijo }
+                    @if (!d.esIlimitado && d.cantidad) { {{ d.cantidad }} × {{ aprox(d.precioUnitario) ? '≈ ' : '' }}S/&nbsp;{{ d.precioUnitario | number:'1.2-2' }} } @else { Ilimitado · precio fijo }
                   </span>
                 </span>
-                <span class="pv-item-sub num">S/ {{ d.subtotal | number:'1.2-2' }}</span>
+                <span class="pv-item-sub num">S/&nbsp;{{ d.subtotal | number:'1.2-2' }}</span>
               </div>
             }
             <!-- Con movilidad o descuento, el subtotal hace que el desglose cuadre (como en el detalle). -->
             @if (p.movilidad > 0 || p.descuento > 0) {
-              <div class="cell kv"><span class="kv-label">Subtotal</span><span class="kv-value">S/ {{ p.subtotal | number:'1.2-2' }}</span></div>
+              <div class="cell kv"><span class="kv-label">Subtotal</span><span class="kv-value">S/&nbsp;{{ p.subtotal | number:'1.2-2' }}</span></div>
             }
             @if (p.movilidad > 0) {
-              <div class="cell kv"><span class="kv-label">Movilidad</span><span class="kv-value">S/ {{ p.movilidad | number:'1.2-2' }}</span></div>
+              <div class="cell kv"><span class="kv-label">Movilidad</span><span class="kv-value">S/&nbsp;{{ p.movilidad | number:'1.2-2' }}</span></div>
             }
             @if (p.descuento > 0) {
-              <div class="cell kv kv-discount"><span class="kv-label">Descuento</span><span class="kv-value">− S/ {{ p.descuento | number:'1.2-2' }}</span></div>
+              <div class="cell kv kv-discount"><span class="kv-label">Descuento</span><span class="kv-value">−&nbsp;S/&nbsp;{{ p.descuento | number:'1.2-2' }}</span></div>
             }
-            <div class="cell kv pv-pie"><span class="kv-label">Total</span><span class="kv-value num">S/ {{ p.total | number:'1.2-2' }}</span></div>
+            <div class="cell kv pv-pie"><span class="kv-label">Total</span><span class="kv-value num">S/&nbsp;{{ p.total | number:'1.2-2' }}</span></div>
           </div>
 
           @if (p.notas) {

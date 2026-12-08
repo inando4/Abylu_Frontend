@@ -5,6 +5,8 @@
     <h1>Reportes</h1>
     <p class="large-sub">Cotizaciones aceptadas, por fecha de evento.</p>
   </header>
+  <!-- Al cambiar de periodo las cifras cambian sin mover el foco: se anuncia (QA 21). -->
+  <p class="sr-only" aria-live="polite">{{ anuncioPeriodo }}</p>
 
   <!-- ══════════ Periodo y comparación ══════════ -->
   <section class="rep-bar" aria-label="Periodo">
@@ -139,7 +141,7 @@
             <span class="hcard-t">Ingreso aceptado</span>
             <span class="hcard-when">{{ rangoCorto(resumen.desde, resumen.hasta) }}</span>
           </header>
-          <div class="hcard-val hcard-val--xl num" [attr.data-largo]="largo(resumen.ingresoAceptado)"><span class="cur">S/</span>{{ resumen.ingresoAceptado | number:'1.2-2' }}</div>
+          <div class="hcard-val hcard-val--xl num" [attr.data-largo]="largo(resumen.ingresoAceptado)" [style.--cifras]="cifras(resumen.ingresoAceptado, true)"><span class="cur">S/</span>{{ resumen.ingresoAceptado | number:'1.2-2' }}</div>
           <div class="hcard-foot">
             <span>{{ resumen.cotizacionesAceptadas }}
               {{ resumen.cotizacionesAceptadas !== 1 ? 'cotizaciones aceptadas' : 'cotización aceptada' }}</span>
@@ -166,7 +168,7 @@
                           rx="2.5" [attr.class]="'bar bar-' + b.tipo"
                           [class.sel]="barraSeleccionada?.clave === b.clave"
                           [style.animation-delay.ms]="i * 22"
-                          (click)="seleccionarBarra(b)"><title>{{ b.etiqueta }}: S/ {{ b.ingreso | number:'1.2-2' }}</title></rect>
+                          (click)="seleccionarBarra(b)"><title>{{ b.etiqueta }}: S/&nbsp;{{ b.ingreso | number:'1.2-2' }}</title></rect>
                   }
                 </svg>
                 <!-- Los mismos datos, en tabla, para lectores de pantalla (el gráfico es solo visual). -->
@@ -177,7 +179,7 @@
                     @for (b of barras; track b.clave) {
                       <tr>
                         <th scope="row">{{ b.etiqueta }}{{ b.tipo === 'actual' ? (porAnio ? ' (año en curso)' : ' (mes en curso)') : b.tipo === 'futuro' ? ' (por venir)' : '' }}</th>
-                        <td>S/ {{ b.ingreso | number:'1.2-2' }}</td>
+                        <td>S/&nbsp;{{ b.ingreso | number:'1.2-2' }}</td>
                         <td>{{ b.cantidad }}</td>
                       </tr>
                     }
@@ -196,7 +198,7 @@
             @if (barraSeleccionada) {
               <div class="chart-tip">
                 <strong>{{ barraSeleccionada.etiqueta }}</strong>
-                · S/ {{ barraSeleccionada.ingreso | number:'1.2-2' }}
+                · S/&nbsp;{{ barraSeleccionada.ingreso | number:'1.2-2' }}
                 · {{ barraSeleccionada.cantidad }} evento{{ barraSeleccionada.cantidad !== 1 ? 's' : '' }}
               </div>
             } @else {
@@ -226,7 +228,7 @@
                 <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </span>
-            <span class="hcard-val num" [attr.data-largo]="largo(resumen.ticketPromedio)">
+            <span class="hcard-val num" [attr.data-largo]="largo(resumen.ticketPromedio)" [style.--cifras]="cifras(resumen.ticketPromedio, false)">
               @if (resumen.ticketPromedio !== null) { <span class="cur">S/</span>{{ resumen.ticketPromedio | number:'1.0-0' }} } @else { — }
             </span>
             @if (comparado) {
@@ -333,7 +335,7 @@
                 <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </span>
-            <span class="hcard-val num" [attr.data-largo]="largo(resumen.ingresoPotencial)"><span class="cur">S/</span>{{ resumen.ingresoPotencial | number:'1.0-0' }}</span>
+            <span class="hcard-val num" [attr.data-largo]="largo(resumen.ingresoPotencial)" [style.--cifras]="cifras(resumen.ingresoPotencial, false)"><span class="cur">S/</span>{{ resumen.ingresoPotencial | number:'1.0-0' }}</span>
             <span class="hcard-sub">en {{ resumen.conversion.enviadas }} {{ resumen.conversion.enviadas !== 1 ? 'cotizaciones' : 'cotización' }} del periodo</span>
           </ng-template>
           <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
@@ -423,7 +425,7 @@
           <section class="hsec" aria-labelledby="sec-top">
             <div class="hsec-head">
               <h2 id="sec-top">Más vendidos</h2>
-              <span class="meta">Top {{ resumen.topProductos.length }}</span>
+              @if (resumen.topProductos.length > 0) {<span class="meta">Top {{ resumen.topProductos.length }}</span>}
             </div>
             <div class="group">
               @if (resumen.topProductos.length > 0) {
@@ -434,7 +436,7 @@
                       <span class="rank-body">
                         <span class="rank-top">
                           <span class="rank-name">{{ p.nombre }}</span>
-                          <span class="rank-amt num">S/ {{ p.ingreso | number:'1.0-0' }}</span>
+                          <span class="rank-amt num">S/&nbsp;{{ p.ingreso | number:'1.0-0' }}</span>
                         </span>
                         <span class="track"><i [style.width.%]="anchoRanking(p.ingreso)"></i></span>
                         <span class="rank-sub">
@@ -484,7 +486,7 @@
               <div class="fuera">
                 <div class="fuera-head">
                   <span>Fuera de catálogo</span>
-                  <span class="fuera-amt num">S/ {{ resumen.itemsFueraCatalogo.ingreso | number:'1.0-0' }}</span>
+                  <span class="fuera-amt num">S/&nbsp;{{ resumen.itemsFueraCatalogo.ingreso | number:'1.0-0' }}</span>
                 </div>
                 <p class="fuera-sub">
                   {{ resumen.itemsFueraCatalogo.total }}
@@ -512,7 +514,7 @@
                     <span class="tipo-body">
                       <span class="tipo-top">
                         <span class="tipo-nm">{{ t.tipoEvento || 'Sin especificar' }}</span>
-                        <span class="tipo-mn num">S/ {{ t.ingreso | number:'1.0-0' }}</span>
+                        <span class="tipo-mn num">S/&nbsp;{{ t.ingreso | number:'1.0-0' }}</span>
                       </span>
                       <span class="track track--peach"><i [style.width.%]="porcentaje(t.ingreso)"></i></span>
                       <span class="tipo-sub">
@@ -547,7 +549,7 @@
                       <span class="cli-tel">{{ tel(c.telefono) }}</span>
                       <span class="cli-ev">{{ c.eventos }} {{ c.eventos === 1 ? 'evento' : 'eventos' }}</span>
                     </span>
-                    <span class="cli-mn num">S/ {{ c.ingreso | number:'1.0-0' }}</span>
+                    <span class="cli-mn num">S/&nbsp;{{ c.ingreso | number:'1.0-0' }}</span>
                     <svg class="chev" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
                       <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>

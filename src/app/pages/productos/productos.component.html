@@ -145,10 +145,10 @@
                       <span class="prod-name">{{ p.nombre }}</span>
                       <span class="prod-chips" [id]="'precios-' + p.id">
                         @if (p.precioUnitario > 0) {
-                          <span class="chip chip-precio">S/ {{ p.precioUnitario | number:formatoSoles(p.precioUnitario) }}</span>
+                          <span class="chip chip-precio">S/&nbsp;{{ p.precioUnitario | number:formatoSoles(p.precioUnitario) }}</span>
                         }
                         @for (e of p.escalas; track e.id) {
-                          <span class="chip">{{ e.cantidad }} → S/ {{ e.precioTotal | number:formatoSoles(e.precioTotal) }}</span>
+                          <span class="chip">{{ e.cantidad }} → S/&nbsp;{{ e.precioTotal | number:formatoSoles(e.precioTotal) }}</span>
                         }
                         @if (p.precioUnitario === 0 && p.escalas.length === 0) {
                           <span class="sin-precio">Sin precios definidos</span>
@@ -209,10 +209,10 @@
                 <div class="prod-chips">
                   <span class="chip chip-cat">{{ formatCategoria(p.categoria) }}</span>
                   @if (p.precioUnitario > 0) {
-                    <span class="chip chip-precio">S/ {{ p.precioUnitario | number:formatoSoles(p.precioUnitario) }}</span>
+                    <span class="chip chip-precio">S/&nbsp;{{ p.precioUnitario | number:formatoSoles(p.precioUnitario) }}</span>
                   }
                   @for (e of p.escalas; track e.id) {
-                    <span class="chip">{{ e.cantidad }} → S/ {{ e.precioTotal | number:formatoSoles(e.precioTotal) }}</span>
+                    <span class="chip">{{ e.cantidad }} → S/&nbsp;{{ e.precioTotal | number:formatoSoles(e.precioTotal) }}</span>
                   }
                 </div>
               </div>

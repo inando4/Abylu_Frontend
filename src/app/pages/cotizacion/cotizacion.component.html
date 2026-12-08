@@ -62,12 +62,12 @@
     <div class="doc-totals">
       <!-- Con la movilidad como fila (igual que el PDF) el subtotal la incluye: se dice, porque el
            detalle y la confirmación la muestran aparte (QA 18). -->
-      <div><span>{{ movilidadEnTabla ? 'Subtotal con movilidad' : 'Subtotal' }}</span><span class="num">S/ {{ (movilidadEnTabla ? subtotal + movilidad : subtotal) | number:'1.2-2' }}</span></div>
+      <div><span>{{ movilidadEnTabla ? 'Subtotal con movilidad' : 'Subtotal' }}</span><span class="num">S/&nbsp;{{ (movilidadEnTabla ? subtotal + movilidad : subtotal) | number:'1.2-2' }}</span></div>
       @if (movilidad > 0 && !movilidadEnTabla) {
-        <div><span>Movilidad</span><span class="num">S/ {{ movilidad | number:'1.2-2' }}</span></div>
+        <div><span>Movilidad</span><span class="num">S/&nbsp;{{ movilidad | number:'1.2-2' }}</span></div>
       }
       @if (descuento > 0) {
-        <div class="doc-disc"><span>Descuento</span><span class="num">− S/ {{ descuento | number:'1.2-2' }}</span></div>
+        <div class="doc-disc"><span>Descuento</span><span class="num">−&nbsp;S/&nbsp;{{ descuento | number:'1.2-2' }}</span></div>
       }
       <div class="doc-total"><span>Total</span><span class="num"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</span></div>
     </div>
@@ -262,7 +262,7 @@
             </div>
           </div>
           @if (invalido('horasServicio')) {
-            <span class="crow-err" id="err-horas" data-error="#cot-horas">Entre 1 y 24 horas, en números enteros</span>
+            <span class="crow-err" id="err-horas" role="alert" data-error="#cot-horas">Entre 1 y 24 horas, en números enteros</span>
           } @else if (horasAutomaticas) {
             <span class="crow-hint" id="hint-horas" data-testid="horas-auto">
               Automático: {{ horasPorDefecto }} h{{ horasPorDefecto === 4 ? ' (algún producto del catálogo va para 50 o más)' : ' (serán 4 h si algún producto del catálogo va para 50 o más)' }}. Cámbialo con − y +.
@@ -355,7 +355,7 @@
                 </div>
                 @if (precioAnteriorDe(item); as antes) {
                   <p class="it-aviso" data-testid="aviso-precio-catalogo">
-                    Su precio en el catálogo cambió (antes S/ {{ antes | number:'1.2-2' }}): al guardar se usa el actual.
+                    Su precio en el catálogo cambió (antes S/&nbsp;{{ antes | number:'1.2-2' }}): al guardar se usa el actual.
                   </p>
                 }
               } @else {
@@ -394,7 +394,7 @@
                             [attr.aria-expanded]="estaAbierto(item)"
                             [attr.aria-label]="(unitarioAprox(item) ? '≈ ' : '') + 'S/ ' + ((+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2') + ' c/u. Ajustar precio de ' + nombreItem(item)"
                             (click)="toggleAbierto(item, $event)" (keydown.escape)="cerrarAjuste($event)">
-                      {{ unitarioAprox(item) ? '≈ ' : '' }}S/ {{ (+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2' }} c/u
+                      {{ unitarioAprox(item) ? '≈ ' : '' }}S/&nbsp;{{ (+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2' }} c/u
                       <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                         <path d="M11 2.5l2.5 2.5M2.5 13.5l1-3.5 7-7 2.5 2.5-7 7-3.5 1z" stroke="currentColor"
                               stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -413,8 +413,8 @@
                 }
                 @if (escalaMasBarata(item); as mejor) {
                   <p class="it-origen is-aviso" data-testid="aviso-escala-mas-barata">
-                    Por {{ mejor.cantidad }} sale S/ {{ mejor.precioTotal | number:'1.2-2' }}, menos que por {{ item.get('cantidad')?.value }}.
-                    <button type="button" class="it-origen-btn" (click)="cobrarEscala(i, mejor, $event)">Cobrar S/ {{ mejor.precioTotal | number:'1.2-2' }}</button>
+                    Por {{ mejor.cantidad }} sale S/&nbsp;{{ mejor.precioTotal | number:'1.2-2' }}, menos que por {{ item.get('cantidad')?.value }}.
+                    <button type="button" class="it-origen-btn" (click)="cobrarEscala(i, mejor, $event)">Cobrar S/&nbsp;{{ mejor.precioTotal | number:'1.2-2' }}</button>
                   </p>
                 }
 
@@ -425,7 +425,7 @@
                         @for (e of escalasDe(item.get('productoId')?.value); track e.id) {
                           <button type="button" class="esc"
                                   [class.on]="+item.get('cantidad')?.value === e.cantidad"
-                                  (click)="elegirEscala(i, e.cantidad)">{{ e.cantidad }} → S/ {{ e.precioTotal | number:digitosSoles(e.precioTotal) }}</button>
+                                  (click)="elegirEscala(i, e.cantidad)">{{ e.cantidad }} → S/&nbsp;{{ e.precioTotal | number:digitosSoles(e.precioTotal) }}</button>
                         }
                       </div>
                     }
@@ -545,7 +545,7 @@
         <div class="cell field field-inline">
           <label class="field-label" for="cot-descuento">Descuento</label>
           <div class="field-row">
-            <span class="field-prefix">− S/</span>
+            <span class="field-prefix">−&nbsp;S/</span>
             <input id="cot-descuento" type="number" inputmode="numeric" class="field-input"
                    formControlName="descuento" min="0" max="1000" step="1" placeholder="0"
                    (focus)="seleccionarTodo($event)" (click)="seleccionarAlTocar($event)" (blur)="normalizarImporte('descuento')"
@@ -555,10 +555,10 @@
         </div>
       </div>
       @if (verErrorAjuste('movilidad')) {
-        <p class="field-err ajuste-err" id="err-movilidad" data-error="#cot-movilidad">{{ errorMovilidad }}</p>
+        <p class="field-err ajuste-err" id="err-movilidad" role="alert" data-error="#cot-movilidad">{{ errorMovilidad }}</p>
       }
       @if (verErrorAjuste('descuento')) {
-        <p class="field-err ajuste-err" id="err-descuento" data-error="#cot-descuento">{{ errorDescuento }}</p>
+        <p class="field-err ajuste-err" id="err-descuento" role="alert" data-error="#cot-descuento">{{ errorDescuento }}</p>
       }
       @if (mensajeExcesoFilas && movilidadEnTabla) {
         <p class="field-err ajuste-err" data-testid="aviso-filas-ajustes">
@@ -566,7 +566,7 @@
           Quita un producto o el descuento.
         </p>
       }
-      <p class="group-note">@if (!verErrorAjuste('descuento')) {El descuento va en soles enteros, hasta S/ 1,000. }@if (!(mensajeExcesoFilas && movilidadEnTabla)) {Con descuento, la movilidad sale en el PDF como un producto más (cuenta dentro de los {{ maxFilasPdf }}).}</p>
+      <p class="group-note">@if (!verErrorAjuste('descuento')) {El descuento va en soles enteros, hasta S/&nbsp;1,000. }@if (!(mensajeExcesoFilas && movilidadEnTabla)) {Con descuento, la movilidad sale en el PDF como un producto más (cuenta dentro de los {{ maxFilasPdf }}).}</p>
     </section>
 
     <!-- ══════════ Notas ══════════ -->
@@ -762,7 +762,7 @@
                         <button type="button" class="esc" [disabled]="lleno"
                                 [attr.aria-label]="e.cantidad + ' → S/ ' + (e.precioTotal | number:digitosSoles(e.precioTotal)) + ' · Agregar ' + p.nombre"
                                 (click)="seleccionarProducto(p, e.cantidad)">
-                          <b>{{ e.cantidad }}</b> → S/ {{ e.precioTotal | number:digitosSoles(e.precioTotal) }}
+                          <b>{{ e.cantidad }}</b> → S/&nbsp;{{ e.precioTotal | number:digitosSoles(e.precioTotal) }}
                         </button>
                       }
                     </div>
@@ -899,18 +899,18 @@
           </div>
           <div class="cell kv">
             <span class="kv-label">Subtotal</span>
-            <strong class="kv-value">S/ {{ subtotal | number:'1.2-2' }}</strong>
+            <strong class="kv-value">S/&nbsp;{{ subtotal | number:'1.2-2' }}</strong>
           </div>
           @if (movilidad > 0) {
             <div class="cell kv">
               <span class="kv-label">Movilidad</span>
-              <strong class="kv-value">S/ {{ movilidad | number:'1.2-2' }}</strong>
+              <strong class="kv-value">S/&nbsp;{{ movilidad | number:'1.2-2' }}</strong>
             </div>
           }
           @if (descuento > 0) {
             <div class="cell kv kv-discount">
               <span class="kv-label">Descuento</span>
-              <strong class="kv-value">− S/ {{ descuento | number:'1.2-2' }}</strong>
+              <strong class="kv-value">−&nbsp;S/&nbsp;{{ descuento | number:'1.2-2' }}</strong>
             </div>
           }
         </div>

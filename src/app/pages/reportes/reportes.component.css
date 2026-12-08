@@ -55,6 +55,8 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  /* Las cifras se miden contra la tarjeta (cqi): con letra al 200 % no pierden dígitos (QA 21). */
+  container-type: inline-size;
   padding: 14px 16px 16px;
   border-radius: var(--r-group);
   background: var(--bg-elev);
@@ -105,14 +107,14 @@
 .hcard-btn .hcard-t { line-height: 1.25; padding-top: 3px; }
 .hcard.is-open .hcard-chev { transform: rotate(90deg); }
 .hcard-val {
-  font-size: 1.625rem;
+  font-size: min(1.625rem, calc(165cqi / var(--cifras, 6)));
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.028em;
   white-space: nowrap;
 }
 .hcard-val small { font-size: 0.9375rem; font-weight: 600; letter-spacing: 0; color: var(--ink-2); }
-.hcard-val--xl { font-size: 2.375rem; letter-spacing: -0.034em; }
+.hcard-val--xl { font-size: min(2.375rem, calc(165cqi / var(--cifras, 6))); letter-spacing: -0.034em; }
 .hcard-sub { font-size: 0.8125rem; color: var(--ink-2); }
 .hcard-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; font-size: 0.875rem; color: var(--ink-2); }
 .hcard-note { margin: 10px 0 0; font-size: 0.8125rem; line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
@@ -316,7 +318,7 @@
   .hcard-btn:active { background: transparent; }
   .hcard-btn .hcard-head { padding-right: 0; }
   .hcard-more { margin-top: auto; padding-top: 14px; animation: none; }
-  .hcard-val--xl { font-size: 2.75rem; }
+  .hcard-val--xl { font-size: min(2.75rem, calc(165cqi / var(--cifras, 6))); }
   .chart { height: 180px; }
 
   .rep-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; align-items: start; }
@@ -366,7 +368,7 @@
 
 /* Importes de 7+ cifras caben en su tarjeta (ver largo() en el componente; QA 17-18).
    Aquí y no en styles.css: el estilo encapsulado de .hcard-val ganaba a la regla global. */
-.hcard-val[data-largo="l"] { font-size: 1.125rem; letter-spacing: -0.02em; }
-.hcard-val[data-largo="xl"] { font-size: 0.9375rem; letter-spacing: -0.01em; }
-.hcard-val.hcard-val--xl[data-largo="l"] { font-size: 2rem; }
-.hcard-val.hcard-val--xl[data-largo="xl"] { font-size: 1.625rem; }
+.hcard-val[data-largo="l"] { font-size: min(1.125rem, calc(165cqi / var(--cifras, 6))); letter-spacing: -0.02em; }
+.hcard-val[data-largo="xl"] { font-size: min(0.9375rem, calc(165cqi / var(--cifras, 6))); letter-spacing: -0.01em; }
+.hcard-val.hcard-val--xl[data-largo="l"] { font-size: min(2rem, calc(165cqi / var(--cifras, 6))); }
+.hcard-val.hcard-val--xl[data-largo="xl"] { font-size: min(1.625rem, calc(165cqi / var(--cifras, 6))); }

@@ -189,29 +189,29 @@
                   <span class="det-name">{{ detalle.productoNombre }}</span>
                   <span class="det-calc">
                     @if (!detalle.esIlimitado && detalle.cantidad) {
-                      {{ detalle.cantidad }} × {{ aprox(detalle.precioUnitario) ? '≈ ' : '' }}S/ {{ detalle.precioUnitario | number:'1.2-2' }}
+                      {{ detalle.cantidad }} × {{ aprox(detalle.precioUnitario) ? '≈ ' : '' }}S/&nbsp;{{ detalle.precioUnitario | number:'1.2-2' }}
                     } @else {
                       Ilimitado · precio fijo
                     }
                   </span>
                 </span>
-                <span class="det-sub num">S/ {{ detalle.subtotal | number:'1.2-2' }}</span>
+                <span class="det-sub num">S/&nbsp;{{ detalle.subtotal | number:'1.2-2' }}</span>
               </div>
             }
             <div class="cell kv sep-strong">
               <span class="kv-label">Subtotal</span>
-              <span class="kv-value">S/ {{ c.subtotal | number:'1.2-2' }}</span>
+              <span class="kv-value">S/&nbsp;{{ c.subtotal | number:'1.2-2' }}</span>
             </div>
             @if (c.movilidad && c.movilidad > 0) {
               <div class="cell kv">
                 <span class="kv-label">Movilidad</span>
-                <span class="kv-value">S/ {{ c.movilidad | number:'1.2-2' }}</span>
+                <span class="kv-value">S/&nbsp;{{ c.movilidad | number:'1.2-2' }}</span>
               </div>
             }
             @if (c.descuento && c.descuento > 0) {
               <div class="cell kv kv-discount">
                 <span class="kv-label">Descuento</span>
-                <span class="kv-value">− S/ {{ c.descuento | number:'1.2-2' }}</span>
+                <span class="kv-value">−&nbsp;S/&nbsp;{{ c.descuento | number:'1.2-2' }}</span>
               </div>
             }
             <div class="cell kv kv-total">

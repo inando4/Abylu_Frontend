@@ -104,7 +104,7 @@ export class ReportesComponent implements OnInit {
       this.cargar();
     } else {
       if (previo?.comparar) this.modoComparacion = previo.comparar;
-      this.aplicarPreset(previo?.preset && previo.preset !== 'custom' ? previo.preset : 'anio');
+      this.aplicarPreset(previo?.preset && previo.preset !== 'custom' ? previo.preset : 'anio', false);
     }
   }
 
@@ -133,7 +133,12 @@ export class ReportesComponent implements OnInit {
 
   // ══════════ Periodo ══════════
 
-  aplicarPreset(preset: PresetPeriodo): void {
+  /** Lo que se anuncia al cargar un periodo elegido por la persona (no en la carga inicial). */
+  anuncioPeriodo = '';
+  private anunciarAlCargar = false;
+
+  aplicarPreset(preset: PresetPeriodo, delUsuario = true): void {
+    this.anunciarAlCargar = delUsuario;
     this.presetActivo = preset;
     const hoy = new Date();
 
@@ -164,6 +169,7 @@ export class ReportesComponent implements OnInit {
     // campo pasa por 0002, 0020, 0202…: no se consulta hasta que el año está completo (QA 18).
     const anioCompleto = (f: string) => /^[1-9]\d{3}-/.test(f) && +f.slice(0, 4) >= 1900;
     if (this.desde && this.hasta && this.desde <= this.hasta && anioCompleto(this.desde) && anioCompleto(this.hasta)) {
+      this.anunciarAlCargar = true;
       this.cargar();
     }
   }
@@ -196,6 +202,13 @@ export class ReportesComponent implements OnInit {
           this.construirBarras(data);
           this.cargando = false;
           this.mostrarUltimosMeses();
+          this.ajustarEtiquetas();
+          if (this.anunciarAlCargar) {
+            this.anunciarAlCargar = false;
+            const total = (data.ingresoAceptado ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            this.anuncioPeriodo = '';
+            setTimeout(() => this.anuncioPeriodo = `Periodo ${this.rangoCorto(data.desde, data.hasta)}: ingreso aceptado S/ ${total}.`, 60);
+          }
         },
         error: (e) => {
           this.error = `No se pudieron cargar los reportes. ${siguePaso(e)}`;
@@ -341,6 +354,32 @@ export class ReportesComponent implements OnInit {
    * vacío con lo vendido fuera, a la derecha (QA 18). Se abre mostrando el último mes con ventas
    * (o el mes en curso, o el final).
    */
+  /**
+   * Con letra grande o poco ancho, las etiquetas de los meses se pisaban («enfebmar…», QA 21):
+   * se mide lo que ocupan y se saltean las necesarias.
+   */
+  private ajustarEtiquetas(): void {
+    if (!this.browser) return;
+    afterNextRender(() => {
+      const w = this.host.querySelector<HTMLElement>('[data-testid="chart-ingresos"]');
+      const ets = w ? [...w.querySelectorAll<HTMLElement>('.x-labels .xl')] : [];
+      ets.forEach(e => e.style.visibility = '');
+      if (ets.length < 2) return;
+      const cajas = ets.map(e => e.getBoundingClientRect());
+      const ancho = Math.max(...cajas.map(c => c.width));
+      const centros = cajas.map(c => c.left + c.width / 2);
+      const sep = Math.min(...centros.slice(1).map((x, k) => x - centros[k]));
+      const salto = sep > 0 ? Math.ceil((ancho + 6) / sep) : 1;
+      if (salto > 1) ets.forEach((e, k) => { if (k % salto !== 0) e.style.visibility = 'hidden'; });
+    }, { injector: this.injector });
+  }
+
+  /** Caracteres del importe (con «S/»): la tarjeta achica la cifra para que quepa entera. */
+  cifras(v: number | null | undefined, decimales: boolean): number | null {
+    if (v == null) return null;
+    return Math.round(Math.abs(v)).toLocaleString('en-US').length + (decimales ? 3 : 0) + 2;
+  }
+
   private mostrarUltimosMeses(): void {
     if (!this.browser || !this.minAnchoGrafico) return;
     afterNextRender(() => {

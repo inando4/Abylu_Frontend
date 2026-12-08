@@ -75,8 +75,14 @@ export class ShellComponent implements OnInit {
     // Solo un desplazamiento que hace la persona la esconde: el salto que provoca quitar una fila
     // o mover el foco la dejaba fuera de pantalla sin que nadie hubiera bajado (QA 18).
     let ultimaInteraccion = 0;
-    const marcar = () => { ultimaInteraccion = performance.now(); };
-    const gestos = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
+    // Solo gestos que desplazan: un toque o Enter que dispara una acción (p. ej. «Desactivar»)
+    // no cuentan, y el desplazamiento que hace la app después ya no esconde la barra (QA 21).
+    const TECLAS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ', 'Tab']);
+    const marcar = (e: Event) => {
+      if (e instanceof KeyboardEvent && (!TECLAS.has(e.key) || (e.key === ' ' && (e.target as HTMLElement)?.closest?.('button, a, input, textarea, select, [role="button"]')))) return;
+      ultimaInteraccion = performance.now();
+    };
+    const gestos = ['wheel', 'touchmove', 'keydown'] as const;
     const alScroll = () => {
       const y = Math.max(0, window.scrollY);
       const dy = y - ultimoY;
