@@ -138,6 +138,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   cotizacionId: number | null = null;
   /** Número visible de la cotización editada (para títulos/labels). */
   numeroCotizacion = '';
+  /** La cotización que se edita ya se envió: el cliente tiene la versión anterior (QA 24). */
+  editandoEnviada = false;
 
   cargando = false;
   guardandoBorrador = false;
@@ -416,6 +418,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   private precargarFormulario(cotizacion: CotizacionResponse): void {
     this.cotizacionId = cotizacion.id;
     this.numeroCotizacion = cotizacion.numeroCotizacion;
+    this.editandoEnviada = cotizacion.estado === 'ENVIADA';
     this.titulo.setTitle(`Editar ${cotizacion.numeroCotizacion} · Abylu`);
 
     this.cotizacionForm.patchValue({
@@ -1207,7 +1210,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.precioDeCotizacion.delete(itemGroup);
     itemGroup.patchValue({ precioManual: true, subtotalFijo: null, cobroEscala: null, importeSinCantidad: false, importeBase: null, cantidadBase: null });
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
-    const precio = +itemGroup.get('precioUnitarioManual')?.value || 0;
+    // Se cobra al céntimo (al salir del campo queda así): mientras se escribe 6.455 la fila ya
+    // muestra lo de 6.46, en vez de un importe que salta al pulsar Tab (QA 24).
+    const precio = centimos(+itemGroup.get('precioUnitarioManual')?.value || 0);
 
     // Con un precio o una cantidad inválidos el ítem vale 0 (no se queda el importe anterior).
     const valido = cantidad > 0 && precio > 0 && precio <= MAX_PRECIO_UNITARIO;
@@ -1495,8 +1500,10 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         this.guardado = true;
         this.olvidarBorradorLocal();
         this.mostrarEnAgenda(cotizacion.id);
-        const texto = this.modoEdicion ? `${cotizacion.numeroCotizacion} · cambios guardados` : `${cotizacion.numeroCotizacion} · borrador guardado`;
-        this.irAlDetalle(cotizacion.id, texto);
+        const texto = !this.modoEdicion ? `${cotizacion.numeroCotizacion} · borrador guardado`
+          : this.editandoEnviada ? `${cotizacion.numeroCotizacion} · cambios guardados. Tu cliente tiene la versión anterior: reenvíale el PDF.`
+          : `${cotizacion.numeroCotizacion} · cambios guardados`;
+        this.irAlDetalle(cotizacion.id, texto, this.editandoEnviada ? 'info' : 'ok', this.editandoEnviada ? 7000 : 2600);
       },
       error: (err) => {
         this.guardandoBorrador = false;
@@ -2139,6 +2146,20 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     } catch { return null; }
   }
 
+  /**
+   * El formulario tal como lo dejó el atajo («Cotizar para el día», «Otra para este cliente»).
+   * Mientras siga igual no es una cotización a medias: al salir se descarta y la siguiente entrada
+   * no pregunta por ella (antes avisaba de una cotización que nadie había empezado, QA 24).
+   */
+  private valorAtajo: string | null = null;
+
+  private esSoloAtajo(): boolean {
+    if (this.valorAtajo === null) return false;
+    if (JSON.stringify(this.cotizacionForm.getRawValue()) === this.valorAtajo) return true;
+    this.valorAtajo = null;   // Ya se tocó: desde aquí es una cotización a medias.
+    return false;
+  }
+
   /** «Cotizar para este día» / «Otra para este cliente»: la fecha o el teléfono ya puestos. */
   private aplicarAtajo(fecha: string | null, telefono: string | null): void {
     if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) this.cotizacionForm.patchValue({ fechaEvento: fecha });
@@ -2148,6 +2169,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       if (/^\d{6,15}$/.test(normalizarTelefono(telefono))) this.telefonoOriginal = telefono;
       this.cotizacionForm.patchValue({ clienteTelefono: telefonoLegible(telefono) });
     }
+    // Sin atajo no se toca: tras recargar, lo restaurado puede seguir siendo solo un atajo.
+    if (fecha || telefono) this.valorAtajo = JSON.stringify(this.cotizacionForm.getRawValue());
   }
 
   /**
@@ -2201,18 +2224,30 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       || this.guardandoBorrador || this.cargando) return;
     const v = this.cotizacionForm.getRawValue();
     const vacio = !v.clienteTelefono && !v.lugarEvento && !v.fechaEvento && this.items.length === 0;
+    const copia = JSON.stringify({ t: Date.now(), v, o: this.telefonoOriginal || undefined });
     try {
+      sessionStorage.removeItem(this.claveLocal);
       if (vacio) localStorage.removeItem(this.claveLocal);
+      // Solo lo que puso el atajo: no es una cotización a medias. Se guarda solo para esta pestaña
+      // (recargar la recupera) y al salir de la pantalla se descarta.
+      else if (this.esSoloAtajo()) {
+        localStorage.removeItem(this.claveLocal);
+        if (!this.destruido) sessionStorage.setItem(this.claveLocal, copia);
+      }
       // Con el teléfono que ya tenía el cliente («Otra para este cliente»): al recuperarla sigue valiendo.
-      else localStorage.setItem(this.claveLocal, JSON.stringify({ t: Date.now(), v, o: this.telefonoOriginal || undefined }));
+      else localStorage.setItem(this.claveLocal, copia);
     } catch { /* almacenamiento lleno o bloqueado: no es crítico */ }
   }
 
   private restaurarBorradorLocal(): void {
     if (!this.browser) return;
     try {
-      const raw = localStorage.getItem(this.claveLocal);
+      // Lo que solo había puesto un atajo (se recargó la pestaña): se recupera sin presentarlo
+      // como una cotización a medias.
+      const enDispositivo = localStorage.getItem(this.claveLocal);
+      const raw = enDispositivo ?? sessionStorage.getItem(this.claveLocal);
       if (!raw) return;
+      const soloAtajo = !enDispositivo;
       const { t, v, o } = JSON.parse(raw) as { t: number; v: CotizacionFormValue & { items: Record<string, unknown>[] }; o?: unknown };
       // Más de 3 días: ya no es «lo que estaba haciendo».
       if (!v || Date.now() - t > 3 * 86_400_000) { localStorage.removeItem(this.claveLocal); return; }
@@ -2223,7 +2258,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       this.onTelefonoBlur();
       (items ?? []).forEach(item => this.items.push(this.grupoItem(item as ValoresItem)));
       this.repasoRecuperado = { filas: new Map(this.items.controls.map(g => [g, importeDeFila(g)])), total: this.total };
-      this.borradorRecuperado = true;
+      this.borradorRecuperado = !soloAtajo;
+      if (soloAtajo) this.valorAtajo = JSON.stringify(this.cotizacionForm.getRawValue());
     } catch {
       /* JSON corrupto: se ignora */
     }
@@ -2250,7 +2286,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
    * (p. ej. a editar un producto), se queda donde está y el aviso ofrece «Ver»: antes la app la
    * sacaba de ahí y perdía lo que estaba escribiendo (QA 22).
    */
-  private irAlDetalle(id: number, texto: string, tipo: 'ok' | 'error' = 'ok', ms = 2600): void {
+  private irAlDetalle(id: number, texto: string, tipo: 'ok' | 'error' | 'info' = 'ok', ms = 2600): void {
     if (this.destruido) {
       this.toast.mostrar(texto, tipo, Math.max(ms, 6000), { etiqueta: 'Ver', ejecutar: () => this.router.navigate(['/historial', id]) });
       return;
@@ -2265,6 +2301,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (this.browser) document.documentElement.style.removeProperty('--compose-h');
     if (!this.browser || this.modoEdicion) return;
     try {
+      sessionStorage.removeItem(this.claveLocal);
       if (localStorage.getItem(this.claveLocal)) {
         this.toast.mostrar('Tu cotización a medias quedó guardada en este dispositivo', 'info', 3600);
       }

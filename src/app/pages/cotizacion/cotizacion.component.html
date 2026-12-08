@@ -105,7 +105,9 @@
         {{ cargandoEdicion
             ? 'Cargando la cotización…'
             : modoEdicion
-              ? 'Cambia lo que necesites y guarda sobre la misma cotización.'
+              ? (editandoEnviada
+                  ? 'Ya se la enviaste al cliente: al guardar, reenvíale el PDF con los cambios.'
+                  : 'Cambia lo que necesites y guarda sobre la misma cotización.')
               : 'Arma la cotización mientras conversas con tu cliente.' }}
       </p>
     </header>
@@ -874,7 +876,7 @@
             } @else {
               {{ modoEdicion
                   ? 'Se guardarán los cambios de ' + numeroCotizacion + ' y se descargará el PDF.'
-                  : 'Se creará la cotización y se descargará el PDF.' }}
+                  : 'Se creará la cotización, se descargará el PDF y quedará como enviada.' }}
             }
           </p>
         </div>

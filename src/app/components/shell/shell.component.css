@@ -62,6 +62,11 @@
 .tab.active { color: var(--accent-ink); }
 .tab-ico { width: 25px; height: 25px; }
 .tab.active .tab-ico { stroke-width: 2.05; }
+/* La sección actual no se distingue solo por el color (1,06:1 de luminancia con el gris): la
+   etiqueta va en negrita y el icono sobre una pastilla (QA 24). */
+.tab-lbl { font-weight: 500; }
+.tab.active .tab-lbl { font-weight: 700; }
+.tab.active .tab-ico { border-radius: 9px; background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); }
 /* Con la letra del navegador muy grande, la etiqueta crece hasta donde cabe en su pestaña
    (18,5 % de su ancho: «Productos», la más larga, ocupa ~93 %): nunca se corta en «Age…». */
 .tab { container-type: inline-size; }

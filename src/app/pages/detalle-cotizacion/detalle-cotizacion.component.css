@@ -58,7 +58,8 @@
   box-shadow: var(--shadow-card), inset 0 0 0 1px var(--accent-soft);
 }
 .ask-t { margin: 0 4px; font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.012em; }
-.ask-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* Con letra grande no caben lado a lado: se apilan en vez de pisarse (QA 24). */
+.ask-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr)); gap: 10px; }
 .ask-btns .btn { min-width: 0; padding-inline: 10px; }
 .ask-note { margin: 0 4px; font-size: 0.8125rem; color: var(--ink-2); }
 

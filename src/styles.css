@@ -532,6 +532,8 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
 /* Ocupado sin perder el foco (aria-disabled en vez de disabled): mismo aspecto. */
 .btn[aria-disabled="true"] { opacity: 0.45; cursor: progress; }
 .btn-block { width: 100%; }
+/* Un botón a todo el ancho parte su texto antes que salirse (letra al 200 %, QA 24). */
+.btn-block, .ask-btns .btn { white-space: normal; text-wrap: balance; text-align: center; padding-block: 8px; }
 .btn-sm { min-height: 36px; padding: 0 16px; font-size: 0.9375rem; letter-spacing: -0.006em; }
 
 .btn-primary {
@@ -1194,7 +1196,8 @@ h1.empty-title { margin: 0; }
   align-items: center;
   justify-content: center;
   gap: 4px;
-  width: 76px;
+  /* Crece con la letra: con 200 % «Desactivar» salía cortado («esactiv») en 76 px (QA 24). */
+  width: max(76px, 5.8em);
   padding: 0 4px;
   border: 0;
   color: #fff;

@@ -752,10 +752,13 @@ export class HistorialComponent implements OnInit, OnDestroy {
       },
       error: (e) => {
         this.ocupadoId = null;
-        fila?.cerrar();
+        // Desde las acciones deslizables, el foco vuelve a «⋯»: devolverlo al botón pulsado lo
+        // dejaba dentro de las acciones, que al cerrarse quedan inertes, y caía a <body> (QA 24).
+        const enAcciones = origen instanceof Element && !!origen.closest('[data-swipe-actions]');
+        fila?.cerrar(enAcciones);
         this.trasFalloEstado(c, e, 'No se pudo cambiar el estado. Revisa tu conexión e inténtalo de nuevo.',
           'No se pudo cambiar el estado: el servidor no respondió bien. Inténtalo de nuevo en un momento.');
-        this.focoTrasFallo(origen, c.id);
+        this.focoTrasFallo(enAcciones ? null : origen, c.id);
       }
     });
   }

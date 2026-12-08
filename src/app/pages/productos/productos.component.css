@@ -122,10 +122,11 @@
    sube a su propia fila y los botones quedan debajo, sin pisarse. */
 .sheet-head { container-type: inline-size; }
 @container (max-width: 21rem) {
-  .form-bar { grid-template-columns: auto auto; grid-template-areas: "titulo titulo" "cancelar guardar"; row-gap: 6px; }
-  .form-bar .sheet-title { grid-area: titulo; white-space: normal; text-wrap: balance; }
-  .form-bar > .bar-btn:first-child { grid-area: cancelar; }
-  .form-bar > .bar-btn--primary { grid-area: guardar; }
+  /* Flex con salto: si «Cancelar» y «Guardar» tampoco caben juntos (letra al 200 % en 320 px),
+     «Guardar» baja en vez de taparlo (QA 24). */
+  .form-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; row-gap: 6px; }
+  .form-bar .sheet-title { order: -1; flex: 1 0 100%; white-space: normal; text-wrap: balance; }
+  .form-bar > .bar-btn--primary { margin-left: auto; }
 }
 .bar-btn {
   justify-self: start;

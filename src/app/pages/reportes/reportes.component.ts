@@ -551,6 +551,30 @@ export class ReportesComponent implements OnInit {
     return total > 0 ? (parte / total) * 100 : 0;
   }
 
+  /**
+   * Porcentajes enteros del desglose por tipo que suman 100: redondear cada uno por su cuenta
+   * daba 50 % + 38 % + 13 % = 101 % (QA 24). Se reparte por mayor resto.
+   */
+  private pctTipo: { de: unknown; v: number[] } = { de: null, v: [] };
+  porcentajeTipo(i: number): number {
+    const lista = this.resumen?.porTipoEvento ?? [];
+    if (this.pctTipo.de !== lista) {
+      const exactos = lista.map(t => this.porcentaje(t.ingreso));
+      const base = exactos.map(Math.floor);
+      const suma = exactos.reduce((a, x) => a + x, 0);
+      // Solo si de verdad suman 100 (con datos); si no, cada uno redondeado.
+      if (Math.abs(suma - 100) < 0.01) {
+        let faltan = 100 - base.reduce((a, x) => a + x, 0);
+        exactos.map((x, k) => ({ k, resto: x - base[k] })).sort((a, b) => b.resto - a.resto)
+          .forEach(({ k }) => { if (faltan > 0) { base[k]++; faltan--; } });
+        this.pctTipo = { de: lista, v: base };
+      } else {
+        this.pctTipo = { de: lista, v: exactos.map(Math.round) };
+      }
+    }
+    return this.pctTipo.v[i] ?? 0;
+  }
+
   /** Ancho de la barra de ranking, relativo al primero de la lista. */
   anchoRanking(ingreso: number): number {
     const mayor = this.resumen?.topProductos?.[0]?.ingreso ?? 0;

@@ -298,7 +298,7 @@
               <span class="empty-title">Ninguna con «{{ textoBusqueda }}» ese día</span>
               <span class="empty-sub">La búsqueda va dentro del día elegido. Quítalo para buscar en toda la agenda.</span>
               <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="elegirDia(diaSeleccionado)">Buscar en toda la agenda</button>
-            } @else if (diaSeleccionado && filtro !== 'TODAS') {
+            } @else if (diaSeleccionado && filtro !== 'TODAS' && conteo.TODAS > 0) {
               <span class="empty-title">Ninguna en {{ filtroEnTexto }} ese día</span>
               <span class="empty-sub">Ese día hay cotizaciones con otro estado.</span>
               <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="verTodas()">Ver todas</button>
