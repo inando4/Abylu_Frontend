@@ -1,6 +1,6 @@
 import { rescatarFoco, vigilarFoco } from '../../shared/ui/foco';
 import { Title } from '@angular/platform-browser';
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, PLATFORM_ID, inject, OnDestroy } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, PLATFORM_ID, inject, OnDestroy } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -103,7 +103,7 @@ function subtotalValido(items: AbstractControl[]): number {
   templateUrl: './cotizacion.component.html',
   styleUrl: './cotizacion.component.css'
 })
-export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuardar {
+export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, ConCambiosSinGuardar {
   /** Tras «Reintentar», el foco no se pierde cuando el botón desaparece. */
   protected readonly vigilarFoco = vigilarFoco;
 
@@ -622,6 +622,14 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
    * cotización nueva; en edición, un id que falta es un producto que de verdad se desactivó.
    */
   private reubicarPorNombre(): void {
+    // Un producto renombrado en el catálogo: la fila muestra el nombre actual, que es el que
+    // guardará el servidor y saldrá en el PDF (QA 22).
+    for (const g of this.items.controls) {
+      const id = g.get('productoId')?.value;
+      if (g.get('esPersonalizado')?.value || id == null) continue;
+      const p = this.productos.find(x => x.id === +id);
+      if (p && p.nombre !== g.get('nombreProducto')?.value) g.patchValue({ nombreProducto: p.nombre }, { emitEvent: false });
+    }
     if (this.modoEdicion) return;
     for (const g of this.items.controls) {
       const id = g.get('productoId')?.value;
@@ -837,6 +845,10 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   confirmarGeneracion(): void {
     if (this.cargando || this.guardandoBorrador) return;
     this.confirmOpen = false;
+    // La confirmación pudo quedar abierta hasta pasada la medianoche.
+    const fecha = this.cotizacionForm.get('fechaEvento')!;
+    fecha.updateValueAndValidity({ emitEvent: false });
+    if (fecha.invalid) { this.validarFormulario(); return; }
     if (this.confirmAccion === 'borrador') {
       this.ejecutarGuardarBorrador();
     } else {
@@ -1010,6 +1022,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
    * la escala que rige esa cantidad, no de la última que se tocó; si no, cantidad × precio.
    */
   onCantidadCambiada(index: number): void {
+    this.anunciarEscalaMasBarata(index);
     const itemGroup = this.items.at(index) as FormGroup;
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const productoId = itemGroup.get('productoId')?.value;
@@ -1113,6 +1126,26 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
    * puede salir más caro que la escala misma (99 → S/ 702.90; 100 → S/ 645). Se avisa y se ofrece
    * cobrar el precio de esa escala, que es lo que haría el vendedor.
    */
+  private avisoEscalaTimer?: ReturnType<typeof setTimeout>;
+  private avisoEscalaDicho = '';
+
+  /** El aviso «Por 100 sale menos» aparece sin que el lector de pantalla lo diga: al dejar de
+   *  teclear se anuncia una vez (QA 22). */
+  private anunciarEscalaMasBarata(index: number): void {
+    clearTimeout(this.avisoEscalaTimer);
+    this.avisoEscalaTimer = setTimeout(() => {
+      const item = this.items.at(index);
+      const mejor = item ? this.escalaMasBarata(item) : null;
+      if (!item || !mejor) { this.avisoEscalaDicho = ''; return; }
+      const cantidad = item.get('cantidad')?.value;
+      const clave = `${index}:${cantidad}:${mejor.cantidad}`;
+      if (clave === this.avisoEscalaDicho) return;
+      this.avisoEscalaDicho = clave;
+      const soles = mejor.precioTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      this.anunciar(`${this.nombreItem(item)}: por ${mejor.cantidad} sale S/ ${soles}, menos que por ${cantidad}. Puedes cobrar ese precio.`);
+    }, 800);
+  }
+
   escalaMasBarata(item: AbstractControl): ProductoPrecioEscala | null {
     const v = item.getRawValue();
     if (v.productoId == null || v.esIlimitado || v.esPersonalizado || v.precioManual || !item.get('cantidad')?.valid) return null;
@@ -1259,6 +1292,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   /** Validación compartida entre «Generar PDF» y «Guardar borrador». */
   private validarFormulario(): boolean {
+    // «Hoy» elegido antes de medianoche ya es ayer: el validador solo corría al cambiar la fecha (QA 22).
+    this.cotizacionForm.get('fechaEvento')?.updateValueAndValidity({ emitEvent: false });
     this.avisarExcesoFilas = false;
     this.intentado = true;
 
@@ -1443,7 +1478,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
         this.olvidarBorradorLocal();
         this.mostrarEnAgenda(cotizacion.id);
         const texto = this.modoEdicion ? `${cotizacion.numeroCotizacion} · cambios guardados` : `${cotizacion.numeroCotizacion} · borrador guardado`;
-        this.router.navigate(['/historial', cotizacion.id], { replaceUrl: true }).then(() => this.toast.mostrar(texto));
+        this.irAlDetalle(cotizacion.id, texto);
       },
       error: (err) => {
         this.guardandoBorrador = false;
@@ -1492,8 +1527,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
             const terminar = (texto: string, tipo: 'ok' | 'error' = 'ok') => {
               this.cargando = false;
               this.toast.cerrar(aviso);
-              this.router.navigate(['/historial', cotizacion.id], { replaceUrl: true })
-                .then(() => this.toast.mostrar(texto, tipo, tipo === 'ok' ? 2600 : 7000));
+              this.irAlDetalle(cotizacion.id, texto, tipo, tipo === 'ok' ? 2600 : 7000);
             };
             if (!nueva) { terminar(`${cotizacion.numeroCotizacion} · PDF descargado`); return; }
             this.cotizacionService.cambiarEstado(cotizacion.id, 'ENVIADA').subscribe({
@@ -1505,8 +1539,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
             this.cargando = false;
             this.toast.cerrar(aviso);
             const como = nueva ? ' como borrador' : '';
-            this.router.navigate(['/historial', cotizacion.id], { replaceUrl: true })
-              .then(() => this.toast.mostrar(`${cotizacion.numeroCotizacion} se guardó${como}, pero el PDF falló: vuelve a intentarlo con «Descargar PDF».`, 'error', 7000));
+            this.irAlDetalle(cotizacion.id, `${cotizacion.numeroCotizacion} se guardó${como}, pero el PDF falló: vuelve a intentarlo con «Descargar PDF».`, 'error', 7000);
           }
         });
       },
@@ -2161,7 +2194,39 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   /** Salir de una cotización nueva a medias no la pierde: se avisa que quedó en este dispositivo. */
+  /** Alto real de la barra fija (crece con letra grande): reserva ese espacio bajo el formulario. */
+  private altoBarra?: ResizeObserver;
+
+  ngAfterViewInit(): void {
+    if (!this.browser || typeof ResizeObserver === 'undefined') return;
+    const barra = this.host.querySelector<HTMLElement>('.compose-bar');
+    if (!barra) return;
+    this.altoBarra = new ResizeObserver(() =>
+      document.documentElement.style.setProperty('--compose-h', `${Math.ceil(barra.getBoundingClientRect().height)}px`));
+    this.altoBarra.observe(barra);
+  }
+
+  /** La pantalla ya se cerró (la persona se fue a otra mientras se guardaba). */
+  private destruido = false;
+
+  /**
+   * Tras guardar se abre el detalle; si mientras esperaba la persona se fue a otra pantalla
+   * (p. ej. a editar un producto), se queda donde está y el aviso ofrece «Ver»: antes la app la
+   * sacaba de ahí y perdía lo que estaba escribiendo (QA 22).
+   */
+  private irAlDetalle(id: number, texto: string, tipo: 'ok' | 'error' = 'ok', ms = 2600): void {
+    if (this.destruido) {
+      this.toast.mostrar(texto, tipo, Math.max(ms, 6000), { etiqueta: 'Ver', ejecutar: () => this.router.navigate(['/historial', id]) });
+      return;
+    }
+    this.router.navigate(['/historial', id], { replaceUrl: true }).then(() => this.toast.mostrar(texto, tipo, ms));
+  }
+
   ngOnDestroy(): void {
+    this.destruido = true;
+    clearTimeout(this.avisoEscalaTimer);
+    this.altoBarra?.disconnect();
+    if (this.browser) document.documentElement.style.removeProperty('--compose-h');
     if (!this.browser || this.modoEdicion) return;
     try {
       if (localStorage.getItem(this.claveLocal)) {

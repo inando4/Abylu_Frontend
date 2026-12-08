@@ -23,7 +23,8 @@ export function rescatarFoco(...selectores: string[]): void {
       if (el && el.isConnected && !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0
           && !el.closest('[inert]')) {
         // Un título sin tabindex no acepta el foco: se le da uno solo programático.
-        if (/^H[1-6]$/.test(el.tagName) && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+        // Igual un aviso (p. ej. «Llegaste al máximo de 8»): se lee al recibir el foco.
+        if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
         el.focus();
         if (document.activeElement === el) return;
         break;

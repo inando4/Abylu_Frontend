@@ -80,10 +80,13 @@ export class LoginComponent {
   }
 
   /** Tras entrar: la pantalla que se pidió con un enlace directo (solo rutas internas) o la agenda. */
-  private destino(): string {
+  private destino(invitado = false): string {
     const volver = this.router.parseUrl(this.router.url).queryParams['volver'];
-    return typeof volver === 'string' && volver.startsWith('/') && !volver.startsWith('//') && !volver.startsWith('/login')
-      ? volver : '/historial';
+    const valido = typeof volver === 'string' && volver.startsWith('/') && !volver.startsWith('//') && !volver.startsWith('/login');
+    // Entrar como invitado reinicia los datos de prueba: una cotización concreta del enlace ya no
+    // existe y se abría con error (QA 22). Se conserva la sección, no el registro.
+    if (valido && invitado && /\/\d+(?:[/?#]|$)/.test(volver)) return '/' + volver.split('/')[1].split(/[?#]/)[0];
+    return valido ? volver : '/historial';
   }
 
   /** Muestra u oculta la contraseña en el campo correspondiente. */
@@ -102,7 +105,7 @@ export class LoginComponent {
     this.error.set(null);
 
     this.auth.guestLogin().subscribe({
-      next: () => this.router.navigateByUrl(this.destino(), { replaceUrl: true }),
+      next: () => this.router.navigateByUrl(this.destino(true), { replaceUrl: true }),
       error: (err: HttpErrorResponse) => this.fallo(
         err?.status === 0
           ? 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.'

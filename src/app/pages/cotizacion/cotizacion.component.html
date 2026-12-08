@@ -369,7 +369,7 @@
                            [style.width.ch]="anchoCantidad(item.get('cantidad')?.value)"
                            [attr.aria-label]="'Cantidad de ' + nombreItem(item)"
                            [attr.aria-invalid]="campoConError(item, 'cantidad')"
-                           [attr.aria-describedby]="campoConError(item, 'cantidad') ? 'err-item-' + i : null"
+                           [attr.aria-describedby]="campoConError(item, 'cantidad') ? 'err-item-' + i : (escalaMasBarata(item) ? 'aviso-escala-' + i : null)"
                            (input)="onCantidadCambiada(i)" />
                     <button type="button" [attr.aria-label]="'Más cantidad de ' + nombreItem(item)" (click)="pasoCantidad(i, 1)"
                             [disabled]="(+item.get('cantidad')?.value || 0) >= maxCantidad">
@@ -412,7 +412,7 @@
                   </p>
                 }
                 @if (escalaMasBarata(item); as mejor) {
-                  <p class="it-origen is-aviso" data-testid="aviso-escala-mas-barata">
+                  <p class="it-origen is-aviso" data-testid="aviso-escala-mas-barata" [id]="'aviso-escala-' + i">
                     Por {{ mejor.cantidad }} sale S/&nbsp;{{ mejor.precioTotal | number:'1.2-2' }}, menos que por {{ item.get('cantidad')?.value }}.
                     <button type="button" class="it-origen-btn" (click)="cobrarEscala(i, mejor, $event)">Cobrar S/&nbsp;{{ mejor.precioTotal | number:'1.2-2' }}</button>
                   </p>
@@ -684,7 +684,8 @@
 
 <!-- ══════════════ Catálogo (bottom sheet) ══════════════ -->
 @if (pickerOpen) {
-  <div class="sheet-layer" appSheet (sheetDismiss)="cerrarPicker()">
+  <div class="sheet-layer" appSheet (sheetDismiss)="cerrarPicker()"
+       [sheetFocoAlternativo]="['[data-testid=nota-tope]', '.cart .it:last-child input[formcontrolname=cantidad]']">
     <div class="sheet-scrim" (click)="cerrarPicker()"></div>
     <section class="sheet sheet--tall sheet--picker" data-sheet-panel tabindex="-1"
              role="dialog" aria-modal="true" aria-labelledby="picker-title">

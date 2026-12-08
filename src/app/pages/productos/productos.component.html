@@ -271,6 +271,11 @@
                      [attr.aria-invalid]="!!errorNombre"
                      [attr.aria-describedby]="errorNombre ? 'err-prod-nombre' : null"
                      formControlName="nombre" />
+              <!-- Cada error va dentro de su campo: debajo del grupo, el de Nombre quedaba bajo
+                   Categoría (QA 22). -->
+              @if (errorNombre; as e) {
+                <span class="field-err" role="alert" id="err-prod-nombre">{{ e }}</span>
+              }
             </div>
             <div class="cell field">
               <label class="field-label" for="prod-categoria">Categoría <span class="req" aria-hidden="true">*</span></label>
@@ -284,6 +289,9 @@
                   <option [value]="c">{{ formatCategoria(c) }}</option>
                 }
               </select>
+              @if (errorCategoria; as e) {
+                <span class="field-err" role="alert" id="err-prod-categoria">{{ e }}</span>
+              }
             </div>
             @if (esIlimitado) {
               <div class="cell field">
@@ -296,19 +304,12 @@
                          [attr.aria-describedby]="form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid ? 'err-prod-precio' : null"
                          formControlName="precioUnitario" />
                 </div>
+                @if (form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid) {
+                  <span class="field-err" role="alert" id="err-prod-precio">{{ form.get('precioUnitario')?.hasError('decimales') ? 'Usa como máximo 2 decimales.' : form.get('precioUnitario')?.hasError('max') ? 'El precio fijo no puede pasar de S/ 100,000: revisa que no sobre un cero.' : 'El precio fijo debe ser mayor a 0.' }}</span>
+                }
               </div>
             }
           </div>
-
-          @if (errorNombre; as e) {
-            <div class="form-error" role="alert" id="err-prod-nombre">{{ e }}</div>
-          }
-          @if (errorCategoria; as e) {
-            <div class="form-error" role="alert" id="err-prod-categoria">{{ e }}</div>
-          }
-          @if (esIlimitado && form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid) {
-            <div class="form-error" role="alert" id="err-prod-precio">{{ form.get('precioUnitario')?.hasError('decimales') ? 'Usa como máximo 2 decimales.' : 'El precio fijo debe ser mayor a 0.' }}</div>
-          }
           <p class="group-note">
             @if (esIlimitado) {
               Los ilimitados cobran solo el precio fijo — no llevan escalas.
@@ -374,7 +375,7 @@
                 <div class="form-error" role="alert" id="err-escalas" data-testid="error-escalas">{{ e }}</div>
               }
               @if (escalas.hasError('cantidadesDuplicadas')) {
-                <div class="form-error" role="alert" id="err-escalas-rep">Hay dos escalas con la misma cantidad.</div>
+                <div class="form-error" role="alert" id="err-escalas-rep">Hay dos escalas de {{ cantidadDuplicada | number }} unidades: cambia o quita una (están marcadas en rojo).</div>
               } @else if (!errorEscalas && avisoEscalas) {
                 <p class="group-note escala-aviso" role="status" data-testid="aviso-escalas">{{ avisoEscalas }}</p>
               }

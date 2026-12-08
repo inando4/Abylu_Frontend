@@ -136,7 +136,8 @@ export class ProductosComponent implements OnInit {
         if (this.escalas.length > 0) this.escalasApartadas = this.escalas.getRawValue();
         this.escalas.clear();
         if (this.precioApartado != null) precio.setValue(this.precioApartado, { emitEvent: false });
-        precio.setValidators([Validators.required, Validators.min(0.01), dosDecimales]);
+        // Mismo tope por unidad que las escalas: un cero de más no pasa sin aviso (QA 22).
+        precio.setValidators([Validators.required, Validators.min(0.01), Validators.max(100_000), dosDecimales]);
       } else {
         if (+precio.value > 0) this.precioApartado = +precio.value;
         precio.setValue(0, { emitEvent: false });
@@ -231,6 +232,8 @@ export class ProductosComponent implements OnInit {
 
   limpiarBusqueda(): void {
     this.busqueda = '';
+    // La «×» desaparece al pulsarla: el foco vuelve al buscador (QA 22).
+    rescatarFoco('[data-testid="buscar-producto"]');
   }
 
   emoji(p: ProductoGestion): string {
@@ -377,6 +380,18 @@ export class ProductosComponent implements OnInit {
     if (!c || v === null || v === '' || !(c.dirty || this.intentoGuardar)) return false;
     return this.escalas.controls.some((g, j) => j !== i && g.get('cantidad')?.value !== null
       && g.get('cantidad')?.value !== '' && Number(g.get('cantidad')?.value) === Number(v));
+  }
+
+  /** Primera cantidad que se repite entre escalas: el aviso dice cuál es (QA 22). */
+  get cantidadDuplicada(): number | null {
+    const vistas = new Set<number>();
+    for (const g of this.escalas.controls) {
+      const v = g.get('cantidad')?.value;
+      if (v === null || v === '') continue;
+      if (vistas.has(Number(v))) return Number(v);
+      vistas.add(Number(v));
+    }
+    return null;
   }
 
   verErrorEscala(i: number, campo: 'cantidad' | 'precioTotal'): boolean {

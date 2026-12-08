@@ -1368,7 +1368,8 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
 @media (max-width: 1023px) {
   /* Fuera del compositor, lo enfocado con Tab tampoco queda bajo la cabecera ni la tab bar (QA 19). */
   :root { scroll-padding-top: calc(var(--nav-h) + 12px); scroll-padding-bottom: calc(var(--tab-space) + 16px); }
-  :root:has(.compose-bar) { scroll-padding-top: 64px; scroll-padding-bottom: 150px; }
+  /* La barra crece con letra grande o zoom (QA 22): lo enfocado queda por encima de su alto real. */
+  :root:has(.compose-bar) { scroll-padding-top: 64px; scroll-padding-bottom: max(150px, calc(var(--compose-h, 0px) + 40px)); }
   /* Pantalla bajita (teclado abierto, horizontal) escribiendo: la barra del total se aparta. */
   @media (max-height: 520px) {
     :root:has(.composer :is(input, textarea, select):focus) .compose-bar {
@@ -1396,6 +1397,21 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
    contenedor, que ahí no se pinta; el campo mismo lleva el contorno (QA 21). */
 @media (forced-colors: active) {
   :is(input, select, textarea):focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
+  /* Botones sin borde: ahí perdían su fondo y parecían texto (QA 22). */
+  :is(.btn, .pa, .fchip, .dchip, .seg-btn, .nav-btn, .wd, .tipo-chips button) { border: 1px solid ButtonText; }
+  /* Lo elegido se marcaba solo con el fondo, que este modo quita: se pinta con el color de
+     selección del sistema (filtros, sección actual, fecha, tipo de evento, periodo). */
+  .seg-thumb { display: none; }
+  :is([aria-pressed="true"], [aria-current="page"], [aria-current="true"]):not(.toggle-password) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+    border-color: Highlight;
+  }
+  :is([aria-pressed="true"], [aria-current="page"], [aria-current="true"]):not(.toggle-password) * {
+    color: inherit !important;
+    background: transparent !important;
+  }
 }
 
 /* Vocabulario según el dispositivo: «Toca» con el dedo, «Haz clic» con ratón. */

@@ -401,6 +401,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
     this.diaSeleccionado = null;
     this.recalcular();
     this.anunciarSemana();
+    // «Hoy» desaparece al pulsarlo: el foco pasa al día de hoy (QA 22).
+    rescatarFoco('.week-days .wd.is-today', '#week-title');
   }
 
   get semanaEsActual(): boolean {
@@ -880,6 +882,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
   verTodas(): void {
     this.filtro = 'TODAS';
     this.recalcular();
+    // El botón vivía en la lista vacía, que desaparece: el foco va al filtro «Todas» (QA 22).
+    rescatarFoco('.ag-filtros .fchip.on');
   }
 
   get etiquetaDiaSel(): string {

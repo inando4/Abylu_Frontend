@@ -7,7 +7,7 @@
   margin: 0 auto;
   padding:
     calc(var(--nav-h) + var(--safe-t)) max(var(--gutter), env(safe-area-inset-right))
-    calc(var(--safe-b) + 132px) max(var(--gutter), env(safe-area-inset-left));
+    calc(var(--safe-b) + max(132px, var(--compose-h, 0px) + 32px)) max(var(--gutter), env(safe-area-inset-left));
   animation: fade-in 220ms ease-out backwards;
 }
 .cmp-title h1 { font-size: 1.875rem; }

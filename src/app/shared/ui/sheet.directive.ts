@@ -1,3 +1,4 @@
+import { rescatarFoco } from './foco';
 import {
   AfterViewInit,
   Directive,
@@ -63,6 +64,9 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
   @Output() readonly sheetDismiss = new EventEmitter<void>();
   /** false: no agrega entrada al historial (Atrás no lo cierra; lo maneja quien lo abrió). */
   @Input() sheetHistorial = true;
+  /** Destinos del foco al cerrar si el control que abrió la hoja ya no lo acepta (p. ej. quedó
+   *  deshabilitado: «Agregar del catálogo» al llegar al tope). Sin ellos, el título de la pantalla. */
+  @Input() sheetFocoAlternativo: string[] = [];
 
   private readonly el: HTMLElement = inject(ElementRef).nativeElement;
   private readonly zone = inject(NgZone);
@@ -137,7 +141,11 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     // Devuelve el foco al control que abrió el sheet si el foco quedó huérfano o dentro de él.
     const activo = document.activeElement;
     const huerfano = !activo || activo === document.body || !activo.isConnected || this.el.contains(activo);
-    if (huerfano && this.disparador?.isConnected) {
+    if (huerfano && !(this.disparador?.isConnected && !(this.disparador as HTMLButtonElement).disabled)) {
+      // El foco caía a <body> sin anillo visible y el siguiente Tab salía de la página (QA 22).
+      rescatarFoco(...this.sheetFocoAlternativo, '#contenido h1', 'main h1');
+    }
+    if (huerfano && this.disparador?.isConnected && !(this.disparador as HTMLButtonElement).disabled) {
       this.disparador.focus({ preventScroll: true });
       // Con teclado el foco nunca queda escondido: si el disparador quedó fuera de la vista
       // (p. ej. productos agregados encima del botón), se lleva a la vista. Con el dedo la
