@@ -37,7 +37,7 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await page.getByTestId('btn-nuevo-producto').click();
     await expect(page.getByTestId('sheet-producto')).toBeVisible();
 
-    await page.getByRole('textbox', { name: 'Nombre *' }).fill('Churros E2E');
+    await page.getByRole('textbox', { name: 'Nombre', exact: true }).fill('Churros E2E');
     await page.getByLabel('Categoría').selectOption('snack');
     await page.getByRole('button', { name: 'Añadir escala' }).click();
     await page.getByLabel('Cantidad de la escala 1').fill('50');
@@ -54,7 +54,7 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await entrarComoInvitado(page);
 
     await page.getByTestId('btn-nuevo-producto').click();
-    await page.getByRole('textbox', { name: 'Nombre *' }).fill('Duplicado E2E');
+    await page.getByRole('textbox', { name: 'Nombre', exact: true }).fill('Duplicado E2E');
     await page.getByLabel('Categoría').selectOption('snack');
     await page.getByRole('button', { name: 'Añadir escala' }).click();
     await page.getByLabel('Cantidad de la escala 1').fill('50');
@@ -76,7 +76,7 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await fila.getByRole('button', { name: 'Editar Canchita Demo' }).click();
     await expect(page.getByTestId('sheet-producto')).toBeVisible();
 
-    await page.getByRole('textbox', { name: 'Nombre *' }).fill('Canchita Demo Editada');
+    await page.getByRole('textbox', { name: 'Nombre', exact: true }).fill('Canchita Demo Editada');
     await page.getByTestId('btn-guardar-producto').click();
 
     await expect(page.getByTestId('sheet-producto')).toBeHidden();

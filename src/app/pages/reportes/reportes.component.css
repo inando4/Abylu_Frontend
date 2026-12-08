@@ -266,7 +266,7 @@
 .fuera-amt { font-variant-numeric: tabular-nums; }
 .fuera-sub { margin: 4px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--ink-2); }
 .fuera-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.fuera-chip { padding: 4px 10px; border-radius: 999px; background: var(--bg-elev); box-shadow: var(--shadow-card); font-size: 0.8125rem; }
+.fuera-chip { max-width: 100%; overflow-wrap: anywhere; padding: 4px 10px; border-radius: 999px; background: var(--bg-elev); box-shadow: var(--shadow-card); font-size: 0.8125rem; }
 .fuera-chip b { font-weight: 700; color: var(--coral-ink); }
 
 /* ── Clientes ── */

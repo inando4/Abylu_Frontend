@@ -96,7 +96,7 @@
       </div>
     </div>
   } @else {
-  <form class="composer" [class.is-cargando]="cargandoEdicion" [attr.aria-busy]="cargandoEdicion || null"
+  <form class="composer" [class.is-cargando]="cargandoEdicion" [attr.aria-busy]="cargando || guardandoBorrador || null"
         [formGroup]="cotizacionForm" (ngSubmit)="generarPdf()" novalidate>
 
     <header class="large-title cmp-title">
@@ -128,7 +128,7 @@
     }
 
     <!-- ══════════ Cliente ══════════ -->
-    <section class="group-block" [attr.inert]="cargandoEdicion || null" aria-labelledby="sec-cliente">
+    <section class="group-block" [attr.inert]="cargando || guardandoBorrador || null" aria-labelledby="sec-cliente">
       <h2 class="group-title" id="sec-cliente">Cliente y lugar</h2>
       <div class="group">
         <div class="cell crow" [class.is-invalid]="invalido('clienteTelefono')">
@@ -138,10 +138,10 @@
             </svg>
           </span>
           <div class="crow-main">
-            <label class="crow-label" for="cot-telefono">Teléfono del cliente <span class="req">*</span></label>
+            <label class="crow-label" for="cot-telefono">Teléfono del cliente <span class="req" aria-hidden="true">*</span></label>
             <div class="field-row">
               <span class="field-prefix">+51</span>
-              <input id="cot-telefono" class="field-input" type="tel" inputmode="tel"
+              <input id="cot-telefono" aria-required="true" class="field-input" type="tel" inputmode="tel"
                      autocomplete="tel-national" enterkeyhint="next"
                      data-testid="cliente-telefono"
                      formControlName="clienteTelefono"
@@ -167,8 +167,8 @@
             </svg>
           </span>
           <div class="crow-main">
-            <label class="crow-label" for="cot-lugar">Lugar del evento <span class="req">*</span></label>
-            <input id="cot-lugar" class="field-input" type="text" enterkeyhint="next"
+            <label class="crow-label" for="cot-lugar">Lugar del evento <span class="req" aria-hidden="true">*</span></label>
+            <input id="cot-lugar" aria-required="true" class="field-input" type="text" enterkeyhint="next"
                    data-testid="lugar-evento"
                    formControlName="lugarEvento"
                    [attr.maxlength]="maxTexto"
@@ -187,7 +187,7 @@
     </section>
 
     <!-- ══════════ Cuándo ══════════ -->
-    <section class="group-block" [attr.inert]="cargandoEdicion || null" aria-labelledby="sec-cuando">
+    <section class="group-block" [attr.inert]="cargando || guardandoBorrador || null" aria-labelledby="sec-cuando">
       <h2 class="group-title" id="sec-cuando">Evento</h2>
       <div class="group">
         <div class="cell crow crow--top" [class.is-invalid]="invalido('fechaEvento')">
@@ -199,7 +199,7 @@
           </span>
           <div class="crow-main">
             <div class="crow-line">
-              <span class="crow-label" id="lbl-fecha">Fecha del evento <span class="req">*</span></span>
+              <span class="crow-label" id="lbl-fecha">Fecha del evento <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obligatoria)</span></span>
               <span class="crow-value" [class.is-empty]="!fechaElegida">{{ fechaElegida ? fechaLegible : 'Sin elegir' }}</span>
             </div>
             <div class="chip-row date-chips" role="group" aria-labelledby="lbl-fecha">
@@ -297,7 +297,7 @@
     </section>
 
     <!-- ══════════ Productos ══════════ -->
-    <section class="group-block" [attr.inert]="cargandoEdicion || null" aria-labelledby="sec-carrito">
+    <section class="group-block" [attr.inert]="cargando || guardandoBorrador || null" aria-labelledby="sec-carrito">
       <div class="group-title">
         <h2 id="sec-carrito">Productos <span class="req">*</span></h2>
         <span class="meta">{{ items.length }} {{ items.length === 1 ? 'producto' : 'productos' }}</span>
@@ -528,7 +528,7 @@
     </section>
 
     <!-- ══════════ Ajustes ══════════ -->
-    <section class="group-block" [attr.inert]="cargandoEdicion || null" aria-labelledby="sec-ajustes">
+    <section class="group-block" [attr.inert]="cargando || guardandoBorrador || null" aria-labelledby="sec-ajustes">
       <h2 class="group-title" id="sec-ajustes">Ajustes de costo</h2>
       <div class="group">
         <div class="cell field field-inline">
@@ -570,7 +570,7 @@
     </section>
 
     <!-- ══════════ Notas ══════════ -->
-    <section class="group-block" [attr.inert]="cargandoEdicion || null" aria-labelledby="sec-notas">
+    <section class="group-block" [attr.inert]="cargando || guardandoBorrador || null" aria-labelledby="sec-notas">
       <h2 class="group-title" id="sec-notas">Notas</h2>
       <div class="group">
         <div class="cell field">

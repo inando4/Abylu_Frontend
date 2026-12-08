@@ -264,8 +264,8 @@
         <div class="sheet-body">
           <div class="group">
             <div class="cell field">
-              <label class="field-label" for="prod-nombre">Nombre <span class="req">*</span></label>
-              <input id="prod-nombre" class="field-input" type="text" maxlength="255"
+              <label class="field-label" for="prod-nombre">Nombre <span class="req" aria-hidden="true">*</span></label>
+              <input id="prod-nombre" aria-required="true" class="field-input" type="text" maxlength="255"
                      [attr.data-sheet-autofocus]="editando ? null : ''"
                      placeholder="Ej. Estación de nachos"
                      [attr.aria-invalid]="!!errorNombre"
@@ -273,8 +273,8 @@
                      formControlName="nombre" />
             </div>
             <div class="cell field">
-              <label class="field-label" for="prod-categoria">Categoría <span class="req">*</span></label>
-              <select id="prod-categoria" class="field-input" formControlName="categoria"
+              <label class="field-label" for="prod-categoria">Categoría <span class="req" aria-hidden="true">*</span></label>
+              <select id="prod-categoria" aria-required="true" class="field-input" formControlName="categoria"
                       [attr.aria-invalid]="!!errorCategoria"
                       [attr.aria-describedby]="errorCategoria ? 'err-prod-categoria' : null">
                 @if (!form.get('categoria')?.value) {
@@ -287,10 +287,10 @@
             </div>
             @if (esIlimitado) {
               <div class="cell field">
-                <label class="field-label" for="prod-precio">Precio fijo (S/) <span class="req">*</span></label>
+                <label class="field-label" for="prod-precio">Precio fijo (S/) <span class="req" aria-hidden="true">*</span></label>
                 <div class="field-row">
                   <span class="field-prefix">S/</span>
-                  <input id="prod-precio" class="field-input" type="number"
+                  <input id="prod-precio" aria-required="true" class="field-input" type="number"
                          min="0" step="0.01" inputmode="decimal"
                          [attr.aria-invalid]="form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid"
                          [attr.aria-describedby]="form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid ? 'err-prod-precio' : null"
@@ -382,7 +382,10 @@
           }
 
           @if (editando) {
-            @if (esIlimitado) {
+            @if (esIlimitado && editando.categoria !== 'ilimitado') {
+              <!-- Pasar a «Ilimitado» no convierte las líneas ya cotizadas por cantidad (QA 20). -->
+              <p class="group-note">Si cambias el nombre, también cambia en las cotizaciones que ya lo incluyen. Las que ya lo tienen lo siguen cobrando por cantidad; las nuevas lo cobran como ilimitado.</p>
+            } @else if (esIlimitado) {
               <p class="group-note">Si cambias el nombre, también cambia en las cotizaciones que ya lo incluyen. Su precio fijo no cambia en ellas hasta que edites una: al guardarla, toma el precio nuevo.</p>
             } @else {
               <p class="group-note">Si cambias el nombre, también cambia en las cotizaciones que ya lo incluyen; sus precios no cambian.</p>

@@ -187,7 +187,8 @@
                        [class.is-soon]="dias(c.fechaEvento) >= 0 && dias(c.fechaEvento) <= 7"
                        [class.is-sel]="esDesktop && seleccionadaId === c.id"
                        [class.pend-largo]="c.total >= 100000">
-                <button type="button" class="pend-open" [attr.data-row-id]="c.id" (click)="abrir(c)">
+                <button type="button" class="pend-open" [attr.data-row-id]="c.id" (click)="abrir(c)"
+                        [attr.aria-current]="esDesktop && seleccionadaId === c.id ? 'true' : null">
                   <span class="pend-when">
                     Evento {{ rel(c.fechaEvento) }}
                   </span>

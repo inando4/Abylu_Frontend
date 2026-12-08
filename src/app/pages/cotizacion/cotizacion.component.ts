@@ -664,6 +664,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   private precioDeCotizacion = new WeakSet<AbstractControl>();
   /** Filas cobradas con «Cobrar S/ X» → cantidad de esa escala. Lo puso la app, no la persona. */
   private cobroDeEscala = new WeakMap<AbstractControl, number>();
+  /** Filas cuyo subtotal se escribió sin cantidad: ese importe es el de la fila (QA 20). */
+  private importeSinCantidad = new WeakSet<AbstractControl>();
   precioAnteriorDe(item: AbstractControl): number | null {
     return this.precioAnterior.get(item) ?? null;
   }
@@ -1006,6 +1008,16 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       this.cobroDeEscala.delete(itemGroup);
       itemGroup.patchValue({ precioManual: false, subtotalFijo: null });
     }
+    // Subtotal escrito con la cantidad vacía: al poner la cantidad, la fila sigue valiendo ese
+    // importe (antes se descartaba y quedaba «a mano» con el precio de la escala, QA 20).
+    if (this.importeSinCantidad.has(itemGroup)) {
+      const fijo = +itemGroup.get('subtotalFijo')?.value || 0;
+      if (cantidad > 0 && Number.isInteger(cantidad) && cantidad <= MAX_CANTIDAD && fijo > 0) {
+        const precio = Math.round((fijo / cantidad) * 10000) / 10000;
+        itemGroup.patchValue({ precioUnitarioVista: precio, precioUnitarioManual: precio, subtotalItem: fijo });
+      }
+      return;
+    }
     // Importe escrito a mano (p. ej. S/ 10 por 3): su precio exacto (10/3) sigue valiendo para
     // la cantidad nueva; el redondeado a 4 decimales daría 9,999.90 en vez de 10,000 por 3000.
     const fijoAntes = +itemGroup.get('subtotalFijo')?.value || 0;
@@ -1048,6 +1060,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const grupo = this.items.at(index) as FormGroup;
     this.precioDeCotizacion.delete(grupo);
     this.cobroDeEscala.delete(grupo);
+    this.importeSinCantidad.delete(grupo);
     grupo.patchValue({ precioManual: false, subtotalFijo: null });
     this.onCantidadCambiada(index);
     // El botón desaparece: el foco pasa al precio de la misma fila (no se pierde en la página).
@@ -1105,9 +1118,15 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const itemGroup = this.items.at(index) as FormGroup;
     this.precioDeCotizacion.delete(itemGroup);
     this.cobroDeEscala.delete(itemGroup);
+    this.importeSinCantidad.delete(itemGroup);
     itemGroup.patchValue({ precioManual: true });
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const subtotal = +itemGroup.get('subtotalItem')?.value || 0;
+    if (!(cantidad > 0) && subtotal > 0) {
+      this.importeSinCantidad.add(itemGroup);
+      itemGroup.patchValue({ subtotalFijo: Math.round(subtotal * 100) / 100 });
+      return;
+    }
 
     if (cantidad > 0) {
       // Un subtotal negativo deja el precio negativo: el ítem se marca para corregir.
@@ -1126,6 +1145,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const itemGroup = this.items.at(index) as FormGroup;
     this.precioDeCotizacion.delete(itemGroup);
     this.cobroDeEscala.delete(itemGroup);
+    this.importeSinCantidad.delete(itemGroup);
     itemGroup.patchValue({ precioManual: true, subtotalFijo: null });
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const precio = +itemGroup.get('precioUnitarioManual')?.value || 0;
