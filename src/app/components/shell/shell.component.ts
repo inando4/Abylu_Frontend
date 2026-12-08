@@ -88,12 +88,31 @@ export class ShellComponent implements OnInit {
       }
       ultimoY = y;
     };
+    // La rueda sobre un campo numérico enfocado (movilidad, descuento, cantidad…) le cambiaba el
+    // valor sin que nadie lo notara, y se guardaba así (QA 19): la rueda desplaza, no edita.
+    const ruedaSinEditar = (e: WheelEvent) => {
+      const t = e.target;
+      if (e.ctrlKey || !(t instanceof HTMLInputElement) || t.type !== 'number' || document.activeElement !== t) return;
+      e.preventDefault();
+      const f = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+      let p = t.parentElement;
+      while (p && p !== document.body) {
+        if (/(auto|scroll)/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) break;
+        p = p.parentElement;
+      }
+      const destino = p && p !== document.body ? p : (document.scrollingElement ?? document.documentElement);
+      destino.scrollBy({ top: e.deltaY * f, left: e.deltaX * f });
+    };
     this.zone.runOutsideAngular(() => {
       window.addEventListener('scroll', alScroll, { passive: true });
       gestos.forEach(g => window.addEventListener(g, marcar, { passive: true, capture: true }));
+      // En document, no en window: zone.js junta los de un mismo evento y fase en un solo listener
+      // nativo, y el de window ya es pasivo (`marcar`), donde preventDefault no hace nada.
+      document.addEventListener('wheel', ruedaSinEditar, { passive: false, capture: true });
     });
     this.destroyRef.onDestroy(() => {
       window.removeEventListener('scroll', alScroll);
+      document.removeEventListener('wheel', ruedaSinEditar, { capture: true });
       gestos.forEach(g => window.removeEventListener(g, marcar, { capture: true }));
       raiz.classList.remove('chrome-min');
     });

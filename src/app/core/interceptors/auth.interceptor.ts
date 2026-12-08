@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { PLATFORM_ID, inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
-import { TimeoutError, catchError, throwError, timeout } from 'rxjs';
+import { EMPTY, TimeoutError, catchError, throwError, timeout } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
 /**
@@ -55,6 +55,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           router.navigate(['/login'], {
             queryParams: { sesion: 'caducada', ...(url && url !== '/historial' && url !== '/' ? { volver: url } : {}) },
           });
+          // La pantalla se va: si recibiera el error, anunciaría «No se pudieron cargar…» justo
+          // antes de «Tu sesión caducó» (lector de pantalla, QA 19). Lo escrito lo guarda el
+          // cotizador al salir, no su manejador de error.
+          return EMPTY;
         }
       }
       return throwError(() => error);

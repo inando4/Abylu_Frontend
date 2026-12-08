@@ -96,14 +96,17 @@
       </div>
     </div>
   } @else {
-  <form class="composer" [formGroup]="cotizacionForm" (ngSubmit)="generarPdf()" novalidate>
+  <form class="composer" [class.is-cargando]="cargandoEdicion" [attr.aria-busy]="cargandoEdicion || null"
+        [formGroup]="cotizacionForm" (ngSubmit)="generarPdf()" novalidate>
 
     <header class="large-title cmp-title">
-      <h1 tabindex="-1">{{ modoEdicion ? ('Editar ' + numeroCotizacion) : 'Nueva cotización' }}</h1>
-      <p class="large-sub">
-        {{ modoEdicion
-            ? 'Cambia lo que necesites y guarda sobre la misma cotización.'
-            : 'Arma la cotización mientras conversas con tu cliente.' }}
+      <h1 tabindex="-1">{{ modoEdicion ? ('Editar ' + (numeroCotizacion || 'cotización')) : 'Nueva cotización' }}</h1>
+      <p class="large-sub" [attr.role]="modoEdicion ? 'status' : null">
+        {{ cargandoEdicion
+            ? 'Cargando la cotización…'
+            : modoEdicion
+              ? 'Cambia lo que necesites y guarda sobre la misma cotización.'
+              : 'Arma la cotización mientras conversas con tu cliente.' }}
       </p>
     </header>
 
@@ -125,7 +128,7 @@
     }
 
     <!-- ══════════ Cliente ══════════ -->
-    <section class="group-block" aria-labelledby="sec-cliente">
+    <section class="group-block" [attr.inert]="cargandoEdicion || null" aria-labelledby="sec-cliente">
       <h2 class="group-title" id="sec-cliente">Cliente y lugar</h2>
       <div class="group">
         <div class="cell crow" [class.is-invalid]="invalido('clienteTelefono')">
@@ -184,7 +187,7 @@
     </section>
 
     <!-- ══════════ Cuándo ══════════ -->
-    <section class="group-block" aria-labelledby="sec-cuando">
+    <section class="group-block" [attr.inert]="cargandoEdicion || null" aria-labelledby="sec-cuando">
       <h2 class="group-title" id="sec-cuando">Evento</h2>
       <div class="group">
         <div class="cell crow crow--top" [class.is-invalid]="invalido('fechaEvento')">
@@ -294,7 +297,7 @@
     </section>
 
     <!-- ══════════ Productos ══════════ -->
-    <section class="group-block" aria-labelledby="sec-carrito">
+    <section class="group-block" [attr.inert]="cargandoEdicion || null" aria-labelledby="sec-carrito">
       <div class="group-title">
         <h2 id="sec-carrito">Productos <span class="req">*</span></h2>
         <span class="meta">{{ items.length }} {{ items.length === 1 ? 'producto' : 'productos' }}</span>
@@ -525,7 +528,7 @@
     </section>
 
     <!-- ══════════ Ajustes ══════════ -->
-    <section class="group-block" aria-labelledby="sec-ajustes">
+    <section class="group-block" [attr.inert]="cargandoEdicion || null" aria-labelledby="sec-ajustes">
       <h2 class="group-title" id="sec-ajustes">Ajustes de costo</h2>
       <div class="group">
         <div class="cell field field-inline">
@@ -567,7 +570,7 @@
     </section>
 
     <!-- ══════════ Notas ══════════ -->
-    <section class="group-block" aria-labelledby="sec-notas">
+    <section class="group-block" [attr.inert]="cargandoEdicion || null" aria-labelledby="sec-notas">
       <h2 class="group-title" id="sec-notas">Notas</h2>
       <div class="group">
         <div class="cell field">
@@ -593,7 +596,7 @@
       </div>
     }
 
-    <div class="compose-bar">
+    <div class="compose-bar" [attr.inert]="cargandoEdicion || null">
       @if (error) {
         <div class="error-banner" data-testid="error-banner" role="alert">{{ error }}
           @if (cerradaEnOtraParte && cotizacionId != null) {
@@ -641,7 +644,9 @@
 
         <button type="button" class="btn btn-primary bar-cta" data-testid="generar-pdf"
                 [attr.aria-disabled]="cargando || guardandoBorrador || null" (click)="generarPdf()">
-          @if (cargando) {
+          @if (cargandoEdicion) {
+            <span class="spinner"></span> Cargando…
+          } @else if (cargando) {
             <span class="spinner"></span> Generando…
           } @else {
             Generar PDF

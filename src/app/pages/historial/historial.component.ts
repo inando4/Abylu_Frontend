@@ -164,6 +164,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
       // El atajo ya quedó aplicado (y se recuerda como cualquier filtro): sin él en la URL, lo que
       // se elija después sobrevive a Atrás y a recargar en vez de volver al del atajo.
       if (this.browser) this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+      // Lo pedido manda sobre «deja a la vista la recién guardada»: si no, al llegar de Reportes
+      // tras crear una cotización, el atajo se deshacía (QA 19).
+      if (this.browser) { try { sessionStorage.removeItem('abylu.agenda.mostrar'); } catch { /* sin almacenamiento */ } }
     } else {
       this.restaurarEstado();
       const previo = this.leerScroll();
@@ -214,7 +217,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
   onBusquedaCambiada(event: Event): void {
     const campo = event.target as HTMLInputElement;
     // Solo dígitos y separadores: es un buscador de teléfonos.
-    const limpio = campo.value.replace(/[^\d\s+\-()]/g, '');
+    // El «+51» ya está fijo delante del campo: escrito o pegado se quita (no «+51  +51 987…», QA 19).
+    const limpio = campo.value.replace(/[^\d\s+\-()]/g, '').replace(/^\s*\+\s*51(?=[\s\-(]|9)\s*/, '');
     if (limpio !== campo.value) campo.value = limpio;
     this.textoBusqueda = limpio;
     this.anuncioFiltro = '';
@@ -532,6 +536,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
   }
 
   private recalcular(): void {
+    // Lo anunciado al tocar un filtro describe la lista de entonces: si cambian los datos (p. ej.
+    // se acepta desde la vista previa) ya no vale y contradecía lo visible (QA 19).
+    this.anuncioFiltro = '';
     const hoyD = hoy();
     const todas = this.coincidentes;
 

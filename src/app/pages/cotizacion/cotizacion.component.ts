@@ -364,6 +364,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
    */
   /** La cotización a editar no cargó: en su lugar se ofrece reintentar (nunca crear otra). */
   errorCargaEdicion = false;
+  /** La cotización a editar aún no llega: el formulario no se puede tocar (QA 19). */
+  cargandoEdicion = false;
   /** El fallo al abrir la cotización fue de red (no respondió el servidor). */
   cargaSinRed = false;
   /** Id de la URL de edición (existe aunque la cotización todavía no haya llegado). */
@@ -376,10 +378,12 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   private cargarCotizacionParaEditar(id: number): void {
     this.idRuta = id;
     this.cargando = true;
+    this.cargandoEdicion = true;
     // Con las escalas aún sin llegar, cada producto parecería «precio puesto a mano» y al
     // cambiar la cantidad conservaría el precio viejo: se precarga cuando están las dos cosas.
     forkJoin([this.cotizacionService.buscarPorId(id), this.escalasListas.pipe(take(1)), this.catalogoListo.pipe(take(1))]).subscribe({
       next: ([cotizacion]) => {
+        this.cargandoEdicion = false;
         if (cotizacion.estado === 'ACEPTADA' || cotizacion.estado === 'RECHAZADA') {
           // Se llega por un enlace o la URL: se explica por qué no se abre el formulario.
           const estado = cotizacion.estado === 'ACEPTADA' ? 'aceptadas' : 'rechazadas';
@@ -399,6 +403,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
         this.cargando = false;
       },
       error: (e) => {
+        this.cargandoEdicion = false;
         this.errorCargaEdicion = true;
         this.cargaSinRed = e?.status === 0;
         this.titulo.setTitle('No se pudo abrir la cotización · Abylu');
@@ -657,6 +662,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   private precioAnterior = new WeakMap<AbstractControl, number>();
   /** Ítems que conservan el precio con el que se cotizaron (distinto del de su escala hoy). */
   private precioDeCotizacion = new WeakSet<AbstractControl>();
+  /** Filas cobradas con «Cobrar S/ X» → cantidad de esa escala. Lo puso la app, no la persona. */
+  private cobroDeEscala = new WeakMap<AbstractControl, number>();
   precioAnteriorDe(item: AbstractControl): number | null {
     return this.precioAnterior.get(item) ?? null;
   }
@@ -993,6 +1000,12 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const itemGroup = this.items.at(index) as FormGroup;
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const productoId = itemGroup.get('productoId')?.value;
+    // «Cobrar S/ X» fijó el precio de una escala para la cantidad de entonces: con otra cantidad
+    // vuelve el precio por cantidad (100 pasaba a S/ 678.95 en vez de su escala de S/ 645, QA 19).
+    if (this.cobroDeEscala.has(itemGroup)) {
+      this.cobroDeEscala.delete(itemGroup);
+      itemGroup.patchValue({ precioManual: false, subtotalFijo: null });
+    }
     // Importe escrito a mano (p. ej. S/ 10 por 3): su precio exacto (10/3) sigue valiendo para
     // la cantidad nueva; el redondeado a 4 decimales daría 9,999.90 en vez de 10,000 por 3000.
     const fijoAntes = +itemGroup.get('subtotalFijo')?.value || 0;
@@ -1034,6 +1047,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   usarPrecioEscala(index: number, ev?: Event): void {
     const grupo = this.items.at(index) as FormGroup;
     this.precioDeCotizacion.delete(grupo);
+    this.cobroDeEscala.delete(grupo);
     grupo.patchValue({ precioManual: false, subtotalFijo: null });
     this.onCantidadCambiada(index);
     // El botón desaparece: el foco pasa al precio de la misma fila (no se pierde en la página).
@@ -1051,6 +1065,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const escala = this.tramoEscala(+productoId, cantidad);
     if (!escala) return null;
     if (item.get('precioManual')?.value) {
+      const cobro = this.cobroDeEscala.get(item);
+      if (cobro) return { texto: `Se cobra el precio de ${cobro}`, manual: true };
       return { texto: this.precioDeCotizacion.has(item) ? 'Precio con el que se cotizó' : 'Precio puesto a mano', manual: true };
     }
     if (escala.cantidad === cantidad) return { texto: `Escala de ${escala.cantidad}`, manual: false };
@@ -1078,6 +1094,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const grupo = this.items.at(index) as FormGroup;
     grupo.patchValue({ subtotalItem: escala.precioTotal });
     this.onSubtotalCambiado(index);
+    this.cobroDeEscala.set(grupo, escala.cantidad);
     this.anunciar(`${this.nombreItem(grupo)}: se cobra S/ ${escala.precioTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}, el precio de ${escala.cantidad}.`);
     const fila = (ev?.currentTarget as HTMLElement | null)?.closest<HTMLElement>('.it');
     if (fila) setTimeout(() => fila.querySelector<HTMLElement>('.it-origen-btn, .it-price')?.focus({ preventScroll: true }));
@@ -1087,6 +1104,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   onSubtotalCambiado(index: number): void {
     const itemGroup = this.items.at(index) as FormGroup;
     this.precioDeCotizacion.delete(itemGroup);
+    this.cobroDeEscala.delete(itemGroup);
     itemGroup.patchValue({ precioManual: true });
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const subtotal = +itemGroup.get('subtotalItem')?.value || 0;
@@ -1107,6 +1125,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   onPrecioManualCambiado(index: number): void {
     const itemGroup = this.items.at(index) as FormGroup;
     this.precioDeCotizacion.delete(itemGroup);
+    this.cobroDeEscala.delete(itemGroup);
     itemGroup.patchValue({ precioManual: true, subtotalFijo: null });
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const precio = +itemGroup.get('precioUnitarioManual')?.value || 0;
@@ -1660,11 +1679,22 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     return n;
   }
 
-  /** Antes de intentar generar, la barra solo dice lo que falta (lo inválido ya se ve en su campo). */
+  /**
+   * Antes de intentar generar, la barra dice lo que falta y cuenta lo que ya se ve en rojo: con
+   * el teléfono en rojo decía «Falta: lugar y fecha» y, al guardar, «Revisa 3 datos» (QA 19).
+   */
   get resumenFaltantes(): string | null {
     const f = this.faltantes;
-    if (f.length === 0) return null;
-    return f.length <= 2 ? `Falta: ${f.join(' y ')}` : `Faltan ${f.length} datos`;
+    const g = this.cotizacionForm;
+    const visto = (c: AbstractControl) => c.touched || c.dirty;
+    let rojos = ['clienteTelefono', 'lugarEvento', 'fechaEvento', 'horasServicio', 'movilidad', 'descuento', 'notas']
+      .map(n => g.get(n)!).filter(c => c.invalid && !c.hasError('required') && visto(c)).length;
+    if (g.hasError('descuentoMayor') && !g.get('descuento')!.invalid && visto(g.get('descuento')!)) rojos++;
+    rojos += this.items.controls.filter(it => it.invalid && visto(it)).length;
+    if (f.length === 0 && rojos === 0) return null;
+    if (rojos === 0) return f.length <= 2 ? `Falta: ${f.join(' y ')}` : `Faltan ${f.length} datos`;
+    if (f.length === 0) return rojos === 1 ? 'Corrige 1 dato en rojo' : `Corrige ${rojos} datos en rojo`;
+    return `Revisa ${f.length + rojos} datos`;
   }
 
   /** Resumen corto para la barra, junto al total; null si todo está bien. */

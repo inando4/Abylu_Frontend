@@ -1361,6 +1361,8 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
 
 /* Con la barra fija del compositor, lo que se escribe (p. ej. Notas) se lleva por encima de ella. */
 @media (max-width: 1023px) {
+  /* Fuera del compositor, lo enfocado con Tab tampoco queda bajo la cabecera ni la tab bar (QA 19). */
+  :root { scroll-padding-top: calc(var(--nav-h) + 12px); scroll-padding-bottom: calc(var(--tab-space) + 16px); }
   :root:has(.compose-bar) { scroll-padding-top: 64px; scroll-padding-bottom: 150px; }
   /* Pantalla bajita (teclado abierto, horizontal) escribiendo: la barra del total se aparta. */
   @media (max-height: 520px) {

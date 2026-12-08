@@ -500,9 +500,10 @@
    crecen con su texto en vez de juntarse. */
 .doc-table {
   display: grid;
-  /* La primera columna nunca es más estrecha que su palabra más larga («PRODUCTO», «Canchita»):
-     con letra grande no se pisa con «Cant.» ni parte los nombres. */
-  grid-template-columns: minmax(min-content, 1fr) minmax(46px, auto) minmax(78px, auto);
+  /* «Cant.» e «Importe» toman su ancho primero y el nombre se parte en lo que queda: con la
+     columna al ancho de su palabra más larga, un enlace pegado como nombre dejaba los importes
+     fuera de la tarjeta (QA 19). Con letra grande en un panel estrecho, la tabla se apila. */
+  grid-template-columns: minmax(0, 1fr) minmax(46px, auto) minmax(78px, auto);
   border-radius: 8px;
   box-shadow: inset 0 0 0 1px var(--separator);
   overflow: hidden;
@@ -525,7 +526,7 @@
   text-transform: uppercase;
 }
 .doc-tr .r { text-align: right; }
-.doc-name { overflow-wrap: break-word; }
+.doc-name { overflow-wrap: anywhere; }
 .doc-empty { display: block; padding: 18px 12px; text-align: center; color: var(--ink-3); }
 .doc { container: doc / inline-size; }
 /* En em del documento: solo se apila cuando la letra es grande para el ancho del panel
@@ -690,3 +691,6 @@ textarea.it-name-input { resize: none; overflow: hidden; field-sizing: content; 
   }
   .bar-cta { min-height: 44px; }
 }
+
+/* Edición aún sin datos: el formulario vacío no debe parecer uno nuevo listo para escribir (QA 19). */
+.composer.is-cargando > .group-block { opacity: 0.45; transition: opacity 200ms ease; }
