@@ -224,7 +224,8 @@
       }
 
       <!-- ── Día elegido en la tira ── -->
-      @if (diaSeleccionado) {
+      <!-- Sin lista cargada no hay «eventos del día» que mostrar: solo el error (QA 27). -->
+      @if (diaSeleccionado && !sinCargar) {
         <div class="day-filter">
           <span>Eventos del <strong>{{ etiquetaDiaSel }}</strong>@if (fueraDelDia > 0) { · <span data-testid="fuera-del-dia">{{ fueraDelDia }} más en otros días</span>}</span>
           <button type="button" class="sec-link" (click)="verTodoDelDia()">Ver todos los días</button>
@@ -494,8 +495,14 @@
             <path d="M14 3v5h5"/>
           </svg>
         </span>
-        <span class="empty-title">Elige una cotización</span>
-        <span class="empty-sub">Aquí verás su resumen y podrás marcar la respuesta del cliente.</span>
+        @if (sinCargar) {
+          <!-- La lista no cargó: no hay nada que elegir (QA 27). -->
+          <span class="empty-title">Sin cotizaciones a la vista</span>
+          <span class="empty-sub">Cuando la agenda cargue, elige una para ver aquí su resumen.</span>
+        } @else {
+          <span class="empty-title">Elige una cotización</span>
+          <span class="empty-sub">Aquí verás su resumen y podrás marcar la respuesta del cliente.</span>
+        }
       </div>
     }
   </section>

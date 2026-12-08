@@ -360,7 +360,16 @@ export class HistorialComponent implements OnInit, OnDestroy {
 
   /** Lo que se anuncia al cambiar filtro o día (la lista cambia sin que el foco se mueva). */
   anuncioFiltro = '';
+  /** La lista no cargó y no hay nada de antes: lo que se ve no son «cero cotizaciones». */
+  get sinCargar(): boolean { return !!this.error && this.cotizaciones.length === 0; }
+
   private anunciarLista(): void {
+    if (this.sinCargar) {
+      // Decir «ninguna cotización» sería afirmar algo que no se sabe (QA 27).
+      const donde = this.diaSeleccionado ? `${this.larga(this.diaSeleccionado)}: ` : '';
+      this.anunciar(`${donde}la agenda no se pudo cargar; usa «Reintentar».`);
+      return;
+    }
     const n = this.conteo[this.filtro];
     const etiqueta = this.filtros.find(f => f.id === this.filtro)?.label ?? '';
     const donde = this.diaSeleccionado ? `${this.larga(this.diaSeleccionado)}: ` : this.filtro === 'TODAS' ? 'Toda la agenda: ' : '';

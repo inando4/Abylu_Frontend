@@ -386,7 +386,7 @@
                     <label class="it-money">
                       <span class="cur" aria-hidden="true">S/</span>
                       <input type="number" inputmode="decimal" formControlName="precioUnitarioManual"
-                             step="0.10" min="0" placeholder="0.00"
+                             step="0.01" (keydown.arrowup)="flechaImporte($event, 0.1)" (keydown.arrowdown)="flechaImporte($event, -0.1)" min="0" placeholder="0.00"
                              [style.width.ch]="anchoPrecio(item.get('precioUnitarioManual')?.value)"
                              [attr.aria-label]="'Precio unitario de ' + nombreItem(item)"
                              [attr.aria-invalid]="campoConError(item, 'precioUnitarioManual')"
@@ -440,7 +440,7 @@
                         <span class="it-money">
                           <span class="cur" aria-hidden="true">S/</span>
                           <input type="number" inputmode="decimal" formControlName="precioUnitarioManual"
-                                 step="0.10" min="0" placeholder="0.00"
+                                 step="0.01" (keydown.arrowup)="flechaImporte($event, 0.1)" (keydown.arrowdown)="flechaImporte($event, -0.1)" min="0" placeholder="0.00"
                                  (input)="onPrecioManualCambiado(i)" (blur)="normalizarPrecio(i)" />
                         </span>
                       </label>
@@ -449,7 +449,7 @@
                         <span class="it-money">
                           <span class="cur" aria-hidden="true">S/</span>
                           <input type="number" inputmode="decimal" formControlName="subtotalItem"
-                                 step="0.10" min="0" placeholder="0.00"
+                                 step="0.01" (keydown.arrowup)="flechaImporte($event, 0.1)" (keydown.arrowdown)="flechaImporte($event, -0.1)" min="0" placeholder="0.00"
                                  (input)="onSubtotalCambiado(i)" (blur)="normalizarSubtotal(i)" />
                         </span>
                       </label>
@@ -474,8 +474,9 @@
         }
 
         <!-- El 2.º clic de un doble clic en la «×» de la última fila cae aquí (sube a su sitio): se ignora. -->
-        <button type="button" class="cell add-row" (click)="$event.detail > 1 || abrirPicker()" [disabled]="lleno"
-                [attr.aria-describedby]="intentado && items.length === 0 ? 'err-productos' : null">
+        <!-- aria-disabled al tope: siguen en el orden de Tab y dicen por qué no se puede añadir (QA 27). -->
+        <button type="button" class="cell add-row" (click)="$event.detail > 1 || abrirPicker()" [attr.aria-disabled]="lleno || null"
+                [attr.aria-describedby]="lleno ? 'nota-tope' : intentado && items.length === 0 ? 'err-productos' : null">
           <svg class="add-svg" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="12" fill="currentColor"/>
             <path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
@@ -483,8 +484,8 @@
           Agregar del catálogo
         </button>
         <button type="button" class="cell add-row add-row--custom"
-                (click)="$event.detail > 1 || agregarItemPersonalizado()" [disabled]="lleno"
-                [attr.aria-describedby]="intentado && items.length === 0 ? 'err-productos' : null"
+                (click)="$event.detail > 1 || agregarItemPersonalizado()" [attr.aria-disabled]="lleno || null"
+                [attr.aria-describedby]="lleno ? 'nota-tope' : intentado && items.length === 0 ? 'err-productos' : null"
                 aria-label="Agregar producto a medida">
           <span class="add-pencil" aria-hidden="true">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
@@ -518,9 +519,9 @@
         <p class="field-err ajuste-err" id="err-productos" data-error=".add-row" data-testid="falta-producto">Agrega al menos un producto, del catálogo o a medida.</p>
       }
       @if (mensajeExcesoFilas; as aviso) {
-        <div class="warn-banner" data-testid="aviso-filas-pdf" role="alert">{{ aviso }}</div>
+        <div class="warn-banner" id="nota-tope" data-testid="aviso-filas-pdf" role="alert">{{ aviso }}</div>
       } @else if (items.length > 0) {
-        <p class="group-note filas-note" [class.is-full]="lleno" data-testid="nota-tope">
+        <p class="group-note filas-note" id="nota-tope" [class.is-full]="lleno" data-testid="nota-tope">
           <span class="meter" aria-hidden="true"><i [style.width.%]="(filasPdf / maxFilasPdf) * 100"></i></span>
           @if (lleno) {
             Llegaste al máximo de {{ maxFilasPdf }} por cotización@if (movilidadEnTabla) { (con descuento, la movilidad cuenta como una)}: es lo que cabe en la hoja del PDF.
@@ -541,7 +542,7 @@
           <div class="field-row">
             <span class="field-prefix">S/</span>
             <input id="cot-movilidad" type="number" inputmode="decimal" class="field-input"
-                   formControlName="movilidad" min="0" step="0.10" placeholder="0"
+                   formControlName="movilidad" min="0" step="0.01" (keydown.arrowup)="flechaImporte($event, 0.1)" (keydown.arrowdown)="flechaImporte($event, -0.1)" placeholder="0"
                    (focus)="seleccionarTodo($event)" (click)="seleccionarAlTocar($event)" (blur)="normalizarImporte('movilidad')"
                    [attr.aria-invalid]="verErrorAjuste('movilidad')"
                    [attr.aria-describedby]="verErrorAjuste('movilidad') ? 'err-movilidad' : null" />

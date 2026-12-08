@@ -40,8 +40,8 @@
         <span class="range-lbl">Desde</span>
         <input class="range-input" type="date" data-testid="rango-desde"
                min="1900-01-01" max="2100-12-31"
-               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'desde' || fechaFuera === 'desde' ? true : null"
-               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaFuera === 'desde' ? 'err-rango-fuera' : fechaVacia === 'desde' ? 'err-rango-vacio' : null"
+               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'desde' || fechaVacia === 'ambas' || fechaFuera === 'desde' ? true : null"
+               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaFuera === 'desde' ? 'err-rango-fuera' : (fechaVacia === 'desde' || fechaVacia === 'ambas') ? 'err-rango-vacio' : null"
                [value]="desde" (change)="onFechaCambiada('desde', $event)" />
       </label>
       <span class="range-sep" aria-hidden="true">→</span>
@@ -49,8 +49,8 @@
         <span class="range-lbl">Hasta</span>
         <input class="range-input" type="date" data-testid="rango-hasta"
                min="1900-01-01" max="2100-12-31"
-               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'hasta' || fechaFuera === 'hasta' ? true : null"
-               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaFuera === 'hasta' ? 'err-rango-fuera' : fechaVacia === 'hasta' ? 'err-rango-vacio' : null"
+               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'hasta' || fechaVacia === 'ambas' || fechaFuera === 'hasta' ? true : null"
+               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaFuera === 'hasta' ? 'err-rango-fuera' : (fechaVacia === 'hasta' || fechaVacia === 'ambas') ? 'err-rango-vacio' : null"
                [value]="hasta" (change)="onFechaCambiada('hasta', $event)" />
       </label>
     </div>
@@ -64,7 +64,7 @@
       </p>
     } @else if (fechaVacia) {
       <p class="field-err rango-err" role="alert" id="err-rango-vacio" data-testid="rango-incompleto">
-        Falta la fecha «{{ fechaVacia === 'desde' ? 'Desde' : 'Hasta' }}»: elígela para ver ese periodo. Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
+        @if (fechaVacia === 'ambas') {Faltan las fechas «Desde» y «Hasta»: elígelas para ver ese periodo.} @else {Falta la fecha «{{ fechaVacia === 'desde' ? 'Desde' : 'Hasta' }}»: elígela para ver ese periodo.} Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
       </p>
     } @else if (presetActivo === 'todo' && resumen && !cargando && resumen.desde === resumen.hasta) {
       <p class="rango-nota" data-testid="rango-todo-un-dia">

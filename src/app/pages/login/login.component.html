@@ -82,7 +82,10 @@
         <div class="error-banner" role="alert">{{ error() }}</div>
       }
 
-      <button type="submit" class="btn btn-primary btn-block login-btn" data-testid="btn-entrar" [disabled]="cargando()">
+      <!-- aria-disabled, no disabled: deshabilitar el botón con el foco lo tiraba a <body> (QA 27).
+           enviar() y entrarComoInvitado() ya ignoran el segundo toque. -->
+      <p class="sr-only" role="status">{{ cargando() ? 'Entrando…' : '' }}</p>
+      <button type="submit" class="btn btn-primary btn-block login-btn" data-testid="btn-entrar" [attr.aria-disabled]="cargando() || null">
         @if (entrandoComo() === 'cuenta') {
           <span class="spinner"></span>
         }
@@ -93,7 +96,7 @@
 
       <button type="button" class="btn btn-tinted btn-block"
               data-testid="btn-invitado"
-              (click)="entrarComoInvitado()" [disabled]="cargando()">
+              (click)="entrarComoInvitado()" [attr.aria-disabled]="cargando() || null">
         @if (entrandoComo() === 'invitado') {
           <span class="spinner"></span> Entrando…
         } @else {

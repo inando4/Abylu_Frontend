@@ -548,9 +548,10 @@ export class ReportesComponent implements OnInit {
 
   /** «Desde» posterior a «Hasta»: no se pide nada y se avisa junto a las fechas. */
   /** Rango a medida con una fecha borrada: se avisa (las cifras siguen siendo del rango anterior). */
-  get fechaVacia(): 'desde' | 'hasta' | null {
+  get fechaVacia(): 'desde' | 'hasta' | 'ambas' | null {
     if (this.presetActivo !== 'custom') return null;
-    return !this.desde ? 'desde' : !this.hasta ? 'hasta' : null;
+    // Las dos borradas: se nombran las dos (antes solo «Desde», QA 27).
+    return !this.desde && !this.hasta ? 'ambas' : !this.desde ? 'desde' : !this.hasta ? 'hasta' : null;
   }
 
   get rangoInvertido(): boolean {

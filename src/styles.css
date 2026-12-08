@@ -391,12 +391,12 @@ button.cell, a.cell {
   cursor: pointer;
   transition: background-color 280ms ease;
 }
-button.cell:active:not(:disabled), a.cell:active {
+button.cell:active:not(:disabled, [aria-disabled="true"]), a.cell:active {
   background: var(--fill);
   transition-duration: 0ms;
 }
 @media (hover: hover) and (pointer: fine) {
-  button.cell:hover:not(:disabled), a.cell:hover {
+  button.cell:hover:not(:disabled, [aria-disabled="true"]), a.cell:hover {
     background: color-mix(in srgb, var(--fill) 45%, transparent);
   }
 }
@@ -563,6 +563,7 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
 
 /* Fila "añadir" dentro de un grupo */
 .add-row { color: var(--accent-ink); font-weight: 500; min-height: 52px; }
+.add-row[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 .add-ico {
   display: inline-grid;
   place-items: center;

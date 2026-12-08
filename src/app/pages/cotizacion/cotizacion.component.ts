@@ -355,10 +355,13 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     // Queda en el estado de esa entrada del historial: si nadie tocó el formulario, Atrás y
     // Adelante lo vuelven a abrir con el teléfono o la fecha del atajo (QA 26).
     if (sinId && (fecha || telefono) && !this.autoguardadoEnPausa) {
-      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true, state: { atajo: { fecha, telefono } } });
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true, state: { atajo: this.marcarAtajo(fecha, telefono) } });
     } else if (sinId && !fecha && !telefono && this.browser && !this.hayAlgoEscrito()) {
-      const atajo = history.state?.atajo as { fecha?: string | null; telefono?: string | null } | null | undefined;
-      if (atajo && (atajo.fecha || atajo.telefono)) this.aplicarAtajo(atajo.fecha ?? null, atajo.telefono ?? null);
+      const atajo = history.state?.atajo as { fecha?: string | null; telefono?: string | null; id?: string } | null | undefined;
+      if (atajo && (atajo.fecha || atajo.telefono) && !this.atajoUsado(atajo.id)) {
+        this.aplicarAtajo(atajo.fecha ?? null, atajo.telefono ?? null);
+        this.idAtajo = atajo.id ?? null;
+      }
     }
 
     const idParam = this.route.snapshot.paramMap.get('id');
@@ -619,9 +622,15 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         this.escalas = data; this.errorEscalas = false; this.cargandoEscalas = false;
         // Lo agregado mientras no había escalas («Sin precio: lo pones tú») toma ahora el
         // precio de su escala; lo que se cambió a mano se respeta.
+        // Las recuperadas del dispositivo las repasa repasarPreciosRecuperados, que sabe si el
+        // producto sigue activo; uno desactivado conserva su importe (QA 27).
+        const recuperadas = this.repasoRecuperado?.filas;
         this.items.controls.forEach((g, i) => {
+          if (recuperadas?.has(g)) return;
           const v = g.getRawValue();
-          if (v.productoId != null && !v.esIlimitado && !v.esPersonalizado && !v.precioManual) this.onCantidadCambiada(i);
+          if (v.productoId == null || v.esIlimitado || v.esPersonalizado || v.precioManual) return;
+          if (this.catalogoCargado && !this.productos.some(p => p.id === +v.productoId)) return;
+          this.onCantidadCambiada(i);
         });
         this.escalasListas.next();
         this.repasarPreciosRecuperados();
@@ -778,6 +787,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       if (!r.filas.has(g)) return;
       const v = g.getRawValue();
       if (v.productoId == null || v.esPersonalizado || v.precioManual) return;
+      // Desactivado desde que se dejó: conserva su importe (ver comprobarPrecios, QA 27).
+      if (!this.productos.some(p => p.id === +v.productoId)) return;
       if (v.esIlimitado) {
         const p = this.productos.find(x => x.id === v.productoId);
         if (p && Math.abs(p.precioUnitario - (+v.subtotalItem || 0)) > 0.004) {
@@ -804,6 +815,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   }
 
   abrirPicker(): void {
+    if (this.lleno) return;
     this.pickerSearch = '';
     this.pickerOpen = true;
     if (this.errorCatalogo && !this.cargandoCatalogo) this.reintentarCatalogo();
@@ -1288,6 +1300,10 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         this.items.controls.forEach((g, i) => {
           if (!delCatalogo(g)) return;
           const v = g.getRawValue();
+          // Desactivado entretanto: sin escalas que aplicar, se recalculaba con el precio por
+          // unidad redondeado (725 → 724.50) y se culpaba a un cambio de precio. Su importe se
+          // conserva y el validador pide pasarlo a medida o quitarlo (QA 27).
+          if (!productos.some(p => p.id === +v.productoId)) return;
           const antes = importeDeFila(g);
           if (v.esIlimitado) {
             const p = productos.find(x => x.id === v.productoId);
@@ -1962,6 +1978,22 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.pasoHoras(delta);
   }
 
+  /**
+   * ↑/↓ en un importe: ±0,10 sin perder los céntimos. Con step="0.10" el navegador los
+   * redondeaba (35.55 → 35.6 → 35.5, QA 27); step="0.01" deja válidos los céntimos y la
+   * flecha sigue avanzando de 10 en 10 céntimos.
+   */
+  flechaImporte(ev: Event, delta: number): void {
+    const input = ev.target as HTMLInputElement;
+    if (input.readOnly || input.disabled) return;
+    ev.preventDefault();
+    const actual = parseFloat(input.value) || 0;
+    const sig = Math.max(0, Math.round((actual + delta) * 100) / 100);
+    input.value = sig.toFixed(2);
+    // Lo recoge el formulario y el (input) del campo, como si se hubiera escrito.
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
   pasoHoras(delta: number): void {
     const c = this.cotizacionForm.get('horasServicio')!;
     const actual = Math.round(Number(c.value)) || this.horasPorDefecto;
@@ -2189,11 +2221,31 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (this.valorAtajo === null) return false;
     if (JSON.stringify(this.cotizacionForm.getRawValue()) === this.valorAtajo) return true;
     this.valorAtajo = null;   // Ya se tocó: desde aquí es una cotización a medias.
-    // Lo que valga ahora es el borrador: el atajo del historial ya no debe volver a ponerse.
-    if (this.browser && !this.destruido && history.state?.atajo) {
-      history.replaceState({ ...history.state, atajo: null }, '');
+    // Lo que valga ahora es el borrador: el atajo del historial ya no debe volver a ponerse. Se
+    // anota por su id (en esta pestaña): una hoja abierta (catálogo) tiene su propia entrada del
+    // historial con una copia del atajo, y limpiar solo la actual no bastaba.
+    if (this.browser && this.idAtajo) {
+      try {
+        const usados = JSON.parse(sessionStorage.getItem('abylu_atajos_usados') ?? '[]') as string[];
+        sessionStorage.setItem('abylu_atajos_usados', JSON.stringify([...usados, this.idAtajo].slice(-20)));
+      } catch { /* almacenamiento bloqueado: no es crítico */ }
+      this.idAtajo = null;
     }
     return false;
+  }
+
+  /** Id del atajo aplicado (en el estado del historial), para no reaplicarlo una vez tocado. */
+  private idAtajo: string | null = null;
+
+  private marcarAtajo(fecha: string | null, telefono: string | null) {
+    this.idAtajo = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    return { fecha, telefono, id: this.idAtajo };
+  }
+
+  private atajoUsado(id: string | undefined): boolean {
+    if (!id) return false;
+    try { return (JSON.parse(sessionStorage.getItem('abylu_atajos_usados') ?? '[]') as string[]).includes(id); }
+    catch { return false; }
   }
 
   /** El formulario ya tiene algo (un borrador recuperado): el atajo del historial no lo pisa. */
@@ -2257,7 +2309,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     // Sin el atajo en la URL: recargar o volver con Adelante recupera la que quedó, sin preguntar.
     await this.esperarHistorial();
     this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true,
-      ...(nueva ? { state: { atajo: { fecha, telefono } } } : {}) });
+      ...(nueva ? { state: { atajo: this.marcarAtajo(fecha, telefono) } } : {}) });
   }
 
   private guardarBorradorLocal(): void {
@@ -2305,7 +2357,10 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       const fecha = this.cotizacionForm.get('fechaEvento')!;
       if (fecha.hasError('pasada') || fecha.hasError('invalida')) { fecha.markAsDirty(); fecha.markAsTouched(); }
       this.borradorRecuperado = !soloAtajo;
-      if (soloAtajo) this.valorAtajo = JSON.stringify(this.cotizacionForm.getRawValue());
+      if (soloAtajo) {
+        this.valorAtajo = JSON.stringify(this.cotizacionForm.getRawValue());
+        this.idAtajo = (history.state?.atajo?.id as string | undefined) ?? null;
+      }
     } catch {
       /* JSON corrupto: se ignora */
     }

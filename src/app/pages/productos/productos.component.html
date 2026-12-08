@@ -148,10 +148,10 @@
                           <span class="sin-precio">Desactivando…</span>
                         }
                         @if (p.precioUnitario > 0) {
-                          <span class="chip chip-precio">S/&nbsp;{{ p.precioUnitario | number:formatoSoles(p.precioUnitario) }}</span>
+                          <span class="chip chip-precio">S/&nbsp;{{ p.precioUnitario | number:formatoFila(p) }}</span>
                         }
                         @for (e of p.escalas; track e.id) {
-                          <span class="chip">{{ e.cantidad }} → S/&nbsp;{{ e.precioTotal | number:formatoSoles(e.precioTotal) }}</span>
+                          <span class="chip">{{ e.cantidad }} → S/&nbsp;{{ e.precioTotal | number:formatoFila(p) }}</span>
                         }
                         @if (p.precioUnitario === 0 && p.escalas.length === 0) {
                           <span class="sin-precio">Sin precios definidos</span>
@@ -212,10 +212,10 @@
                 <div class="prod-chips">
                   <span class="chip chip-cat">{{ formatCategoria(p.categoria) }}</span>
                   @if (p.precioUnitario > 0) {
-                    <span class="chip chip-precio">S/&nbsp;{{ p.precioUnitario | number:formatoSoles(p.precioUnitario) }}</span>
+                    <span class="chip chip-precio">S/&nbsp;{{ p.precioUnitario | number:formatoFila(p) }}</span>
                   }
                   @for (e of p.escalas; track e.id) {
-                    <span class="chip">{{ e.cantidad }} → S/&nbsp;{{ e.precioTotal | number:formatoSoles(e.precioTotal) }}</span>
+                    <span class="chip">{{ e.cantidad }} → S/&nbsp;{{ e.precioTotal | number:formatoFila(p) }}</span>
                   }
                 </div>
               </div>
@@ -252,11 +252,13 @@
               Cancelar
             </button>
             <h2 id="sheet-title" class="sheet-title">{{ editando ? 'Editar producto' : 'Nuevo producto' }}</h2>
+            <p class="sr-only" role="status">{{ guardando ? 'Guardando…' : '' }}</p>
             <button type="submit" class="bar-btn bar-btn--primary"
                     data-testid="btn-guardar-producto"
                     [attr.aria-disabled]="guardando || null">
               @if (guardando) {
-                <span class="spinner"></span>
+                <!-- Con el foco aquí mientras guarda: el botón no se queda sin nombre (QA 27). -->
+                <span class="spinner" aria-hidden="true"></span><span class="sr-only">Guardando…</span>
               } @else {
                 {{ editando ? 'Guardar' : 'Crear' }}
               }
@@ -320,7 +322,9 @@
                 <strong class="nota-apartadas">@if (escalasApartadas!.length === 1) {Si guardas así, se quita su escala; si vuelves a otra categoría, reaparece.} @else {Si guardas así, se quitan sus {{ escalasApartadas!.length }} escalas; si vuelves a otra categoría, reaparecen.}</strong>
               }
             } @else if (escalas.length === 0) {
-              El precio se define por las escalas, según la cantidad. <strong class="nota-apartadas" data-testid="nota-sin-escalas">Sin escalas, tendrás que poner el precio a mano en cada cotización.</strong>
+              El precio se define por las escalas, según la cantidad.
+              <!-- En un producto nuevo es solo una explicación; se resalta si se quitaron escalas o al guardar (QA 27). -->
+              <span data-testid="nota-sin-escalas" [class.nota-apartadas]="intentoGuardar || !!editando?.escalas?.length">Sin escalas, tendrás que poner el precio a mano en cada cotización.</span>
             } @else {
               El precio se define por las escalas, según la cantidad.
             }

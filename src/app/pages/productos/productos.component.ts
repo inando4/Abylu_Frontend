@@ -381,7 +381,7 @@ export class ProductosComponent implements OnInit {
   }
 
   /** Se pulsó Crear/Guardar con el formulario mal: desde ahí se marcan también las escalas vacías. */
-  private intentoGuardar = false;
+  intentoGuardar = false;
 
   /**
    * Error de una celda de escala: al escribir algo inválido o tras intentar guardar. Una escala
@@ -470,8 +470,10 @@ export class ProductosComponent implements OnInit {
   }
 
   /** «S/ 355» o «S/ 355.50»: sin decimales si es entero, si no siempre dos. */
-  formatoSoles(n: number | null | undefined): string {
-    return n != null && !Number.isInteger(n) ? '1.2-2' : '1.0-0';
+  /** Todos los precios de una fila con el mismo formato: «S/ 191» junto a «S/ 95.50» chocaba (QA 27). */
+  formatoFila(p: { precioUnitario: number; escalas?: { precioTotal: number }[] | null }): string {
+    const valores = [p.precioUnitario > 0 ? p.precioUnitario : 0, ...(p.escalas ?? []).map(e => e.precioTotal)];
+    return valores.some(v => !Number.isInteger(v)) ? '1.2-2' : '1.0-0';
   }
 
   agregarEscala(): void {

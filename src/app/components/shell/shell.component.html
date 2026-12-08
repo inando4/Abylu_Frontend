@@ -42,7 +42,7 @@
     <div class="sb-account">
       <span class="avatar" aria-hidden="true">{{ inicial() }}</span>
       <span class="sb-who">
-        <span class="sb-name">{{ user }}</span>
+        <span class="sb-name">{{ esInvitado() ? 'Invitado' : user }}</span>
         <span class="sb-mode" [class.is-guest]="esInvitado()">{{ esInvitado() ? 'Modo invitado' : 'Sesión iniciada' }}</span>
       </span>
       <button type="button" class="sb-logout" (click)="cerrarSesion()">Salir</button>
@@ -118,7 +118,7 @@
           <div class="cell account-cell">
             <span class="avatar avatar-lg" aria-hidden="true">{{ inicial() }}</span>
             <div class="account-text">
-              <div class="account-name">{{ usuario() }}</div>
+              <div class="account-name">{{ esInvitado() ? 'Invitado' : usuario() }}</div>
               <div class="account-sub">
                 {{ esInvitado() ? 'Modo invitado · datos de demostración' : 'Sesión iniciada' }}
               </div>
