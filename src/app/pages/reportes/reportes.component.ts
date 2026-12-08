@@ -333,8 +333,11 @@ export class ReportesComponent implements OnInit {
     const anioHoy = hoy.getFullYear();
     const mesHoy = hoy.getMonth() + 1;
 
-    // Con muchas barras las etiquetas se solapan: se muestran salteadas.
+    // Con muchas barras las etiquetas se solapan: se muestran salteadas, contando desde el
+    // periodo en curso, que así siempre lleva su etiqueta (QA 26: «dic» se quedaba sin ella).
     const paso = serie.length <= 12 ? 1 : serie.length <= 24 ? 2 : 3;
+    const iActual = serie.findIndex(p => this.porAnio ? p.anio === anioHoy : p.anio === anioHoy && p.mes === mesHoy);
+    const ancla = iActual >= 0 ? iActual : 0;
 
     this.barras = serie.map((p, i) => {
       const alto = max > 0 ? (p.ingreso / max) * ALTO_UTIL : 0;
@@ -352,7 +355,7 @@ export class ReportesComponent implements OnInit {
         ancho: BARRA,
         tipo: esActual ? 'actual' : esFuturo ? 'futuro' : 'pasado',
         etiqueta: this.porAnio ? String(p.anio) : MESES_CORTOS[p.mes - 1],
-        mostrarEtiqueta: i % paso === 0,
+        mostrarEtiqueta: (i - ancla) % paso === 0,
         ingreso: p.ingreso,
         cantidad: p.cantidad,
         clave: this.porAnio ? `a${p.anio}` : `${p.anio}-${p.mes}`,
@@ -427,6 +430,16 @@ export class ReportesComponent implements OnInit {
     return this.esDesktop || this.abierta === k;
   }
 
+  /**
+   * En móvil la tarjeta abierta ocupa toda la fila; su pareja de fila también, o quedaba sola a
+   * media anchura con un hueco al lado (QA 26).
+   */
+  ancha(k: 'ticket' | 'conversion' | 'potencial' | 'antelacion'): boolean {
+    if (this.esDesktop || !this.abierta) return false;
+    const pareja = { ticket: 'conversion', conversion: 'ticket', potencial: 'antelacion', antelacion: 'potencial' } as const;
+    return pareja[this.abierta] === k;
+  }
+
   /** Diferencia de conversión en puntos porcentuales frente al periodo comparado. */
   get deltaConversionPts(): number | null {
     const actual = this.resumen?.conversion.tasaAceptacion;
@@ -452,11 +465,14 @@ export class ReportesComponent implements OnInit {
     return `${Math.round(t * 100)} 100`;
   }
 
-  /** Porcentaje de cada estado en la barra apilada de conversión. */
+  /**
+   * Porcentaje de cada estado en la barra apilada de conversión. Mismo denominador que el
+   * porcentaje de aceptadas: sin borradores, que nunca llegaron al cliente (QA 26).
+   */
   pctEstado(n: number): number {
     const c = this.resumen?.conversion;
     if (!c) return 0;
-    const total = c.aceptadas + c.rechazadas + c.enviadas + c.borradores;
+    const total = c.aceptadas + c.rechazadas + c.enviadas;
     return total > 0 ? (n / total) * 100 : 0;
   }
 

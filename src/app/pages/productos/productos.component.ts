@@ -18,7 +18,7 @@ import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
 import { emojiProducto } from '../../shared/ui/emoji';
 import { ToastService } from '../../shared/ui/toast.service';
 import { ConfirmService } from '../../shared/ui/confirm.service';
-import { formatCategoria, paraBuscar, siguePaso } from '../../shared/ui/texto';
+import { coincideBusqueda, formatCategoria, paraBuscar, siguePaso } from '../../shared/ui/texto';
 import { ProductoService } from '../../core/services';
 import { CrearProductoRequest, ProductoGestion } from '../../shared/models';
 import { catchError, of } from 'rxjs';
@@ -199,14 +199,14 @@ export class ProductosComponent implements OnInit {
   /** Desactivados que coinciden con la búsqueda (la búsqueda también mira aquí). */
   get desactivadosFiltrados(): ProductoGestion[] {
     const termino = paraBuscar(this.busqueda);
-    return termino ? this.desactivados.filter(p => paraBuscar(p.nombre).includes(termino)) : this.desactivados;
+    return termino ? this.desactivados.filter(p => coincideBusqueda(p.nombre, this.busqueda)) : this.desactivados;
   }
 
   /** Activos que coinciden con la búsqueda (sin término, todos). */
   get activosFiltrados(): ProductoGestion[] {
     const termino = paraBuscar(this.busqueda);
     if (!termino) return this.activos;
-    return this.activos.filter(p => paraBuscar(p.nombre).includes(termino));
+    return this.activos.filter(p => coincideBusqueda(p.nombre, this.busqueda));
   }
 
   /** Activos (filtrados) agrupados por categoría, en orden alfabético (igual que el catálogo al cotizar). */
@@ -280,7 +280,9 @@ export class ProductosComponent implements OnInit {
 
   /** Escalas o precio fijo apartados al cambiar de categoría (vuelven si se regresa). */
   escalasApartadas: { cantidad: number; precioTotal: number }[] | null = null;
-  private precioApartado: number | null = null;
+  precioApartado: number | null = null;
+  /** Valores al abrir el formulario: si se deshace lo cambiado, cerrar no pregunta (QA 26). */
+  private valorInicial = '';
 
   abrirNuevo(): void {
     this.editando = null;
@@ -299,6 +301,7 @@ export class ProductosComponent implements OnInit {
     this.escalasApartadas = null;
     this.precioApartado = null;
     this.intentoGuardar = false;
+    this.valorInicial = JSON.stringify(this.form.getRawValue());
     this.sheetOpen = true;
   }
 
@@ -320,6 +323,7 @@ export class ProductosComponent implements OnInit {
     this.escalasApartadas = null;
     this.precioApartado = null;
     this.intentoGuardar = false;
+    this.valorInicial = JSON.stringify(this.form.getRawValue());
     this.sheetOpen = true;
   }
 
@@ -353,7 +357,7 @@ export class ProductosComponent implements OnInit {
   /** Con datos escritos, cerrar (Cancelar, Atrás, Esc o el gesto) pregunta antes de descartar. */
   async cerrarSheet(): Promise<void> {
     if (this.guardando) return;
-    if (this.form.dirty) {
+    if (this.form.dirty && JSON.stringify(this.form.getRawValue()) !== this.valorInicial) {
       const descartar = await this.confirm.pedir({
         titulo: '¿Descartar los cambios?',
         texto: this.editando ? 'Lo que cambiaste en este producto no se guardará.' : 'El producto no se creará.',
@@ -394,6 +398,17 @@ export class ProductosComponent implements OnInit {
   }
 
   /** Primera cantidad que se repite entre escalas: el aviso dice cuál es (QA 22). */
+  /** «Las escalas 2 y 3»: el aviso nombra las filas repetidas, no solo «las marcadas en rojo» (QA 26). */
+  get filasDuplicadas(): string {
+    const q = this.cantidadDuplicada;
+    const filas = this.escalas.controls
+      .map((g, i) => ({ v: g.get('cantidad')?.value, n: i + 1 }))
+      .filter(f => f.v !== null && f.v !== '' && Number(f.v) === q)
+      .map(f => f.n);
+    if (filas.length < 2) return 'Hay dos escalas que';
+    return `Las escalas ${filas.slice(0, -1).join(', ')} y ${filas[filas.length - 1]}`;
+  }
+
   get cantidadDuplicada(): number | null {
     const vistas = new Set<number>();
     for (const g of this.escalas.controls) {

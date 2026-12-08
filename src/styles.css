@@ -66,7 +66,8 @@
   --neutral-soft: #F0ECEB;
 
   /* Materiales (solo barras y hojas) */
-  --material: rgba(244, 241, 240, 0.97);
+  /* Opaca: aun al 97 % con saturación se leía el texto de debajo (QA 10 y 26). */
+  --material: #F4F1F0;
   --material-thick: rgba(255, 255, 255, 0.92);
   --glass-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 0.5px rgba(64, 44, 52, 0.09);
   --scrim: rgba(32, 16, 24, 0.26);
@@ -883,6 +884,9 @@ h1.empty-title { margin: 0; }
   cursor: pointer;
   transition: transform var(--spring-snappy-dur) var(--spring), background-color 160ms ease;
 }
+/* Se ve de 32 px, pero se toca en 44 (QA 26). */
+.sheet-close { position: relative; }
+.sheet-close::before { content: ""; position: absolute; inset: -6px; }
 .sheet-close:active { transform: scale(0.88); transition-duration: 90ms; transition-timing-function: ease-out; }
 @media (hover: hover) and (pointer: fine) {
   .sheet-close:hover { background: var(--fill-2); color: var(--ink); }
@@ -1150,8 +1154,8 @@ h1.empty-title { margin: 0; }
   cursor: pointer;
   transition: background-color 120ms ease, transform var(--spring-snappy-dur) var(--spring);
 }
-.stepper button:active:not(:disabled) { background: var(--fill-2); transform: scale(0.9); transition-duration: 0ms, 90ms; }
-.stepper button:disabled { color: var(--ink-4); cursor: default; }
+.stepper button:active:not(:disabled, [aria-disabled="true"]) { background: var(--fill-2); transform: scale(0.9); transition-duration: 0ms, 90ms; }
+.stepper button:is(:disabled, [aria-disabled="true"]) { color: var(--ink-4); cursor: default; }
 .stepper input {
   width: 3.4ch;
   min-width: 0;
@@ -1325,7 +1329,7 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .seg-thumb { transition-property: opacity; }
   .btn, .icon-btn, .seg-btn, .sheet-close, .pr-add, .nav-btn, .fchip, .stepper button { transition-property: opacity, background-color, color, box-shadow; }
-  .nav-btn:active, .fchip:active, .stepper button:active:not(:disabled) { transform: none; }
+  .nav-btn:active, .fchip:active, .stepper button:active:not(:disabled, [aria-disabled="true"]) { transform: none; }
   .toast { animation: fade-in 200ms ease-out backwards; }
   .btn:active:not(:disabled), .icon-btn:active, .seg-btn:active, .sheet-close:active,
   .picker-row:active:not(:disabled) .pr-add { transform: none; }
@@ -1493,9 +1497,15 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 .escala-field > .field-input:focus-visible,
 .escala-field > .field-row:has(> .field-input:focus-visible) { outline-offset: 2px; }
 .escala-field:has([aria-invalid="true"]) .escala-lbl { color: var(--danger-ink); }
+/* El campo de escala con error también se marca, no solo su etiqueta (QA 26). */
+.escala-field > .field-input[aria-invalid="true"],
+.escala-field > .field-row:has([aria-invalid="true"]) { margin-inline: -6px; padding-inline: 6px; border-radius: 6px; background: var(--danger-soft); box-shadow: inset 0 -2px 0 var(--danger-ink); }
 .error-banner .banner-link { display: inline-block; margin-top: 6px; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .cart .it .it-origen { flex-wrap: wrap; row-gap: 2px; }
 .crow-main .crow-hint.is-aviso { color: var(--coral-ink); }
+/* Cotización con datos inválidos: el total deja algo fuera, se atenúa y se rotula «provisional»
+   (QA 26). Aquí y no en el componente: su hoja ya está en el tope de tamaño. */
+.bar-total-val.is-provisional, .doc-total.is-provisional { color: var(--ink-3); }
 .compose-bar .bar-inner > .bar-draft[aria-disabled="true"] { opacity: 0.45; cursor: progress; }
 .login-aviso { margin: 0 0 16px; }
 

@@ -12,7 +12,7 @@ import { emojiProducto } from '../../shared/ui/emoji';
 import { guardarBlob } from '../../shared/ui/descarga';
 import { ToastService } from '../../shared/ui/toast.service';
 import { ConfirmService } from '../../shared/ui/confirm.service';
-import { formatCategoria, paraBuscar } from '../../shared/ui/texto';
+import { coincideBusqueda, formatCategoria, paraBuscar } from '../../shared/ui/texto';
 import { ConCambiosSinGuardar } from '../../guards/cambios-sin-guardar.guard';
 import { atajoDia, esCelularValido, fechaCorta, fechaLarga, hoy, isoLocal, normalizarTelefono, sumarDias, telefonoLegible } from '../../shared/ui/fechas';
 import { ProductoService, CotizacionService } from '../../core/services';
@@ -205,6 +205,16 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   }
 
   /**
+   * El total aún deja fuera algo escrito (una línea, el descuento o la movilidad con datos
+   * inválidos): se rotula «provisional» y se atenúa, para no dictarle al cliente una cifra que
+   * no es (QA 26).
+   */
+  get totalProvisional(): boolean {
+    return this.descuentoSinAplicar || this.movilidadSinAplicar
+      || this.items.controls.some(it => importeDeFila(it) === null);
+  }
+
+  /**
    * Filas de productos que caben en la tabla del PDF sin que salte a una segunda página.
    * Debe coincidir con PlantillaService.MAX_FILAS_ITEMS del backend.
    */
@@ -286,7 +296,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
     const term = paraBuscar(this.pickerSearch);
     if (term) {
-      lista = lista.filter(p => paraBuscar(p.nombre).includes(term));
+      lista = lista.filter(p => coincideBusqueda(p.nombre, this.pickerSearch));
     }
 
     return [...lista].sort((a, b) =>
@@ -342,8 +352,13 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (!this.autoguardadoEnPausa) this.aplicarAtajo(fecha, telefono);
     // El atajo ya quedó en el formulario (y el autoguardado lo guarda): sin él en la URL, recargar
     // o volver con Adelante recupera esta cotización en vez de preguntar por ella como si fuera otra.
+    // Queda en el estado de esa entrada del historial: si nadie tocó el formulario, Atrás y
+    // Adelante lo vuelven a abrir con el teléfono o la fecha del atajo (QA 26).
     if (sinId && (fecha || telefono) && !this.autoguardadoEnPausa) {
-      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+      this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true, state: { atajo: { fecha, telefono } } });
+    } else if (sinId && !fecha && !telefono && this.browser && !this.hayAlgoEscrito()) {
+      const atajo = history.state?.atajo as { fecha?: string | null; telefono?: string | null } | null | undefined;
+      if (atajo && (atajo.fecha || atajo.telefono)) this.aplicarAtajo(atajo.fecha ?? null, atajo.telefono ?? null);
     }
 
     const idParam = this.route.snapshot.paramMap.get('id');
@@ -812,7 +827,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   get desactivadosBuscados(): ProductoGestion[] {
     const term = paraBuscar(this.pickerSearch);
     if (!term) return [];
-    return this.desactivados.filter(p => paraBuscar(p.nombre).includes(term));
+    return this.desactivados.filter(p => coincideBusqueda(p.nombre, this.pickerSearch));
   }
 
   irAProductos(): void {
@@ -917,7 +932,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       });
     }
 
-    const cantidad = cantidadElegida ?? this.cantidadDefault;
+    // Sin escala elegida entra con la menor de sus escalas: con 50 fijo, un producto que empieza
+    // en 100 quedaba por debajo de su mínima y uno de 20/30 se cobraba por unidad (QA 26).
+    const cantidad = cantidadElegida ?? this.escalasDe(producto.id)[0]?.cantidad ?? this.cantidadDefault;
     const escala = this.tramoEscala(producto.id, cantidad);
     const subtotal = escala ? this.totalPorEscala(escala, cantidad) : centimos(cantidad * producto.precioUnitario);
     const precioUnit = escala ? this.unitarioEscala(escala) : producto.precioUnitario;
@@ -1185,12 +1202,15 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     itemGroup.patchValue({ precioManual: true, cobroEscala: null, importeSinCantidad: false, importeBase: null, cantidadBase: null });
     const cantidad = +itemGroup.get('cantidad')?.value || 0;
     const subtotal = +itemGroup.get('subtotalItem')?.value || 0;
-    if (!(cantidad > 0) && subtotal > 0) {
+    // Una cantidad por corregir (2.5, más del tope) cuenta como vacía: el importe escrito se
+    // conserva y se reparte al poner la cantidad buena (dividía entre 2.5, QA 26).
+    const cantidadValida = cantidad > 0 && Number.isInteger(cantidad) && cantidad <= MAX_CANTIDAD;
+    if (!cantidadValida && subtotal > 0) {
       itemGroup.patchValue({ importeSinCantidad: true, subtotalFijo: Math.round(subtotal * 100) / 100 });
       return;
     }
 
-    if (cantidad > 0) {
+    if (cantidadValida) {
       // Un subtotal negativo deja el precio negativo: el ítem se marca para corregir.
       // 4 decimales: el subtotal escrito se conserva al céntimo (1205 / 150 → 8.0333).
       const precioCalculado = Math.round((subtotal / cantidad) * 10000) / 10000;
@@ -1945,8 +1965,15 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   pasoHoras(delta: number): void {
     const c = this.cotizacionForm.get('horasServicio')!;
     const actual = Math.round(Number(c.value)) || this.horasPorDefecto;
-    c.setValue(Math.min(24, Math.max(1, actual + delta)));
+    const sig = Math.min(24, Math.max(1, actual + delta));
+    // En el límite el botón sigue enfocable (aria-disabled): no cambia nada, pero se dice por qué.
+    if (sig === actual && c.value !== null && c.value !== '') {
+      this.anunciar(delta < 0 ? 'El mínimo es 1 hora.' : 'El máximo es 24 horas.');
+      return;
+    }
+    c.setValue(sig);
     c.markAsDirty();
+    if (sig === 1 || sig === 24) this.anunciar(sig === 1 ? '1 hora: es el mínimo.' : '24 horas: es el máximo.');
   }
 
   /** Escalas de un producto, de menor a mayor cantidad. */
@@ -1964,6 +1991,11 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   pasoCantidad(index: number, delta: number): void {
     const g = this.items.at(index) as FormGroup;
     const actual = Number(g.get('cantidad')?.value) || 0;
+    // En el límite el botón sigue enfocable (aria-disabled): no cambia nada, pero se dice por qué.
+    if (delta < 0 ? actual <= 1 : actual >= MAX_CANTIDAD) {
+      this.anunciar(delta < 0 ? 'La cantidad mínima es 1.' : `La cantidad máxima es ${MAX_CANTIDAD.toLocaleString('en-US')}.`);
+      return;
+    }
     const escalas = this.escalasDe(g.get('productoId')?.value).map(e => e.cantidad);
     let sig: number;
     const sigEscala = delta > 0 ? escalas.find(q => q > actual) : [...escalas].reverse().find(q => q < actual);
@@ -2157,7 +2189,17 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (this.valorAtajo === null) return false;
     if (JSON.stringify(this.cotizacionForm.getRawValue()) === this.valorAtajo) return true;
     this.valorAtajo = null;   // Ya se tocó: desde aquí es una cotización a medias.
+    // Lo que valga ahora es el borrador: el atajo del historial ya no debe volver a ponerse.
+    if (this.browser && !this.destruido && history.state?.atajo) {
+      history.replaceState({ ...history.state, atajo: null }, '');
+    }
     return false;
+  }
+
+  /** El formulario ya tiene algo (un borrador recuperado): el atajo del historial no lo pisa. */
+  private hayAlgoEscrito(): boolean {
+    const v = this.cotizacionForm.getRawValue();
+    return !!(v.clienteTelefono || v.lugarEvento || v.fechaEvento || this.items.length);
   }
 
   /** «Cotizar para este día» / «Otra para este cliente»: la fecha o el teléfono ya puestos. */
@@ -2214,7 +2256,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (nueva) this.guardarBorradorLocal();
     // Sin el atajo en la URL: recargar o volver con Adelante recupera la que quedó, sin preguntar.
     await this.esperarHistorial();
-    this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true,
+      ...(nueva ? { state: { atajo: { fecha, telefono } } } : {}) });
   }
 
   private guardarBorradorLocal(): void {

@@ -14,7 +14,7 @@
     </header>
 
     @if (sesionCaducada && !error()) {
-      <div class="warn-banner login-aviso" role="status" data-testid="aviso-sesion">Tu sesión caducó: vuelve a entrar para seguir donde estabas.</div>
+      <div class="warn-banner login-aviso" role="status" data-testid="aviso-sesion">{{ caducoInvitado ? 'Tu sesión de prueba caducó. Al volver a entrar como invitado, los datos de prueba empiezan de cero.' : 'Tu sesión caducó: vuelve a entrar para seguir donde estabas.' }}</div>
     }
     <form class="login-form" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
 

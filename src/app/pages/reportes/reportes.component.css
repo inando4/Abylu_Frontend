@@ -63,7 +63,7 @@
   box-shadow: var(--shadow-card);
 }
 .hcard--hero { grid-column: 1 / -1; padding: 16px 18px 16px; }
-.hcard.is-open { grid-column: 1 / -1; }
+.hcard.is-open, .hcard.is-wide { grid-column: 1 / -1; }
 .hcard-btn {
   position: relative;
   display: flex;
@@ -363,6 +363,12 @@
 @container (max-width: 23rem) {
   .rep-compare { flex-direction: column; align-items: stretch; gap: 6px; }
   .rep-compare .seg { max-width: none; }
+}
+/* En móvil la flecha entre fechas sobra («Desde» / «Hasta» ya lo dicen): su sitio va a las fechas,
+   que con espaciado de texto amplio (WCAG 1.4.12) perdían el último dígito del año (QA 26). */
+@container (max-width: 26rem) {
+  .rep-range { gap: 10px; }
+  .range-sep { display: none; }
 }
 @container (max-width: 21.4rem) {
   .rep-range { flex-direction: column; align-items: stretch; gap: 6px; }

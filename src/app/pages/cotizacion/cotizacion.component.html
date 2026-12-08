@@ -69,7 +69,7 @@
       @if (descuento > 0) {
         <div class="doc-disc"><span>Descuento</span><span class="num">−&nbsp;S/&nbsp;{{ descuento | number:'1.2-2' }}</span></div>
       }
-      <div class="doc-total"><span>Total</span><span class="num"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</span></div>
+      <div class="doc-total" [class.is-provisional]="totalProvisional"><span>{{ totalProvisional ? 'Total provisional' : 'Total' }}</span><span class="num"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</span></div>
     </div>
 
     @if (cotizacionForm.get('notas')?.value) {
@@ -247,8 +247,9 @@
           <div class="crow-main--inline">
             <label class="crow-label crow-label--lg" for="cot-horas">Horas de servicio</label>
             <div class="stepper">
+              <!-- aria-disabled, no disabled: un botón deshabilitado con el foco lo tiraba a <body> (QA 26). -->
               <button type="button" aria-label="Menos horas" (click)="pasoHoras(-1)"
-                      [disabled]="horasEfectivas <= 1">
+                      [attr.aria-disabled]="horasEfectivas <= 1 || null">
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               </button>
               <input id="cot-horas" type="number" inputmode="numeric"
@@ -260,7 +261,7 @@
                      [attr.aria-describedby]="invalido('horasServicio') ? 'err-horas' : (horasAutomaticas ? 'hint-horas' : null)" />
               <span class="unit" aria-hidden="true">h</span>
               <button type="button" aria-label="Más horas" (click)="pasoHoras(1)"
-                      [disabled]="horasEfectivas >= 24">
+                      [attr.aria-disabled]="horasEfectivas >= 24 || null">
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               </button>
             </div>
@@ -303,7 +304,7 @@
     <!-- ══════════ Productos ══════════ -->
     <section class="group-block" [attr.inert]="cargando || guardandoBorrador || null" aria-labelledby="sec-carrito">
       <div class="group-title">
-        <h2 id="sec-carrito">Productos <span class="req">*</span></h2>
+        <h2 id="sec-carrito">Productos <span class="req" aria-hidden="true">*</span><span class="sr-only"> (obligatorio)</span></h2>
         <span class="meta">{{ items.length }} {{ items.length === 1 ? 'producto' : 'productos' }}</span>
       </div>
 
@@ -366,7 +367,7 @@
                 <div class="it-ctrl">
                   <div class="stepper">
                     <button type="button" [attr.aria-label]="'Menos cantidad de ' + nombreItem(item)" (click)="pasoCantidad(i, -1)"
-                            [disabled]="(+item.get('cantidad')?.value || 0) <= 1">
+                            [attr.aria-disabled]="(+item.get('cantidad')?.value || 0) <= 1 || null">
                       <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                     </button>
                     <input type="number" inputmode="numeric" formControlName="cantidad" min="1" max="10000"
@@ -376,7 +377,7 @@
                            [attr.aria-describedby]="campoConError(item, 'cantidad') ? 'err-item-' + i : (escalaMasBarata(item) ? 'aviso-escala-' + i : null)"
                            (input)="onCantidadCambiada(i)" />
                     <button type="button" [attr.aria-label]="'Más cantidad de ' + nombreItem(item)" (click)="pasoCantidad(i, 1)"
-                            [disabled]="(+item.get('cantidad')?.value || 0) >= maxCantidad">
+                            [attr.aria-disabled]="(+item.get('cantidad')?.value || 0) >= maxCantidad || null">
                       <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                     </button>
                   </div>
@@ -641,9 +642,9 @@
           } @else if (resumenFaltantes && cotizacionForm.dirty) {
             <span class="bar-total-lbl is-hint" data-testid="bar-resumen">{{ resumenFaltantes }}</span>
           } @else {
-            <span class="bar-total-lbl">Total</span>
+            <span class="bar-total-lbl">{{ totalProvisional ? 'Total provisional' : 'Total' }}</span>
           }
-          <span class="bar-total-val num" aria-live="polite"><span class="cur">S/</span>{{ total | number:'1.2-2' }}</span>
+          <span class="bar-total-val num" [class.is-provisional]="totalProvisional" data-testid="bar-total" aria-live="polite"><span class="cur">S/</span>{{ total | number:'1.2-2' }}@if (totalProvisional) {<span class="sr-only"> (provisional)</span>}</span>
         </div>
 
         <button type="button" class="btn btn-primary bar-cta" data-testid="generar-pdf"

@@ -29,7 +29,10 @@ export class LoginComponent {
   error = signal<string | null>(null);
 
   /** Se llegó aquí porque la sesión caducó (401): se explica en vez de expulsar sin más. */
-  readonly sesionCaducada = this.router.parseUrl(this.router.url).queryParams['sesion'] === 'caducada';
+  private readonly motivoSalida = this.router.parseUrl(this.router.url).queryParams['sesion'];
+  readonly sesionCaducada = this.motivoSalida === 'caducada' || this.motivoSalida === 'caducada-invitado';
+  /** La sesión que caducó era de invitado: al volver a entrar la demo empieza de cero (QA 26). */
+  readonly caducoInvitado = this.motivoSalida === 'caducada-invitado';
   mostrarPassword = signal(false);
 
   form = this.fb.nonNullable.group({

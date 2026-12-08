@@ -79,10 +79,12 @@
 .wd-n {
   display: grid;
   place-items: center;
-  width: min(36px, 100cqi);
-  height: min(36px, 100cqi);
+  /* El círculo crece con la letra (2,125em = 36 px con la normal), hasta el ancho de su columna;
+     el número llega al 60 % de la columna: con la letra al 200 % ya no se quedaba en ~20 px (QA 26). */
+  width: min(2.125em, 100cqi);
+  height: min(2.125em, 100cqi);
   border-radius: 50%;
-  font-size: min(1.0625rem, 42cqi);
+  font-size: min(1.0625rem, 60cqi);
   font-weight: 500;
   transition: background-color 160ms ease, color 160ms ease, transform var(--spring-snappy-dur) var(--spring);
 }

@@ -65,7 +65,7 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
 
     await page.getByTestId('btn-guardar-producto').click();
 
-    await expect(page.getByText(/^Hay dos escalas de [0-9,]+ unidades: cambia o quita una/)).toBeVisible();
+    await expect(page.getByText(/^Las escalas 1 y 2 son de [0-9,]+ unidades: cambia o quita una/)).toBeVisible();
     await expect(page.getByTestId('sheet-producto')).toBeVisible(); // no se envió
   });
 

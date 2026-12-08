@@ -324,6 +324,10 @@
             } @else {
               El precio se define por las escalas, según la cantidad.
             }
+            <!-- Igual que al pasar a Ilimitado con escalas: se avisa de lo que se aparta (QA 26). -->
+            @if (!esIlimitado && precioApartado != null) {
+              <strong class="nota-apartadas" data-testid="nota-precio-apartado">Si guardas así, se quita su precio fijo de S/&nbsp;{{ precioApartado | number:'1.2-2' }}; si vuelves a Ilimitado, reaparece.</strong>
+            }
           </p>
 
           @if (!esIlimitado) {
@@ -381,7 +385,7 @@
                 <div class="form-error" role="alert" id="err-escalas" data-testid="error-escalas">{{ e }}</div>
               }
               @if (escalas.hasError('cantidadesDuplicadas')) {
-                <div class="form-error" role="alert" id="err-escalas-rep">Hay dos escalas de {{ cantidadDuplicada | number }} unidades: cambia o quita una (están marcadas en rojo).</div>
+                <div class="form-error" role="alert" id="err-escalas-rep">{{ filasDuplicadas }} son de {{ cantidadDuplicada | number }} unidades: cambia o quita una.</div>
               } @else if (!errorEscalas && avisoEscalas) {
                 <p class="group-note escala-aviso" role="status" data-testid="aviso-escalas">{{ avisoEscalas }}</p>
               }

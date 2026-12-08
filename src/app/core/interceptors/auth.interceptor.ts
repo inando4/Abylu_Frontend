@@ -50,10 +50,15 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         const nav = router.getCurrentNavigation();
         const url = (nav?.finalUrl ?? nav?.extractedUrl)?.toString() ?? router.url;
         const yaEnLogin = url.startsWith('/login');
+        // El invitado no puede «seguir donde estaba»: volver a entrar reinicia la demo (QA 26).
+        const eraInvitado = auth.esInvitado();
         auth.logout();
         if (!yaEnLogin) {
           router.navigate(['/login'], {
-            queryParams: { sesion: 'caducada', ...(url && url !== '/historial' && url !== '/' ? { volver: url } : {}) },
+            queryParams: {
+              sesion: eraInvitado ? 'caducada-invitado' : 'caducada',
+              ...(url && url !== '/historial' && url !== '/' ? { volver: url } : {}),
+            },
           });
           // La pantalla se va: si recibiera el error, anunciaría «No se pudieron cargar…» justo
           // antes de «Tu sesión caducó» (lector de pantalla, QA 19). Lo escrito lo guarda el

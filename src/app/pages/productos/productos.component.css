@@ -183,11 +183,15 @@
   background: none;
   cursor: pointer;
 }
+.escala-quitar { position: relative; }
+/* Se ve de 32 px, pero se toca en 44 (QA 26). */
+.escala-quitar::before { content: ""; position: absolute; inset: -6px; }
+/* Gris, no rojo: el rojo queda para los errores de la fila (QA 26). */
 .escala-quitar span {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #E5484D
+  background: var(--ink-3)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M6.5 11h9' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")
     center / 100% no-repeat;
   transition: transform 160ms var(--ease-out);

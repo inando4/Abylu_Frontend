@@ -227,7 +227,7 @@
       @if (diaSeleccionado) {
         <div class="day-filter">
           <span>Eventos del <strong>{{ etiquetaDiaSel }}</strong>@if (fueraDelDia > 0) { · <span data-testid="fuera-del-dia">{{ fueraDelDia }} más en otros días</span>}</span>
-          <button type="button" class="sec-link" (click)="verTodoDelDia()">{{ fueraDelDia > 0 ? 'Ver todas' : 'Ver todo' }}</button>
+          <button type="button" class="sec-link" (click)="verTodoDelDia()">Ver todos los días</button>
         </div>
       }
 

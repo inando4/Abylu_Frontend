@@ -221,7 +221,7 @@
         </article>
 
         <!-- Ticket promedio -->
-        <article class="hcard" data-testid="kpi-ticket" [class.is-open]="!esDesktop && abierta === 'ticket'">
+        <article class="hcard" data-testid="kpi-ticket" [class.is-open]="!esDesktop && abierta === 'ticket'" [class.is-wide]="ancha('ticket')">
           <ng-template #cab_ticket>
             <span class="hcard-head">
               <span class="hcard-ico ico-coral" aria-hidden="true">
@@ -271,7 +271,7 @@
         </article>
 
         <!-- Conversión -->
-        <article class="hcard" data-testid="kpi-conversion" [class.is-open]="!esDesktop && abierta === 'conversion'">
+        <article class="hcard" data-testid="kpi-conversion" [class.is-open]="!esDesktop && abierta === 'conversion'" [class.is-wide]="ancha('conversion')">
           <ng-template #cab_conversion>
             <span class="hcard-head">
               <span class="hcard-ico ico-green" aria-hidden="true">
@@ -312,24 +312,26 @@
           }
           @if (mostrar('conversion')) {
             <div class="hcard-more" id="mas-conv">
+              <!-- La barra usa el mismo denominador que el porcentaje: los borradores van aparte (QA 26). -->
               <div class="stack" aria-hidden="true">
                 <i class="s-ok" [style.width.%]="pctEstado(resumen.conversion.aceptadas)"></i>
                 <i class="s-ko" [style.width.%]="pctEstado(resumen.conversion.rechazadas)"></i>
                 <i class="s-pend" [style.width.%]="pctEstado(resumen.conversion.enviadas)"></i>
-                <i class="s-draft" [style.width.%]="pctEstado(resumen.conversion.borradores)"></i>
               </div>
               <ul class="stack-legend">
                 <li><i class="s-ok"></i>Aceptadas <b>{{ resumen.conversion.aceptadas }}</b></li>
                 <li><i class="s-ko"></i>Rechazadas <b>{{ resumen.conversion.rechazadas }}</b></li>
                 <li><i class="s-pend"></i>Esperando <b>{{ resumen.conversion.enviadas }}</b></li>
-                <li><i class="s-draft"></i>Borradores <b>{{ resumen.conversion.borradores }}</b></li>
               </ul>
+              @if (resumen.conversion.borradores > 0) {
+                <p class="hcard-note" data-testid="conv-borradores">Además, {{ resumen.conversion.borradores }} {{ resumen.conversion.borradores === 1 ? 'borrador sin enviar, que no cuenta' : 'borradores sin enviar, que no cuentan' }} en el porcentaje.</p>
+              }
             </div>
           }
         </article>
 
         <!-- Por cobrar -->
-        <article class="hcard" [class.is-open]="!esDesktop && abierta === 'potencial'">
+        <article class="hcard" [class.is-open]="!esDesktop && abierta === 'potencial'" [class.is-wide]="ancha('potencial')">
           <ng-template #cab_potencial>
             <span class="hcard-head">
               <span class="hcard-ico ico-ink" aria-hidden="true">
@@ -362,7 +364,7 @@
         </article>
 
         <!-- Antelación -->
-        <article class="hcard" [class.is-open]="!esDesktop && abierta === 'antelacion'">
+        <article class="hcard" [class.is-open]="!esDesktop && abierta === 'antelacion'" [class.is-wide]="ancha('antelacion')">
           <ng-template #cab_antelacion>
             <span class="hcard-head">
               <span class="hcard-ico ico-peach" aria-hidden="true">
