@@ -1474,3 +1474,12 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
   .sheet--picker .sheet-title { flex: 0 0 auto; }
   .sheet--picker .picker-search { order: 0; flex: 1 1 0; }
 }
+
+/* Los iconos de los botones conservan su tamaño cuando el texto no cabe (letra grande). */
+.btn > svg { flex-shrink: 0; }
+
+/* Reportes: importes de 7+ cifras caben en su tarjeta (ver ReportesComponent.largo). */
+.hcard-val[data-largo="l"] { font-size: 1.125rem; letter-spacing: -0.02em; }
+.hcard-val[data-largo="xl"] { font-size: 0.9375rem; letter-spacing: -0.01em; }
+.hcard-val.hcard-val--xl[data-largo="l"] { font-size: 2rem; }
+.hcard-val.hcard-val--xl[data-largo="xl"] { font-size: 1.625rem; }

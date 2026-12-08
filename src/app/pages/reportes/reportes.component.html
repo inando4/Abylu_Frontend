@@ -139,7 +139,7 @@
             <span class="hcard-t">Ingreso aceptado</span>
             <span class="hcard-when">{{ rangoCorto(resumen.desde, resumen.hasta) }}</span>
           </header>
-          <div class="hcard-val hcard-val--xl num"><span class="cur">S/</span>{{ resumen.ingresoAceptado | number:'1.2-2' }}</div>
+          <div class="hcard-val hcard-val--xl num" [attr.data-largo]="largo(resumen.ingresoAceptado)"><span class="cur">S/</span>{{ resumen.ingresoAceptado | number:'1.2-2' }}</div>
           <div class="hcard-foot">
             <span>{{ resumen.cotizacionesAceptadas }}
               {{ resumen.cotizacionesAceptadas !== 1 ? 'cotizaciones aceptadas' : 'cotización aceptada' }}</span>
@@ -226,7 +226,7 @@
                 <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </span>
-            <span class="hcard-val num">
+            <span class="hcard-val num" [attr.data-largo]="largo(resumen.ticketPromedio)">
               @if (resumen.ticketPromedio !== null) { <span class="cur">S/</span>{{ resumen.ticketPromedio | number:'1.0-0' }} } @else { — }
             </span>
             @if (comparado) {
@@ -333,7 +333,7 @@
                 <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </span>
-            <span class="hcard-val num"><span class="cur">S/</span>{{ resumen.ingresoPotencial | number:'1.0-0' }}</span>
+            <span class="hcard-val num" [attr.data-largo]="largo(resumen.ingresoPotencial)"><span class="cur">S/</span>{{ resumen.ingresoPotencial | number:'1.0-0' }}</span>
             <span class="hcard-sub">en {{ resumen.conversion.enviadas }} {{ resumen.conversion.enviadas !== 1 ? 'cotizaciones' : 'cotización' }} del periodo</span>
           </ng-template>
           <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
@@ -386,7 +386,7 @@
                 <p class="hcard-note">
                   {{ resumen.antelacion.descartadas }}
                   @if (resumen.antelacion.descartadas === 1) { cotización quedó fuera } @else { cotizaciones quedaron fuera }
-                  del cálculo: se registraron después de su evento.
+                  del cálculo: {{ resumen.antelacion.descartadas === 1 ? 'se registró' : 'se registraron' }} después de su evento.
                 </p>
               }
               @if (resumen.antelacion.minimoDias === null && resumen.antelacion.descartadas === 0) {

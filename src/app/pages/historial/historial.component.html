@@ -317,6 +317,10 @@
             } @else if (telefonoBusqueda) {
               <span class="empty-title">Sin cotizaciones</span>
               <span class="empty-sub">Ningún teléfono contiene «{{ textoBusqueda }}». Revisa los dígitos o busca solo una parte del número.</span>
+            } @else if (filtro !== 'TODAS' && conteo.TODAS > 0) {
+              <span class="empty-title">Ninguna en {{ filtroEnTexto }}</span>
+              <span class="empty-sub">Las demás cotizaciones tienen otro estado.</span>
+              <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="verTodas()">Ver todas</button>
             } @else if (filtro !== 'TODAS') {
               <span class="empty-title">Nada por aquí</span>
               <span class="empty-sub">No hay cotizaciones con ese estado.</span>

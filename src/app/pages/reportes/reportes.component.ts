@@ -480,4 +480,14 @@ export class ReportesComponent implements OnInit {
   get hayDatos(): boolean {
     return !!this.resumen && this.resumen.cotizacionesAceptadas > 0;
   }
+
+  /**
+   * Importes muy largos no caben en las tarjetas a media anchura del móvil (QA 17): según sus
+   * cifras se les baja la letra (CSS en [data-largo]).
+   */
+  largo(v: number | null | undefined): 'l' | 'xl' | null {
+    if (v == null) return null;
+    const d = Math.round(Math.abs(v)).toString().length;
+    return d >= 9 ? 'xl' : d >= 7 ? 'l' : null;
+  }
 }

@@ -41,7 +41,7 @@
 .hero-date::first-letter { text-transform: uppercase; }
 .hero-sub { margin: 0; font-size: 0.9375rem; color: var(--ink-2); }
 /* El importe se ajusta al ancho de la tarjeta: con letra grande no pierde cifras. */
-.hero-total { margin-top: 14px; font-size: min(2.5rem, 13cqi); overflow-wrap: anywhere; font-weight: 700; line-height: 1; letter-spacing: -0.034em; }
+.hero-total { margin-top: 14px; font-size: min(2.5rem, 13cqi, calc(160cqi / var(--cifras, 10))); overflow-wrap: anywhere; font-weight: 700; line-height: 1; letter-spacing: -0.034em; }
 
 .hero--sk { gap: 14px; }
 .sk-title { width: 70%; height: 24px; }
@@ -160,7 +160,7 @@
   .detail-main > .group-block:first-child { margin-top: 0; }
   .hero { padding: 24px 24px 26px; }
   .hero-date { font-size: 1.75rem; }
-  .hero-total { font-size: min(2.75rem, 13cqi); }
+  .hero-total { font-size: min(2.75rem, 13cqi, calc(160cqi / var(--cifras, 10))); }
 }
 /* Dos columnas solo cuando la derecha tiene sitio: a 1024 partía «Quinceañe/ro» y el teléfono. */
 @media (min-width: 1200px) {

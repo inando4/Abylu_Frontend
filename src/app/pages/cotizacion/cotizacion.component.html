@@ -26,10 +26,10 @@
     </header>
 
     <dl class="doc-meta">
-      <div><dt>Cliente</dt><dd>{{ cotizacionForm.get('clienteTelefono')?.value ? '+51 ' + tel(cotizacionForm.get('clienteTelefono')?.value) : '—' }}</dd></div>
-      <div><dt>Evento</dt><dd>{{ cotizacionForm.get('tipoEvento')?.value || '—' }}</dd></div>
+      <div><dt>Cliente</dt><dd>{{ clienteVista }}</dd></div>
+      <div><dt>Evento</dt><dd>{{ cotizacionForm.get('tipoEvento')?.value?.trim() || '—' }}</dd></div>
       <div class="doc-wide"><dt>Fecha</dt><dd>{{ fechaElegida ? larga(fechaElegida) : '—' }}</dd></div>
-      <div class="doc-wide"><dt>Lugar</dt><dd>{{ cotizacionForm.get('lugarEvento')?.value || '—' }}</dd></div>
+      <div class="doc-wide"><dt>Lugar</dt><dd>{{ cotizacionForm.get('lugarEvento')?.value?.trim() || '—' }}</dd></div>
       <div><dt>Servicio</dt><dd>{{ cotizacionForm.get('horasServicio')?.invalid ? '—' : horasEfectivas + ' h' }}</dd></div>
     </dl>
 
@@ -46,14 +46,22 @@
           <span role="cell" class="r num">{{ importeFila(item) === null ? '—' : (importeFila(item) | number:'1.2-2') }}</span>
         </div>
       }
+      <!-- Como en el PDF: con descuento, la movilidad se imprime como una fila más de la tabla. -->
+      @if (movilidadEnTabla) {
+        <div class="doc-tr" role="row" data-testid="doc-fila-movilidad">
+          <span role="cell" class="doc-name">Movilidad</span>
+          <span role="cell" class="r num">1</span>
+          <span role="cell" class="r num">{{ movilidad | number:'1.2-2' }}</span>
+        </div>
+      }
       @if (items.length === 0) {
         <div class="doc-tr doc-empty" role="row"><span role="cell">Los productos que agregues aparecen aquí.</span></div>
       }
     </div>
 
     <div class="doc-totals">
-      <div><span>Subtotal</span><span class="num">S/ {{ subtotal | number:'1.2-2' }}</span></div>
-      @if (movilidad > 0) {
+      <div><span>Subtotal</span><span class="num">S/ {{ (movilidadEnTabla ? subtotal + movilidad : subtotal) | number:'1.2-2' }}</span></div>
+      @if (movilidad > 0 && !movilidadEnTabla) {
         <div><span>Movilidad</span><span class="num">S/ {{ movilidad | number:'1.2-2' }}</span></div>
       }
       @if (descuento > 0) {
@@ -105,6 +113,12 @@
         </svg>
         <span class="restore-txt">Seguimos con la cotización que dejaste a medias.</span>
         <button type="button" class="restore-btn" (click)="empezarDeCero()">Empezar de cero</button>
+      </div>
+    }
+    @if (avisoPreciosRecuperados) {
+      <div class="warn-banner" role="status" data-testid="aviso-precios-recuperados">
+        <span>{{ avisoPreciosRecuperados }}</span>
+        <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="avisoPreciosRecuperados = ''">Entendido</button>
       </div>
     }
 
@@ -230,6 +244,7 @@
               </button>
               <input id="cot-horas" type="number" inputmode="numeric"
                      data-testid="horas-servicio" formControlName="horasServicio"
+                     (keydown.arrowup)="flechaHoras($event, 1)" (keydown.arrowdown)="flechaHoras($event, -1)"
                      min="1" max="24" [placeholder]="horasPorDefecto"
                      [attr.aria-valuetext]="horasAutomaticas ? horasPorDefecto + ' horas, automático' : null"
                      [attr.aria-invalid]="invalido('horasServicio')"
@@ -471,11 +486,18 @@
       </div>
 
       @if (errorCatalogo || errorEscalas) {
-        <div class="warn-banner" role="alert" data-testid="error-escalas">
+        <div class="warn-banner" data-testid="error-escalas">
+          <!-- Mientras se reintenta no se muestra (ni anuncia) un error que quizá ya no lo es. -->
+          @if (cargandoEscalas || cargandoCatalogo) {
+            <span role="status">Volviendo a cargar tu catálogo…</span>
+          } @else {
+          <span role="alert">
           @if (errorCatalogo) {
             No se pudo cargar tu catálogo: {{ modoEdicion ? 'los productos guardados conservan su precio, pero por ahora no puedes agregar otros del catálogo.' : 'por ahora solo puedes agregar productos a medida.' }}
           } @else {
             No se pudieron cargar los precios por cantidad: {{ modoEdicion ? 'los productos guardados conservan su precio; los que agregues salen sin precio.' : 'los productos con escalas salen sin precio.' }}
+          }
+          </span>
           }
           <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="reintentarCargas(); vigilarFoco($event.currentTarget, '.add-row')" [disabled]="cargandoEscalas || cargandoCatalogo">
             {{ cargandoEscalas || cargandoCatalogo ? 'Cargando…' : 'Reintentar' }}
@@ -539,7 +561,7 @@
           Quita un producto o el descuento.
         </p>
       }
-      <p class="group-note">@if (!verErrorAjuste('descuento')) {El descuento va en soles enteros, hasta S/ 1,000. }Con descuento, la movilidad sale en el PDF como un producto más (cuenta dentro de los {{ maxFilasPdf }}).</p>
+      <p class="group-note">@if (!verErrorAjuste('descuento')) {El descuento va en soles enteros, hasta S/ 1,000. }@if (!(mensajeExcesoFilas && movilidadEnTabla)) {Con descuento, la movilidad sale en el PDF como un producto más (cuenta dentro de los {{ maxFilasPdf }}).}</p>
     </section>
 
     <!-- ══════════ Notas ══════════ -->
@@ -605,8 +627,8 @@
           } @else if (resumenProblemas && intentado) {
             <button type="button" class="bar-total-lbl is-hint is-link" data-testid="bar-resumen"
                     (click)="irAlPrimerError()" [attr.aria-label]="resumenProblemas + '. Ir al primero'">{{ resumenProblemas }}</button>
-          } @else if (descuentoSinAplicar) {
-            <span class="bar-total-lbl is-hint" data-testid="bar-resumen">Sin el descuento: revísalo</span>
+          } @else if (descuentoSinAplicar || movilidadSinAplicar) {
+            <span class="bar-total-lbl is-hint" data-testid="bar-resumen">{{ descuentoSinAplicar && movilidadSinAplicar ? 'Sin descuento ni movilidad: revísalos' : descuentoSinAplicar ? 'Sin el descuento: revísalo' : 'Sin la movilidad: revísala' }}</span>
           } @else if (resumenFaltantes && cotizacionForm.dirty) {
             <span class="bar-total-lbl is-hint" data-testid="bar-resumen">{{ resumenFaltantes }}</span>
           } @else {
@@ -687,6 +709,8 @@
                     aria-label="Limpiar búsqueda"></button>
           }
         </div>
+        <!-- Resultado de la búsqueda para lectores de pantalla (como en Agenda y Productos). -->
+        <p class="sr-only" aria-live="polite">{{ anuncioPicker }}</p>
       </div>
 
       <div class="sheet-body">

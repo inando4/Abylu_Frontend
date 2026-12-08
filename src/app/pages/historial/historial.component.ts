@@ -42,6 +42,11 @@ interface DiaSemana {
 
 const TAM_PAGINA = 100;
 const CLAVE_ESTADO = 'abylu.agenda';
+/** Cómo se nombra lo que deja ver cada filtro (singular, plural). */
+const PALABRAS_FILTRO: Record<Filtro, [string, string]> = {
+  TODAS: ['cotización', 'cotizaciones'], BORRADOR: ['borrador', 'borradores'], ENVIADA: ['pendiente', 'pendientes'],
+  ACEPTADA: ['aceptada', 'aceptadas'], RECHAZADA: ['rechazada', 'rechazadas'],
+};
 /** Posición de la lista al abrir una cotización: al volver, la agenda sigue donde estaba. */
 const CLAVE_SCROLL = 'abylu.agenda.scroll';
 /** Al buscar se trae todo de una vez: el backend filtra por prefijo y aquí se busca en cualquier parte. */
@@ -224,6 +229,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
     this.cotizacionService.listar(undefined, 0, tam).subscribe({
       next: (data) => {
         this.cotizaciones = data.content;
+        this.dejarAVistaLaGuardada();
         this.cargadaParaBuscar = tam === TAM_BUSQUEDA || data.last;
         this.totalElementos = data.totalElements;
         this.pagina = data.number;
@@ -406,10 +412,25 @@ export class HistorialComponent implements OnInit, OnDestroy {
     return `${mes.charAt(0).toUpperCase()}${mes.slice(1, 3)} – ${mesFin.slice(0, 3)} ${fin.getFullYear()}`;
   }
 
+  /** Las que coinciden con la búsqueda y con el filtro de estado (lo que la lista puede mostrar). */
+  private get coincidentesEnFiltro(): CotizacionSummaryResponse[] {
+    return this.filtro === 'TODAS' ? this.coincidentes : this.coincidentes.filter(c => c.estado === this.filtro);
+  }
+
+  /**
+   * «3 cotizaciones», «1 pendiente», «Ningún borrador»…: los números de la agenda hablan de lo
+   * que el filtro de estado deja ver (QA 17: decían 3 y la lista mostraba 2).
+   */
+  private cuantas(n: number): string {
+    const [uno, varios] = PALABRAS_FILTRO[this.filtro];
+    if (n === 0) return this.filtro === 'BORRADOR' ? 'Ningún borrador' : `Ninguna ${uno}`;
+    return `${n} ${n === 1 ? uno : varios}`;
+  }
+
   /** Buscando con un día elegido: las del cliente que quedan fuera por ser de otros días. */
   get fueraDelDia(): number {
     if (!this.diaSeleccionado || !this.telefonoBusqueda || !this.textoBusqueda.trim()) return 0;
-    return Math.max(0, this.coincidentes.length - this.conteo.TODAS);
+    return Math.max(0, this.coincidentesEnFiltro.length - this.conteo[this.filtro]);
   }
 
   private get notaFueraDelDia(): string {
@@ -427,15 +448,18 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (this.error && this.cotizaciones.length === 0) return 'No se pudo cargar tu agenda';
     if (this.busquedaSinCargar) return `No se pudo buscar «${this.textoBusqueda.trim()}»`;
     if (this.telefonoBusqueda && this.textoBusqueda.trim()) {
-      const n = this.diaSeleccionado ? this.conteo.TODAS : this.coincidentes.length;
-      const cuantas = n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`;
-      return `${cuantas} con «${this.textoBusqueda.trim()}»${this.diaSeleccionado ? ' el ' + this.larga(this.diaSeleccionado) : ''}${this.notaFueraDelDia}`;
+      const n = this.diaSeleccionado ? this.conteo[this.filtro] : this.coincidentesEnFiltro.length;
+      return `${this.cuantas(n)} con «${this.textoBusqueda.trim()}»${this.diaSeleccionado ? ' el ' + this.larga(this.diaSeleccionado) : ''}${this.notaFueraDelDia}`;
     }
     if (this.diaSeleccionado) {
       // Con un día elegido, el subtítulo habla de ese día (igual que los contadores de los filtros).
       const n = this.conteo.TODAS;
       const pend = this.conteo.ENVIADA;
       const dia = this.larga(this.diaSeleccionado);
+      if (this.filtro !== 'TODAS') {
+        const t = this.cuantas(this.conteo[this.filtro]);
+        return `${dia.charAt(0).toUpperCase() + dia.slice(1)}: ${t.charAt(0).toLowerCase() + t.slice(1)}`;
+      }
       return `${dia.charAt(0).toUpperCase() + dia.slice(1)}: ${n === 0 ? 'nada agendado' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`}`
         + (pend > 0 ? ` · ${pend} ${pend === 1 ? 'pendiente' : 'pendientes'}` : '');
     }
@@ -487,12 +511,13 @@ export class HistorialComponent implements OnInit, OnDestroy {
     // Mientras se teclea, el recuento aún es del término anterior: se anuncia cuando ya se aplicó
     // (si no, se oía «2 cotizaciones con «00009»» antes de «Ningún teléfono contiene…»).
     if (normalizarTelefono(this.textoBusqueda) !== this.telefonoBusqueda) return '';
-    const n = this.conteo.TODAS;
+    const n = this.conteo[this.filtro];
     if (this.diaSeleccionado) {
-      return `${n === 0 ? 'Ninguna cotización' : `${n} ${n === 1 ? 'cotización' : 'cotizaciones'}`} con «${this.textoBusqueda}» el ${this.larga(this.diaSeleccionado)}${this.notaFueraDelDia}.`;
+      return `${this.cuantas(n)} con «${this.textoBusqueda}» el ${this.larga(this.diaSeleccionado)}${this.notaFueraDelDia}.`;
     }
-    return n > 0
-      ? `${n} ${n === 1 ? 'cotización' : 'cotizaciones'} con «${this.textoBusqueda}»`
+    if (n > 0) return `${this.cuantas(n)} con «${this.textoBusqueda}»`;
+    return this.conteo.TODAS > 0
+      ? `${this.cuantas(0)} con «${this.textoBusqueda}»: las demás están en otro estado.`
       : `Ningún teléfono contiene «${this.textoBusqueda}».`;
   }
 
@@ -821,6 +846,28 @@ export class HistorialComponent implements OnInit, OnDestroy {
   /** «aceptadas», «pendientes»…: para los mensajes de lista vacía. */
   get filtroEnTexto(): string {
     return (this.filtros.find(f => f.id === this.filtro)?.label ?? '').toLowerCase();
+  }
+
+  /**
+   * Recién guardada una cotización, el filtro, la búsqueda o el día que la agenda recuerda no
+   * deben esconderla: se quita lo que la oculte (QA 17).
+   */
+  private dejarAVistaLaGuardada(): void {
+    if (!this.browser) return;
+    let id = NaN;
+    try {
+      id = Number(sessionStorage.getItem('abylu.agenda.mostrar'));
+      sessionStorage.removeItem('abylu.agenda.mostrar');
+    } catch { return; }
+    const c = this.cotizaciones.find(x => x.id === id);
+    if (!c) return;
+    let cambio = false;
+    if (this.filtro !== 'TODAS' && c.estado !== this.filtro) { this.filtro = 'TODAS'; cambio = true; }
+    if (this.telefonoBusqueda && !this.coincidentes.some(x => x.id === id)) {
+      this.textoBusqueda = ''; this.telefonoBusqueda = ''; cambio = true;
+    }
+    if (this.diaSeleccionado && !(c.fechaEvento || '').startsWith(this.diaSeleccionado)) { this.diaSeleccionado = null; cambio = true; }
+    if (cambio) this.guardarEstado();
   }
 
   verTodas(): void {

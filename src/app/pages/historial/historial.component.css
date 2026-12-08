@@ -119,6 +119,8 @@
   font-size: 0.9375rem;
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .pend-rail {
   display: flex;

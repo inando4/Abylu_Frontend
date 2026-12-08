@@ -294,6 +294,8 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   ngOnInit(): void {
+    // La clave del dispositivo queda fijada con la sesión actual (ver claveLocal).
+    void this.claveLocal;
     this.initForm();
     this.cargarProductos();
     this.cargarEscalas();
@@ -433,6 +435,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
     const marcar = (g: FormGroup) => Object.values(g.controls).forEach(c => { if (c.invalid) { c.markAsTouched(); c.markAsDirty(); } });
     marcar(this.cotizacionForm);
     this.items.controls.forEach(g => marcar(g as FormGroup));
+    this.recuperarEdicionLocal();
   }
 
   /** Reconstruye un FormGroup de ítem desde una línea de DetalleResponse. */
@@ -558,6 +561,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
         // Productos desactivados en la cotización: ahora se pueden detectar (y bloquear el guardado).
         this.items.controls.forEach(c => c.updateValueAndValidity({ emitEvent: false }));
         this.cotizacionForm.updateValueAndValidity({ emitEvent: false });
+        this.repasarPreciosRecuperados();
       },
       error: () => { this.errorCatalogo = true; this.cargandoCatalogo = false; this.catalogoListo.next(); }
     });
@@ -592,6 +596,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
           if (v.productoId != null && !v.esIlimitado && !v.esPersonalizado && !v.precioManual) this.onCantidadCambiada(i);
         });
         this.escalasListas.next();
+        this.repasarPreciosRecuperados();
       },
       error: () => { this.errorEscalas = true; this.cargandoEscalas = false; this.escalasListas.next(); }
     });
@@ -709,6 +714,58 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   /* ── Picker ── */
+  /**
+   * La agenda recuerda su filtro, búsqueda y día: si alguno escondiera la cotización recién
+   * guardada, al volver «desaparecería». Se le pide que la deje a la vista.
+   */
+  private mostrarEnAgenda(id: number): void {
+    if (!this.browser) return;
+    try { sessionStorage.setItem('abylu.agenda.mostrar', String(id)); } catch { /* sin almacenamiento */ }
+  }
+
+  /**
+   * Lo recuperado del dispositivo se armó con los precios de entonces. Cuando llega el catálogo
+   * (productos y escalas) se cobran los de hoy y se dice qué cambió, en vez de cambiar importes
+   * en silencio o seguir mostrando un precio viejo hasta guardar (QA 17).
+   */
+  private repasoRecuperado: { filas: Map<AbstractControl, number | null>; total: number } | null = null;
+  avisoPreciosRecuperados = '';
+
+  private repasarPreciosRecuperados(): void {
+    const r = this.repasoRecuperado;
+    if (!r || this.modoEdicion || this.cargandoCatalogo || this.cargandoEscalas || this.errorCatalogo
+      || this.errorEscalas || !this.catalogoCargado) return;
+    this.repasoRecuperado = null;
+    const cambiados: string[] = [];
+    this.items.controls.forEach((g, i) => {
+      if (!r.filas.has(g)) return;
+      const v = g.getRawValue();
+      if (v.productoId == null || v.esPersonalizado || v.precioManual) return;
+      if (v.esIlimitado) {
+        const p = this.productos.find(x => x.id === v.productoId);
+        if (p && Math.abs(p.precioUnitario - (+v.subtotalItem || 0)) > 0.004) {
+          g.patchValue({ subtotalItem: p.precioUnitario, precioUnitarioVista: p.precioUnitario });
+        }
+      } else {
+        this.onCantidadCambiada(i);
+      }
+      const antes = r.filas.get(g);
+      if (antes != null && Math.abs(antes - (importeDeFila(g) ?? 0)) > 0.004) cambiados.push(`«${v.nombreProducto}»`);
+    });
+    if (cambiados.length === 0) return;
+    const quien = cambiados.length === 1 ? `El precio de ${cambiados[0]}` : `Los precios de ${cambiados.slice(0, -1).join(', ')} y ${cambiados[cambiados.length - 1]}`;
+    this.avisoPreciosRecuperados = `${quien} ${cambiados.length === 1 ? 'cambió' : 'cambiaron'} en tu catálogo desde que la dejaste`
+      + (Math.abs(r.total - this.total) > 0.004 ? `: el total pasó de S/ ${soles2(r.total)} a S/ ${soles2(this.total)}.` : '.');
+  }
+
+  /** «3 productos» / «No se encontraron productos con «x»» al buscar en el catálogo. */
+  get anuncioPicker(): string {
+    const q = this.pickerSearch.trim();
+    if (!q || this.cargandoCatalogo) return '';
+    const n = this.productosVisibles.length;
+    return n === 0 ? `No se encontraron productos con «${q}»` : `${n} ${n === 1 ? 'producto' : 'productos'} con «${q}»`;
+  }
+
   abrirPicker(): void {
     this.pickerSearch = '';
     this.pickerOpen = true;
@@ -1329,12 +1386,14 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
         this.guardandoBorrador = false;
         this.guardado = true;
         this.olvidarBorradorLocal();
+        this.mostrarEnAgenda(cotizacion.id);
         const texto = this.modoEdicion ? `${cotizacion.numeroCotizacion} · cambios guardados` : `${cotizacion.numeroCotizacion} · borrador guardado`;
         this.router.navigate(['/historial', cotizacion.id]).then(() => this.toast.mostrar(texto));
       },
       error: (err) => {
         this.guardandoBorrador = false;
         this.guardarBorradorLocal();
+        if (err?.status === 401) return;
         this.explicarFallo(err, 'No se pudo guardar. Inténtalo de nuevo; lo que escribiste sigue aquí.', '[data-testid="guardar-borrador"]');
       }
     });
@@ -1364,6 +1423,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       next: (cotizacion) => {
         this.guardado = true;
         this.olvidarBorradorLocal();
+        this.mostrarEnAgenda(cotizacion.id);
         const itemsDesc = formValue.items
           .map(item => this.descripcionParaArchivo(item))
           .join(', ');
@@ -1398,6 +1458,7 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       error: (err) => {
         this.cargando = false;
         this.guardarBorradorLocal();
+        if (err?.status === 401) return;
         this.explicarFallo(err, this.modoEdicion
           ? 'No se pudieron guardar los cambios. Inténtalo de nuevo.'
           : 'No se pudo guardar la cotización. Inténtalo de nuevo; lo que escribiste sigue aquí.', '[data-testid="generar-pdf"]');
@@ -1719,6 +1780,17 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   }
 
   /** − y + parten de las horas que se ven (las automáticas si el campo está vacío). */
+  /**
+   * Con el campo vacío (horas automáticas) el navegador subía o bajaba desde 1, no desde las
+   * horas que se ven: las flechas hacen lo mismo que − y +.
+   */
+  flechaHoras(ev: Event, delta: number): void {
+    const v = this.cotizacionForm.get('horasServicio')?.value;
+    if (v !== null && v !== undefined && v !== '') return;
+    ev.preventDefault();
+    this.pasoHoras(delta);
+  }
+
   pasoHoras(delta: number): void {
     const c = this.cotizacionForm.get('horasServicio')!;
     const actual = Math.round(Number(c.value)) || this.horasPorDefecto;
@@ -1822,6 +1894,13 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   /** Descuento que cuenta en el total: solo si es válido y cabe. */
   /** Hay un descuento escrito que no cuenta (inválido): el total de la barra no lo incluye. */
+  /** Hay una movilidad escrita que no cuenta (inválida): el total de la barra no la incluye. */
+  get movilidadSinAplicar(): boolean {
+    const c = this.cotizacionForm.get('movilidad');
+    const v = c?.value;
+    return v !== null && v !== '' && v !== undefined && !!c?.invalid;
+  }
+
   get descuentoSinAplicar(): boolean {
     const c = this.cotizacionForm.get('descuento');
     const v = c?.value;
@@ -1870,6 +1949,13 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   // ══════════ Vista previa ══════════
 
   tel(t: string): string { return telefonoLegible(t); }
+
+  /** Cliente en la vista previa: «+51 987 654 321» si es un celular; si no, lo escrito tal cual. */
+  get clienteVista(): string {
+    const v = String(this.cotizacionForm.get('clienteTelefono')?.value ?? '').trim();
+    if (!v) return '—';
+    return esCelularValido(v) ? '+51 ' + telefonoLegible(normalizarTelefono(v)) : v;
+  }
   corta(iso: string): string { return fechaCorta(iso); }
   /** «Domingo 13 de diciembre de 2026»: igual en la vista previa, el diálogo y el detalle. */
   larga(iso: string): string { const f = fechaLarga(iso); return f.charAt(0).toUpperCase() + f.slice(1); }
@@ -1885,8 +1971,13 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
   /** Se recuperó una cotización a medias: se muestra el aviso con «Empezar de cero». */
   borradorRecuperado = false;
 
+  private claveLocalFija: string | null = null;
+  /**
+   * Se fija con el usuario que empezó la cotización: ante un 401 la sesión se cierra antes de
+   * que el formulario guarde lo último, y con la clave de «nadie» se perdía al volver (QA 17).
+   */
   private get claveLocal(): string {
-    return `abylu_compositor_${this.auth.usuario() ?? 'anon'}`;
+    return this.claveLocalFija ??= `abylu_compositor_${this.auth.usuario() ?? 'anon'}`;
   }
 
   /** Mientras se pregunta qué hacer con lo que había a medias, no se pisa. */
@@ -1983,7 +2074,10 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       const { items, ...campos } = v;
       this.telefonoOriginal = typeof o === 'string' && /^\d{6,15}$/.test(normalizarTelefono(o)) ? o : '';
       this.cotizacionForm.patchValue(campos);
+      // Se guardó mientras se escribía (sin formato): se muestra como al salir del campo.
+      this.onTelefonoBlur();
       (items ?? []).forEach(item => this.items.push(this.grupoItem(item as ValoresItem)));
+      this.repasoRecuperado = { filas: new Map(this.items.controls.map(g => [g, importeDeFila(g)])), total: this.total };
       this.borradorRecuperado = true;
     } catch {
       /* JSON corrupto: se ignora */
@@ -2052,6 +2146,9 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
 
   puedeSalir(): boolean | Promise<boolean> {
     if (!this.hayCambiosSinGuardar || this.saliendoSinGuardar) return true;
+    // La sesión caducó (un 401 cerró la sesión y lleva al login): no se pregunta nada; los
+    // cambios quedan en el dispositivo y se recuperan al volver a entrar.
+    if (this.browser && !this.auth.usuario()) { this.guardarEdicionLocal(); return true; }
     if (this.browser && this.router.getCurrentNavigation()?.trigger === 'popstate') return this.preguntarTrasAtras();
     // La salida la pidió un enlace: el diálogo no deja entrada en el historial. Si se confirma y
     // la pantalla nueva hay que cargarla de nuevo (tras un corte de red), no se vuelve a preguntar.
@@ -2062,6 +2159,37 @@ export class CotizacionComponent implements OnInit, OnDestroy, ConCambiosSinGuar
       }
       return salir;
     });
+  }
+
+  private get claveEdicion(): string {
+    return `${this.claveLocal}_edicion_${this.cotizacionId}`;
+  }
+
+  private guardarEdicionLocal(): void {
+    try {
+      localStorage.setItem(this.claveEdicion, JSON.stringify({ t: Date.now(), base: this.valorInicial, v: this.cotizacionForm.getRawValue() }));
+    } catch { /* sin almacenamiento */ }
+  }
+
+  /** Cambios de una edición que no se guardaron porque caducó la sesión: se reponen una vez. */
+  private recuperarEdicionLocal(): void {
+    if (!this.browser) return;
+    try {
+      const raw = localStorage.getItem(this.claveEdicion);
+      if (!raw) return;
+      localStorage.removeItem(this.claveEdicion);
+      const { t, base, v } = JSON.parse(raw) as { t: number; base: string; v: CotizacionFormValue & { items: Record<string, unknown>[] } };
+      if (!v || Date.now() - t > 86_400_000) return;
+      if (base !== this.valorInicial) {
+        this.toast.mostrar('No se recuperaron tus cambios sin guardar: la cotización cambió mientras tanto.', 'error', 7000);
+        return;
+      }
+      const { items, ...campos } = v;
+      this.cotizacionForm.patchValue(campos);
+      this.items.clear();
+      (items ?? []).forEach(item => this.items.push(this.grupoItem(item as ValoresItem)));
+      this.toast.mostrar('Recuperamos los cambios que no alcanzaste a guardar: revísalos y guarda.', 'info', 6000);
+    } catch { /* JSON corrupto: se ignora */ }
   }
 
   private get opcionesSalida() {

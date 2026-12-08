@@ -40,7 +40,7 @@
           </div>
           <h1 class="hero-date" id="det-fecha">{{ larga(c.fechaEvento) }}</h1>
           <p class="hero-sub">{{ c.tipoEvento || 'Evento' }} · {{ rel(c.fechaEvento) }}</p>
-          <div class="hero-total num"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</div>
+          <div class="hero-total num" [style.--cifras]="(c.total | number:'1.2-2')!.length + 2"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</div>
         </section>
 
         @if (c.estado === 'ENVIADA') {
