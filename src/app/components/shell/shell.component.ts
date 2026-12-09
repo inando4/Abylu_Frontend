@@ -12,6 +12,7 @@ import {
   signal,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { instalarEscudoToques } from '../../shared/ui/escudo-toques';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { ConfirmService } from '../../shared/ui/confirm.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -62,6 +63,7 @@ export class ShellComponent implements OnInit {
   readonly cuentaAbierta = signal(false);
 
   ngOnInit(): void {
+    if (this.browser) instalarEscudoToques();
     if (this.browser) {
       // Fuera de Angular: solo anota la hora, no hace falta detectar cambios en cada scroll.
       this.zone.runOutsideAngular(() => addEventListener('scroll', this.alDesplazar, { passive: true }));

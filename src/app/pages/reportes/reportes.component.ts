@@ -173,7 +173,12 @@ export class ReportesComponent implements OnInit {
   private fueraTimer?: ReturnType<typeof setTimeout>;
 
   onFechaCambiada(campo: 'desde' | 'hasta', event: Event): void {
-    this[campo] = (event.target as HTMLInputElement).value;
+    const input = event.target as HTMLInputElement;
+    // A medio teclear (el «0» de «06») el valor es '' pero el campo no está vacío. Si se adoptaba,
+    // el [value] reescribía el campo entero: se perdía lo tecleado y quedaba otra fecha o ninguna
+    // (QA 36). Se espera a que la fecha esté completa; al salir del campo se resuelve.
+    if (input.value === '' && input.validity?.badInput) return;
+    this[campo] = input.value;
     this.presetActivo = 'custom';
     clearTimeout(this.fueraTimer);
     this.fechaFuera = null;
@@ -192,6 +197,12 @@ export class ReportesComponent implements OnInit {
       this.anunciarAlCargar = true;
       this.cargar();
     }
+  }
+
+  /** Se sale del campo con una fecha a medias: vuelve a la que se está mostrando. */
+  alSalirFecha(campo: 'desde' | 'hasta', event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (input.value === '' && input.validity?.badInput) input.value = this[campo];
   }
 
   private peticion?: Subscription;

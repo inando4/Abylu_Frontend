@@ -42,7 +42,7 @@
                min="1900-01-01" max="2100-12-31"
                [attr.aria-invalid]="rangoInvertido || fechaVacia === 'desde' || fechaVacia === 'ambas' || fechaFuera === 'desde' ? true : null"
                [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaFuera === 'desde' ? 'err-rango-fuera' : (fechaVacia === 'desde' || fechaVacia === 'ambas') ? 'err-rango-vacio' : null"
-               [value]="desde" (change)="onFechaCambiada('desde', $event)" />
+               [value]="desde" (change)="onFechaCambiada('desde', $event)" (blur)="alSalirFecha('desde', $event)" />
       </label>
       <span class="range-sep" aria-hidden="true">→</span>
       <label class="range-pill" [class.is-custom]="presetActivo === 'custom'">
@@ -51,7 +51,7 @@
                min="1900-01-01" max="2100-12-31"
                [attr.aria-invalid]="rangoInvertido || fechaVacia === 'hasta' || fechaVacia === 'ambas' || fechaFuera === 'hasta' ? true : null"
                [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaFuera === 'hasta' ? 'err-rango-fuera' : (fechaVacia === 'hasta' || fechaVacia === 'ambas') ? 'err-rango-vacio' : null"
-               [value]="hasta" (change)="onFechaCambiada('hasta', $event)" />
+               [value]="hasta" (change)="onFechaCambiada('hasta', $event)" (blur)="alSalirFecha('hasta', $event)" />
       </label>
     </div>
     @if (rangoInvertido) {

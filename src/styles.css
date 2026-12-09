@@ -486,6 +486,10 @@ button.cell:active:not(:disabled, [aria-disabled="true"]), a.cell:active {
 }
 .field-input::placeholder { color: var(--ink-3); opacity: 1; }
 textarea.field-input { resize: none; min-height: 48px; field-sizing: content; }
+/* Varias líneas: con el anillo de foco a 2 px el texto quedaba pegado a sus lados (QA 36). Se
+   le da aire solo a los lados, sin mover el texto (el margen negativo lo compensa) ni acercar el
+   anillo a la etiqueta de arriba. */
+textarea.field-input { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; }
 select.field-input { padding-right: 2rem; background-position: right 0 center; cursor: pointer; }
 .field-input::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: pointer; }
 .field-input[type="number"] { -moz-appearance: textfield; }
@@ -1457,6 +1461,11 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
   :is(input, select, textarea):focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
   /* Botones sin borde: ahí perdían su fondo y parecían texto (QA 22). */
   :is(.btn, .pa, .fchip, .dchip, .seg-btn, .nav-btn, .wd, .tipo-chips button) { border: 1px solid ButtonText; }
+  /* Los estilos de cada pantalla ganaban por especificidad y algunos seguían sin contorno: fechas,
+     tipos, −/+, «Guardar borrador», escalas del catálogo (QA 36). */
+  :is(.dchip, .tipo-chips button, .bar-draft, .esc, :is(.stepper, .it-ctrl) > button) { border: 1px solid ButtonText !important; }
+  /* Las hojas y diálogos pierden su sombra: un borde las separa de lo de detrás. */
+  [data-sheet-panel] { border: 1px solid CanvasText; }
   /* Lo elegido se marcaba solo con el fondo, que este modo quita: se pinta con el color de
      selección del sistema (filtros, sección actual, fecha, tipo de evento, periodo). */
   .seg-thumb { display: none; }
