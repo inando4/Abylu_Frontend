@@ -180,7 +180,7 @@
               <button type="button" class="sec-link" (click)="elegirFiltro('ENVIADA')">Ver las {{ pendientes.length }}</button>
             }
           </div>
-          <div class="pend-rail">
+          <div class="pend-rail" (focusin)="mostrarEnCarril($event)">
             @for (c of pendientes.slice(0, 4); track c.id) {
               <article class="pend-card"
                        [class.is-late]="dias(c.fechaEvento) < 0"
@@ -289,7 +289,7 @@
         <div class="group ag-empty">
           <div class="empty">
             <span class="empty-icon" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3.5" y="5" width="17" height="15.5" rx="3.2"/>
                 <path d="M3.5 10h17M8 3v4M16 3v4"/>
@@ -385,8 +385,9 @@
             <span class="estado-badge" [class]="'estado-badge estado-' + p.estado.toLowerCase()">{{ p.estado }}</span>
           </div>
           <h2 class="pv-date">{{ larga(p.fechaEvento) }}</h2>
-          <p class="pv-sub">{{ p.tipoEvento || 'Evento' }} · {{ rel(p.fechaEvento) }}</p>
-          <div class="pv-total num"><span class="cur">S/</span>{{ p.total | number:'1.2-2' }}</div>
+          <p class="pv-sub">{{ p.tipoEvento || 'Evento' }} · {{ cuando(p) }}</p>
+          <!-- Rechazada: como en el detalle, «no se hará» y el total tachado (QA 31). -->
+          <div class="pv-total num" [class.is-rechazada]="p.estado === 'RECHAZADA'"><span class="cur">S/</span>{{ p.total | number:'1.2-2' }}</div>
 
           @if (p.estado === 'ENVIADA') {
             <div class="pv-ask">
@@ -489,7 +490,7 @@
     } @else {
       <div class="pv-empty empty">
         <span class="empty-icon" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"/>
             <path d="M14 3v5h5"/>

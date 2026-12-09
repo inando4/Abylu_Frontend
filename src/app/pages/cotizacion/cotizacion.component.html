@@ -135,7 +135,7 @@
       <div class="group">
         <div class="cell crow" [class.is-invalid]="invalido('clienteTelefono')">
           <span class="crow-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
               <path d="M6.6 3.5h2.6l1.4 4.2-2 1.4a12 12 0 0 0 6.3 6.3l1.4-2 4.2 1.4v2.6a2 2 0 0 1-2.2 2A16.6 16.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>
             </svg>
           </span>
@@ -164,7 +164,7 @@
 
         <div class="cell crow" [class.is-invalid]="invalido('lugarEvento')">
           <span class="crow-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/>
               <circle cx="12" cy="10" r="2.4"/>
             </svg>
@@ -196,7 +196,7 @@
       <div class="group">
         <div class="cell crow crow--top" [class.is-invalid]="invalido('fechaEvento')">
           <span class="crow-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3.5" y="5" width="17" height="15.5" rx="3.2"/>
               <path d="M3.5 10h17M8 3v4M16 3v4"/>
             </svg>
@@ -239,7 +239,7 @@
 
         <div class="cell crow" [class.is-invalid]="invalido('horasServicio')">
           <span class="crow-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>
             </svg>
           </span>
@@ -278,7 +278,7 @@
 
         <div class="cell crow crow--top">
           <span class="crow-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
               <path d="M11 3.5c.42 3.75 2 5.33 5.75 5.75C13 9.67 11.42 11.25 11 15c-.42-3.75-2-5.33-5.75-5.75C9 8.83 10.58 7.25 11 3.5z"/>
               <path d="M17.75 14c.22 1.7.95 2.43 2.65 2.65-1.7.22-2.43.95-2.65 2.65-.22-1.7-.95-2.43-2.65-2.65 1.7-.22 2.43-.95 2.65-2.65z"/>
             </svg>
@@ -313,7 +313,7 @@
           <div class="cell it" [class.is-custom]="item.get('esPersonalizado')?.value" [formGroupName]="i">
             <span class="it-ava" aria-hidden="true">
               @if (item.get('esPersonalizado')?.value) {
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>
                 </svg>
@@ -489,7 +489,7 @@
                 [attr.aria-describedby]="lleno ? 'nota-tope' : intentado && items.length === 0 ? 'err-productos' : null"
                 aria-label="Agregar producto a medida">
           <span class="add-pencil" aria-hidden="true">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+            <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none">
               <path d="M3 17.25V21h3.75l11.06-11.06-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/>
             </svg>
           </span>
@@ -629,7 +629,7 @@
               <path d="M7 2.75V6.5h5V2.75M7 12.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
             </svg>
           }
-          <span class="bar-draft-lbl">{{ modoEdicion ? 'Guardar' : 'Guardar borrador' }}</span>
+          <span class="bar-draft-lbl">Guardar@if (!modoEdicion) {<span class="bar-draft-extra"> borrador</span>}</span>
         </button>
 
         <div class="bar-total">
@@ -791,7 +791,7 @@
         } @else {
           <div class="empty">
             <span class="empty-icon" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                    stroke-width="1.7" stroke-linecap="round">
                 <circle cx="11" cy="11" r="6.5"/>
                 <path d="M16 16l4 4"/>
@@ -853,13 +853,13 @@
         <div class="confirm-hero">
           <span class="confirm-icon" aria-hidden="true">
             @if (confirmAccion === 'borrador') {
-              <svg width="24" height="24" viewBox="0 0 20 20" fill="none">
+              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 20 20" fill="none">
                 <path d="M5 2.75h7.4L16 6.3V16a1.25 1.25 0 0 1-1.25 1.25h-9.5A1.25 1.25 0 0 1 4 16V4a1.25 1.25 0 0 1 1-1.25z"
                       stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
                 <path d="M7 2.75V6.5h5V2.75M7 12.5h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
               </svg>
             } @else {
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none">
                 <path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"
                       stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
                 <path d="M14 3v5h5M9 14.5l2 2 4-4.5" stroke="currentColor" stroke-width="1.8"

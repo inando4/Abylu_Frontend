@@ -414,6 +414,13 @@ button.cell:active:not(:disabled, [aria-disabled="true"]), a.cell:active {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+/* Letra grande en el móvil (≈150 % o más; `em` aquí es la letra que eligió la persona): el valor
+   baja bajo su etiqueta si no cabe al lado, en vez de partirse a mitad de palabra
+   («Corporat/ivo», QA 31). */
+@media (max-width: 18em) {
+  .kv { flex-wrap: wrap; row-gap: 2px; }
+  .kv-value { margin-left: auto; overflow-wrap: break-word; }
+}
 .kv-total { min-height: 64px; padding-top: 16px; padding-bottom: 16px; }
 .kv-total .kv-label { color: var(--ink); font-weight: 600; }
 .kv-total .kv-value {
@@ -994,6 +1001,13 @@ h1.empty-title { margin: 0; }
 .picker-row:disabled, .picker-row[aria-disabled="true"] { cursor: default; }
 .picker-row:disabled .pr-name, .picker-row[aria-disabled="true"] .pr-name { color: var(--ink-2); }
 .picker-row:disabled .pr-avatar, .picker-row[aria-disabled="true"] .pr-avatar { opacity: 0.5; filter: grayscale(0.6); }
+/* Al tope de líneas el «+» también se apaga: rosa parecía que aún se podía agregar (QA 31). */
+.picker-row[aria-disabled="true"] .pr-add { color: var(--ink-4); }
+.picker-row[aria-disabled="true"]:active .pr-add { transform: none; }
+/* En el círculo de 50 px de los móviles estrechos «borrador» rozaba el borde (QA 31): queda
+   «Guardar», como al editar; el nombre accesible sigue siendo «Guardar borrador». (Aquí y no en
+   el componente: su CSS está al límite del presupuesto.) */
+@media (max-width: 23.375em) { .bar-draft-extra { display: none; } }
 .pr-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .pr-name { font-size: 1.0625rem; font-weight: 500; line-height: 1.25; letter-spacing: -0.012em; overflow-wrap: anywhere; }
 .pr-price { font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }

@@ -1620,10 +1620,14 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         this.guardado = true;
         this.olvidarBorradorLocal();
         this.mostrarEnAgenda(cotizacion.id);
+        // Guardar sin tocar nada no deja al cliente con una «versión anterior» (QA 31).
+        const sinCambios = this.modoEdicion && this.huellaEdicion != null && this.huella(cotizacion) === this.huellaEdicion;
+        const reenviar = this.editandoEnviada && !sinCambios;
         const texto = !this.modoEdicion ? `${cotizacion.numeroCotizacion} · borrador guardado`
-          : this.editandoEnviada ? `${cotizacion.numeroCotizacion} · cambios guardados. Tu cliente tiene la versión anterior: reenvíale el PDF.`
+          : sinCambios ? `${cotizacion.numeroCotizacion} · no había cambios que guardar`
+          : reenviar ? `${cotizacion.numeroCotizacion} · cambios guardados. Tu cliente tiene la versión anterior: reenvíale el PDF.`
           : `${cotizacion.numeroCotizacion} · cambios guardados`;
-        this.irAlDetalle(cotizacion.id, texto, this.editandoEnviada ? 'info' : 'ok', this.editandoEnviada ? 7000 : 2600);
+        this.irAlDetalle(cotizacion.id, texto, reenviar ? 'info' : 'ok', reenviar ? 7000 : 2600);
       },
       error: (err) => {
         this.guardandoBorrador = false;

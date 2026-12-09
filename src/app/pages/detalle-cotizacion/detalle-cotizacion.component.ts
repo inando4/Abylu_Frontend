@@ -9,7 +9,7 @@ import { ToastService } from '../../shared/ui/toast.service';
 import { ConfirmService } from '../../shared/ui/confirm.service';
 import { guardarBlob } from '../../shared/ui/descarga';
 import { ETIQUETA_ESTADO, confirmarRespuesta, esEditable } from '../../shared/ui/estado';
-import { diasEntre, enlaceWhatsapp, fechaLarga, hoy, parseFecha, relativo, telefonoLegible } from '../../shared/ui/fechas';
+import { cuandoEvento, diasEntre, enlaceWhatsapp, fechaLarga, hoy, parseFecha, telefonoLegible } from '../../shared/ui/fechas';
 import { CotizacionService } from '../../core/services';
 import { concatMap, tap } from 'rxjs/operators';
 import { CotizacionResponse, EstadoCotizacion } from '../../shared/models';
@@ -272,7 +272,7 @@ export class DetalleCotizacionComponent implements OnInit {
       {
         // Rechazada: el evento no va a ocurrir; «en 2 semanas» lo hacía parecer próximo (QA 30).
         titulo: 'Evento',
-        detalle: `${this.larga(c.fechaEvento)} · ${c.estado === 'RECHAZADA' ? this.noSeHace(c.fechaEvento) : relativo(c.fechaEvento)}`,
+        detalle: `${this.larga(c.fechaEvento)} · ${cuandoEvento(c.fechaEvento, c.estado)}`,
         estado: c.estado === 'ACEPTADA' && pasoEvento ? 'hecho' : 'pendiente',
       },
     ];
@@ -285,13 +285,9 @@ export class DetalleCotizacionComponent implements OnInit {
 
   tel(t: string): string { return telefonoLegible(t); }
   larga(iso: string): string { return fechaLarga(iso, 'auto'); }
-  rel(iso: string): string { return relativo(iso); }
 
-  /** Rechazada: el evento no se hará (o, si su fecha pasó, no se hizo). */
-  noSeHace(iso: string): string {
-    const d = parseFecha(iso);
-    return d && diasEntre(hoy(), d) < 0 ? 'no se hizo' : 'no se hará';
-  }
+  /** Cuándo es el evento («no se hará» si se rechazó). */
+  cuando(c: { fechaEvento: string; estado: string }): string { return cuandoEvento(c.fechaEvento, c.estado); }
 
   /** Importes de 7+ cifras: letra menor para que el total quepa en una línea (QA 18). */
   largo(v: number | null | undefined): 'l' | 'xl' | null {

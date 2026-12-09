@@ -12,7 +12,7 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
 import { guardarBlob } from '../../shared/ui/descarga';
 import { ACCION_ESTADO, ETIQUETA_ESTADO, SIGUIENTES, confirmarRespuesta, esEditable } from '../../shared/ui/estado';
 import {
-  DIAS_INICIAL, MESES_LARGOS, diasEntre, enlaceWhatsapp, etiquetaDia, fechaCorta, fechaLarga,
+  DIAS_INICIAL, MESES_LARGOS, cuandoEvento, diasEntre, enlaceWhatsapp, etiquetaDia, fechaCorta, fechaLarga,
   hoy, inicioSemana, isoLocal, normalizarTelefono, parseFecha, relativo, sumarDias, telefonoLegible,
 } from '../../shared/ui/fechas';
 import { CotizacionService } from '../../core/services';
@@ -906,6 +906,29 @@ export class HistorialComponent implements OnInit, OnDestroy {
   corta(iso: string): string { return fechaCorta(iso); }
   larga(iso: string): string { return fechaLarga(iso, 'auto'); }
   rel(iso: string): string { return relativo(iso); }
+
+  /**
+   * En el móvil los pendientes son un carril horizontal: la tarjeta que recibe el foco (con Tab o
+   * tras «Marcar enviada») quedaba casi fuera de la pantalla, con el anillo de foco cortado
+   * (QA 31). Se desliza el carril, sin mover la página, hasta mostrarla entera.
+   */
+  mostrarEnCarril(e: FocusEvent): void {
+    const carril = e.currentTarget as HTMLElement;
+    const tarjeta = (e.target as HTMLElement | null)?.closest<HTMLElement>('.pend-card');
+    if (!tarjeta || carril.scrollWidth <= carril.clientWidth + 1) return;
+    const margen = parseFloat(getComputedStyle(carril).scrollPaddingInlineStart) || 0;
+    const r = carril.getBoundingClientRect();
+    const t = tarjeta.getBoundingClientRect();
+    const delta = t.left < r.left + margen ? t.left - r.left - margen
+      : t.right > r.right - margen ? Math.min(t.right - r.right + margen, t.left - r.left - margen)
+      : 0;
+    if (Math.abs(delta) < 1) return;
+    const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    carril.scrollBy({ left: delta, behavior: suave ? 'smooth' : 'auto' });
+  }
+
+  /** Cuándo es el evento («no se hará» si se rechazó). */
+  cuando(c: { fechaEvento: string; estado: string }): string { return cuandoEvento(c.fechaEvento, c.estado); }
 
   /** Días al evento (negativo si ya pasó), para el tono de las tarjetas pendientes. */
   dias(iso: string): number {

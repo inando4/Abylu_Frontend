@@ -148,9 +148,17 @@
 /* ── Datos ── */
 .det-row { justify-content: space-between; gap: 16px; }
 .det-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.det-name { font-weight: 500; overflow-wrap: anywhere; }
+.det-name { font-weight: 500; overflow-wrap: break-word; }
 .det-calc { font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .det-sub { flex-shrink: 0; font-weight: 600; white-space: nowrap; }
+/* Letra grande en el móvil (≈150 % o más): el importe pasa debajo del nombre en vez de dejarle una
+   columna tan estrecha que partía las palabras («Canchi/ta», QA 31). `em` en la consulta es el
+   tamaño de letra que eligió la persona. */
+@media (max-width: 18em) {
+  .det-row { flex-wrap: wrap; row-gap: 2px; }
+  .det-main { flex: 1 1 auto; }
+  .det-sub { margin-left: auto; }
+}
 .sep-strong::before { left: 0 !important; }
 .notas { margin: 0; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; }
 

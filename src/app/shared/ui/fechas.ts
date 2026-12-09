@@ -94,9 +94,23 @@ export function relativo(iso: string | null | undefined): string {
   let txt: string;
   if (abs < 14) txt = `${abs} días`;
   else if (abs < 60) txt = `${Math.round(abs / 7)} semanas`;
-  else if (abs < 730) txt = `${Math.round(abs / 30.4)} meses`;
+  else if (abs < 730) {
+    // A un año justo, «en 12 meses» se leía raro (QA 31).
+    const meses = Math.round(abs / 30.4);
+    txt = meses === 12 ? '1 año' : `${meses} meses`;
+  }
   else txt = `${Math.round(abs / 365)} años`;
   return n > 0 ? `en ${txt}` : `hace ${txt}`;
+}
+
+/**
+ * Cuándo es el evento. Si la cotización se rechazó, el evento no va a ocurrir: «en 2 semanas» lo
+ * hacía parecer próximo (QA 30). Lo usan el detalle y la vista previa de la Agenda (QA 31).
+ */
+export function cuandoEvento(iso: string | null | undefined, estado?: string | null): string {
+  if (estado !== 'RECHAZADA') return relativo(iso);
+  const d = parseFecha(iso);
+  return d && diasEntre(hoy(), d) < 0 ? 'no se hizo' : 'no se hará';
 }
 
 /** Día corto para atajos de fecha: «Sáb 28». */

@@ -527,3 +527,4 @@
 /* Ocupados sin perder el foco (aria-disabled): mismo aspecto que deshabilitados. */
 .pa[aria-disabled="true"] { opacity: 0.5; cursor: progress; }
 .swipe-act[aria-disabled="true"] { opacity: 0.5; cursor: progress; }
+.pv-total.is-rechazada { color: var(--ink-2); text-decoration: line-through; text-decoration-thickness: 2px; }
