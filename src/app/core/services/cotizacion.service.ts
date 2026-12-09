@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, switchMap } from 'rxjs';
+import { Observable, Subject, switchMap, tap } from 'rxjs';
 import { CrearCotizacionRequest, CotizacionResponse, CotizacionSummaryResponse, PageResponse, EstadoCotizacion } from '../../shared/models';
 import { environment } from '../../../environments/environment';
 
@@ -16,6 +16,14 @@ export class CotizacionService {
 
   private http = inject(HttpClient);
   private url = `${environment.apiBaseUrl}/cotizaciones`;
+
+  /**
+   * Cada cotización que el servidor confirmó al crear, editar o cambiar de estado. Si el servidor
+   * tarda y mientras tanto se cambia de pantalla, la de destino ya había leído los datos viejos y
+   * contradecía al aviso (QA 33): la Agenda y Reportes escuchan esto y se ponen al día.
+   */
+  private readonly _cambios = new Subject<CotizacionResponse>();
+  readonly cambios$ = this._cambios.asObservable();
 
   /**
    * GET /api/cotizaciones — Lista cotizaciones paginadas.
@@ -40,7 +48,7 @@ export class CotizacionService {
    * El body se serializa automáticamente a JSON (igual que @RequestBody en Spring).
    */
   crear(request: CrearCotizacionRequest): Observable<CotizacionResponse> {
-    return this.http.post<CotizacionResponse>(this.url, request);
+    return this.http.post<CotizacionResponse>(this.url, request).pipe(tap(c => this._cambios.next(c)));
   }
 
   /**
@@ -51,7 +59,7 @@ export class CotizacionService {
    * y recalcula totales. Solo permitido en estados BORRADOR y ENVIADA.
    */
   actualizar(id: number, request: CrearCotizacionRequest): Observable<CotizacionResponse> {
-    return this.http.put<CotizacionResponse>(`${this.url}/${id}`, request);
+    return this.http.put<CotizacionResponse>(`${this.url}/${id}`, request).pipe(tap(c => this._cambios.next(c)));
   }
 
   /**
@@ -75,7 +83,7 @@ export class CotizacionService {
    * PATCH /api/cotizaciones/{id}/estado — Cambia el estado de una cotización.
    */
   cambiarEstado(id: number, estado: EstadoCotizacion): Observable<CotizacionResponse> {
-    return this.http.patch<CotizacionResponse>(`${this.url}/${id}/estado`, { estado });
+    return this.http.patch<CotizacionResponse>(`${this.url}/${id}/estado`, { estado }).pipe(tap(c => this._cambios.next(c)));
   }
 
   /**

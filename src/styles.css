@@ -815,6 +815,19 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
 h1.empty-title { margin: 0; }
 .empty-title { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.012em; color: var(--ink); }
 .empty-sub { max-width: 34ch; font-size: 0.9375rem; line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
+/* Repiten lo buscado entre comillas: una búsqueda larga sin espacios se salía de la caja (QA 33). */
+.empty-title, .empty-sub, .large-sub { overflow-wrap: anywhere; }
+/* Letra grande en el móvil: «Ya agregado» dejaba al nombre una columna tan estrecha que lo partía
+   a mitad de palabra («Est/aci/ón», QA 33). Queda el ✓ y el texto sigue para el lector de pantalla. */
+/* «Corrige 2 datos en / rojo» dejaba una palabra sola en la segunda línea (QA 33). */
+.bar-total-lbl.is-hint { text-wrap: balance; }
+/* Con movimiento reducido el indicador de carga sigue (dice que algo pasa), pero más lento. */
+@media (prefers-reduced-motion: reduce) { .spinner, .toast-spin { animation-duration: 1.6s; } }
+@media (max-width: 18em) {
+  .pr-badge-txt { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pr-badge { padding: 5px; }
+  .pr-name { overflow-wrap: break-word; }
+}
 
 /* ═══════════ Bottom sheets (ver SheetDirective) ═══════════ */
 .sheet-layer {

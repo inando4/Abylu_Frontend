@@ -76,7 +76,11 @@ const entero: ValidatorFn = (c) =>
   c.value === null || c.value === '' || Number.isInteger(+c.value) ? null : { entero: true };
 
 /** Redondeo al céntimo (precios que se muestran y se envían). */
-const centimos = (n: number) => Math.round(n * 100) / 100;
+/**
+ * Al céntimo, mitad hacia arriba. `Math.round(n * 100) / 100` dejaba 1.005 en 1.00 (100.4999… en
+ * binario) y subía 1.115 a 1.12: el mismo «…5» se redondeaba distinto según el número (QA 33).
+ */
+const centimos = (n: number) => Math.round(Number((n * 100).toPrecision(15))) / 100;
 
 /** Topes de un producto de la cotización: más allá es casi seguro un error de tipeo. */
 const MAX_CANTIDAD = 10_000;
@@ -217,7 +221,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   get total(): number {
     const total = this.subtotal + this.movilidad - this.descuento;
-    return total > 0 ? Math.round(total * 100) / 100 : 0;
+    return total > 0 ? centimos(total) : 0;
   }
 
   /**
@@ -328,6 +332,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.initForm();
     this.cargarProductos();
     this.cargarEscalas();
+    // Un producto desactivado (o creado) justo antes de llegar aquí: el catálogo se pone al día (QA 33).
+    const cambiosCatalogo = this.productoService.cambios$.subscribe(() => this.cargarProductos());
+    this.destroyRef.onDestroy(() => cambiosCatalogo.unsubscribe());
 
     if (this.browser) {
       const mq = window.matchMedia('(min-width: 64em)');
@@ -504,7 +511,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     // recuerda el subtotal guardado para volver a enviarlo idéntico.
     const unitario = det.esIlimitado || exacto == null ? exacto : Math.round(exacto * 10000) / 10000;
     const subtotalFijo = !det.esIlimitado && det.cantidad && unitario != null
-      && Math.abs(Math.round(det.cantidad * unitario * 100) / 100 - det.subtotal) > 0.004 ? det.subtotal : null;
+      && Math.abs(centimos(det.cantidad * unitario) - det.subtotal) > 0.004 ? det.subtotal : null;
     // Un ilimitado siempre se guarda con el precio que hoy tiene en el catálogo (así lo calcula
     // el servidor): si cambió, el formulario muestra ese precio y avisa del anterior, para que
     // lo que se ve sea lo que se guarda.
@@ -1142,7 +1149,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       return;
     }
     const precio = +itemGroup.get('precioUnitarioManual')?.value || 0;
-    const redondeado = Math.round(cantidad * precio * 100) / 100;
+    const redondeado = centimos(cantidad * precio);
     const cantidadAntes = fijoAntes > 0 && precio > 0 ? Math.round(fijoAntes / precio) : 0;
     if (cantidadAntes > 0) {
       // Sin el par guardado (borradores de antes): se conserva el importe exacto siempre, no solo
@@ -1254,7 +1261,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     // conserva y se reparte al poner la cantidad buena (dividía entre 2.5, QA 26).
     const cantidadValida = cantidad > 0 && Number.isInteger(cantidad) && cantidad <= MAX_CANTIDAD;
     if (!cantidadValida && subtotal > 0) {
-      itemGroup.patchValue({ importeSinCantidad: true, subtotalFijo: Math.round(subtotal * 100) / 100 });
+      itemGroup.patchValue({ importeSinCantidad: true, subtotalFijo: centimos(subtotal) });
       return;
     }
 
@@ -1265,8 +1272,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       itemGroup.patchValue({
         precioUnitarioVista: precioCalculado,
         precioUnitarioManual: precioCalculado,
-        subtotalFijo: subtotal > 0 ? Math.round(subtotal * 100) / 100 : null,
-        importeBase: subtotal > 0 ? Math.round(subtotal * 100) / 100 : null,
+        subtotalFijo: subtotal > 0 ? centimos(subtotal) : null,
+        importeBase: subtotal > 0 ? centimos(subtotal) : null,
         cantidadBase: subtotal > 0 ? cantidad : null,
       });
     }
@@ -1286,7 +1293,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     const valido = cantidad > 0 && precio > 0 && precio <= MAX_PRECIO_UNITARIO;
     itemGroup.patchValue({
       precioUnitarioVista: valido ? precio : 0,
-      subtotalItem: valido ? Math.round(cantidad * precio * 100) / 100 : 0,
+      subtotalItem: valido ? centimos(cantidad * precio) : 0,
     });
   }
 
@@ -1322,7 +1329,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   private comprobarEdicionAjena(seguir: () => void): void {
     if (!this.modoEdicion || this.cotizacionId == null || !this.huellaEdicion) { seguir(); return; }
     this.comprobandoPrecios = true;
-    this.cotizacionService.buscarPorId(this.cotizacionId).pipe(catchError(() => of(null))).subscribe(async actual => {
+    const id = this.cotizacionId;
+    this.cotizacionService.buscarPorId(id).pipe(catchError(e => of(e?.status > 0 && e?.status !== 401 ? 'fallo' as const : null))).subscribe(async actual => {
+      if (actual === 'fallo') { this.comprobarSiExiste(id, seguir); return; }
       this.comprobandoPrecios = false;
       if (!actual || actual.estado === 'ACEPTADA' || actual.estado === 'RECHAZADA' || this.huella(actual) === this.huellaEdicion) {
         seguir();
@@ -1348,6 +1357,43 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       seguir();
     });
   }
+  /**
+   * La cotización no se pudo releer: si ya no existe (se borró mientras se editaba; en el modo
+   * invitado pasa cuando alguien más entra y el demo se reinicia), guardar fallaría siempre con
+   * «Inténtalo de nuevo» (QA 33). Se ofrece guardar lo que se ve como una cotización nueva.
+   */
+  private comprobarSiExiste(id: number, seguir: () => void): void {
+    const tel = normalizarTelefono(this.telefonoOriginal);
+    this.cotizacionService.listar(tel || undefined, 0, 200).pipe(catchError(() => of(null))).subscribe(async pagina => {
+      this.comprobandoPrecios = false;
+      if (!pagina || pagina.content.some(c => c.id === id)) { seguir(); return; }
+      const numero = this.numeroCotizacion || 'La cotización';
+      const nueva = await this.confirm.pedir({
+        titulo: `${numero} ya no existe`,
+        texto: this.auth.esInvitado()
+          ? 'Se borró mientras la editabas: el demo se reinicia cuando alguien más entra como invitado. Puedes guardar lo que ves aquí como una cotización nueva.'
+          : 'Se borró mientras la editabas. Puedes guardar lo que ves aquí como una cotización nueva.',
+        confirmar: 'Guardar como nueva',
+        cancelar: 'No guardar',
+        tono: 'aviso',
+      });
+      if (!nueva) {
+        this.comprobandoPara = null;
+        this.error = `${numero} ya no existe, así que no se guardó nada. Lo que escribiste sigue aquí: guárdalo como una cotización nueva cuando quieras.`;
+        rescatarFoco('[data-testid="guardar-borrador"]');
+        return;
+      }
+      // Desde aquí es una cotización nueva: se crea (POST) en vez de reemplazar una que no existe.
+      this.cotizacionId = null;
+      this.idRuta = null;
+      this.numeroCotizacion = '';
+      this.editandoEnviada = false;
+      this.huellaEdicion = null;
+      this.titulo.setTitle('Nueva cotización · Abylu');
+      seguir();
+    });
+  }
+
   /** Qué botón pidió la comprobación: ese muestra el spinner desde el primer toque (QA 23). */
   comprobandoPara: 'borrador' | 'pdf' | null = null;
 
@@ -1517,9 +1563,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   errorItem(item: AbstractControl): string | null {
     if (item.valid) return null;
     if (item.hasError('inactivo')) {
-      return this.modoEdicion
-        ? 'Ya no está en tu catálogo (lo desactivaste): pásalo a medida o quítalo para poder guardar'
-        : 'Ya no está en tu catálogo: pásalo a medida o quítalo para poder guardar';
+      // Sin «(lo desactivaste)»: también pasa si el producto se borró (en el modo invitado, el
+      // demo se reinicia cuando alguien más entra) y culpaba a quien no hizo nada (QA 33).
+      return 'Ya no está en tu catálogo: pásalo a medida o quítalo para poder guardar';
     }
     // Cada campo se juzga cuando ya se tocó: escribir la descripción no regaña por el precio.
     const ver = (n: string) => this.errorVisible(item.get(n));
@@ -2142,7 +2188,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (input.readOnly || input.disabled) return;
     ev.preventDefault();
     const actual = parseFloat(input.value) || 0;
-    const sig = Math.max(0, Math.round((actual + delta) * 100) / 100);
+    const sig = Math.max(0, centimos(actual + delta));
     input.value = sig.toFixed(2);
     // Lo recoge el formulario y el (input) del campo, como si se hubiera escrito.
     input.dispatchEvent(new Event('input', { bubbles: true }));

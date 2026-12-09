@@ -142,6 +142,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
   private previewSub?: Subscription;
 
   ngOnInit(): void {
+    // Un cambio confirmado después de llegar aquí (p. ej. «Marcar como enviada» en el detalle y
+    // «‹ Agenda» antes de que el servidor respondiera) se aplica a la lista (QA 33).
+    this.subs.push(this.cotizacionService.cambios$.subscribe(res => this.aplicarCambio(res)));
     // Se busca por los dígitos: «987 654 321», «+51 987654321» o «987-654-321» encuentran lo mismo.
     this.subs.push(this.busqueda$.pipe(debounceTime(300), distinctUntilChanged()).subscribe(telefono => {
       const antes = !!this.telefonoBusqueda;
@@ -925,6 +928,25 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (Math.abs(delta) < 1) return;
     const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     carril.scrollBy({ left: delta, behavior: suave ? 'smooth' : 'auto' });
+  }
+
+  /** Pone al día la cotización que cambió (si ya estaba al día, no hace nada). */
+  private aplicarCambio(res: CotizacionResponse): void {
+    const x = this.cotizaciones.find(c => c.id === res.id);
+    if (!x) {
+      // Recién creada: si la lista ya había llegado, se vuelve a pedir para que aparezca.
+      if (!this.cargando && !this.error) this.cargar();
+      return;
+    }
+    const nuevo: CotizacionSummaryResponse = {
+      ...x, estado: res.estado, total: res.total, subtotal: res.subtotal, descuento: res.descuento,
+      movilidad: res.movilidad, fechaEvento: res.fechaEvento, tipoEvento: res.tipoEvento,
+      lugarEvento: res.lugarEvento, clienteTelefono: res.clienteTelefono,
+    };
+    if (JSON.stringify(nuevo) === JSON.stringify(x)) return;
+    this.cotizaciones = this.cotizaciones.map(c => c.id === res.id ? nuevo : c);
+    if (this.preview?.id === res.id) this.preview = res;
+    this.recalcular();
   }
 
   /** Cuándo es el evento («no se hará» si se rechazó). */

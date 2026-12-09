@@ -4,7 +4,7 @@ import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { HeaderComponent } from '../../components/header/header.component';
-import { AnaliticaService } from '../../core/services';
+import { AnaliticaService, CotizacionService } from '../../core/services';
 import { hoy, isoLocal, telefonoLegible } from '../../shared/ui/fechas';
 import { formatCategoria, siguePaso } from '../../shared/ui/texto';
 import { AnaliticaResumen, PeriodoComparado, PuntoSerie } from '../../shared/models';
@@ -53,6 +53,7 @@ export class ReportesComponent implements OnInit {
 
 
   private analiticaService = inject(AnaliticaService);
+  private cotizacionService = inject(CotizacionService);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
   private browser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -94,6 +95,10 @@ export class ReportesComponent implements OnInit {
       this.destroyRef.onDestroy(() => mq.removeEventListener('change', alCambiar));
     }
     this.destroyRef.onDestroy(() => this.peticion?.unsubscribe());
+    // Un cambio confirmado después de llegar (p. ej. «Aceptó» y enseguida «Reportes»): las cifras
+    // se piden de nuevo, sin esqueleto, para que no contradigan al aviso (QA 33).
+    const cambios = this.cotizacionService.cambios$.subscribe(() => this.refrescar());
+    this.destroyRef.onDestroy(() => cambios.unsubscribe());
     // Al volver con Atrás (p. ej. desde «Ver en la agenda»), el periodo elegido sigue ahí.
     const previo = this.leerPeriodo();
     if (previo?.preset === 'custom' && previo.desde && previo.hasta) {
@@ -190,6 +195,19 @@ export class ReportesComponent implements OnInit {
   }
 
   private peticion?: Subscription;
+
+  private refrescar(): void {
+    if (this.cargando || this.error || !this.resumen) return;
+    this.peticion?.unsubscribe();
+    this.peticion = this.analiticaService.resumen(this.desde || undefined, this.hasta || undefined).subscribe({
+      next: (data) => {
+        this.resumen = data;
+        this.construirBarras(data);
+        this.ajustarEtiquetas();
+      },
+      error: () => { /* Se queda lo que había: el aviso ya dijo qué cambió. */ },
+    });
+  }
 
   cargar(): void {
     this.cargando = true;

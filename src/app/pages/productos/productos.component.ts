@@ -562,7 +562,11 @@ export class ProductosComponent implements OnInit {
       this.confirmando = true;
       this.confirm.pedir({
         titulo: `¿Dejar «${(this.form.value.nombre as string).trim()}» sin precios?`,
-        texto: 'Quitaste todos sus precios por cantidad. Al cotizarlo tendrás que escribir el precio a mano.',
+        // Lo mismo que dice la nota del formulario: un ilimitado que pasa a otra categoría pierde su
+        // precio fijo, no «precios por cantidad», que nunca tuvo (QA 33).
+        texto: (antes!.categoria === 'ilimitado' && antes!.precioUnitario > 0
+          ? `Se quita su precio fijo de S/ ${antes!.precioUnitario.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} y no tiene precios por cantidad.`
+          : 'Quitaste todos sus precios por cantidad.') + ' Al cotizarlo tendrás que escribir el precio a mano.',
         confirmar: 'Guardar sin precios',
         cancelar: 'Revisar',
         tono: 'aviso',
