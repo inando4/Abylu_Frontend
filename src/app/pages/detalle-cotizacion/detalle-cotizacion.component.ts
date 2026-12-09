@@ -8,7 +8,7 @@ import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
 import { ToastService } from '../../shared/ui/toast.service';
 import { ConfirmService } from '../../shared/ui/confirm.service';
 import { guardarBlob } from '../../shared/ui/descarga';
-import { ETIQUETA_ESTADO, confirmarRespuesta, esEditable } from '../../shared/ui/estado';
+import { ETIQUETA_ESTADO, confirmarRespuestaVigente, esEditable } from '../../shared/ui/estado';
 import { cuandoEvento, diasEntre, enlaceWhatsapp, fechaLarga, hoy, parseFecha, telefonoLegible } from '../../shared/ui/fechas';
 import { CotizacionService } from '../../core/services';
 import { concatMap, tap } from 'rxjs/operators';
@@ -104,7 +104,9 @@ export class DetalleCotizacionComponent implements OnInit {
     if (!this.cotizacion || this.cambiandoEstado) return;
     const origen = typeof document !== 'undefined' ? document.activeElement : null;
     if (!yaConfirmado && (nuevoEstado === 'ACEPTADA' || nuevoEstado === 'RECHAZADA')) {
-      const ok = await confirmarRespuesta(this.confirm, this.cotizacion, nuevoEstado);
+      const { ok, actual } = await confirmarRespuestaVigente(this.confirm, this.cotizacion, nuevoEstado,
+        this.cotizacionService.buscarPorId(this.cotizacion.id));
+      if (actual && this.cotizacion?.id === actual.id) this.cotizacion = actual;
       if (!ok || !this.cotizacion) return;
     }
 
@@ -156,7 +158,11 @@ export class DetalleCotizacionComponent implements OnInit {
     const c = this.cotizacion;
     if (!c || c.estado !== 'BORRADOR' || this.cambiandoEstado) return;
     const origen = typeof document !== 'undefined' ? document.activeElement : null;
-    if (!yaConfirmado && !(await confirmarRespuesta(this.confirm, c, 'ACEPTADA'))) return;
+    if (!yaConfirmado) {
+      const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, 'ACEPTADA', this.cotizacionService.buscarPorId(c.id));
+      if (actual && this.cotizacion?.id === actual.id) this.cotizacion = actual;
+      if (!ok) return;
+    }
 
     this.cambiandoEstado = true;
     this.error = '';

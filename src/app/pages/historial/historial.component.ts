@@ -10,7 +10,7 @@ import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
 import { ToastService } from '../../shared/ui/toast.service';
 import { ConfirmService } from '../../shared/ui/confirm.service';
 import { guardarBlob } from '../../shared/ui/descarga';
-import { ACCION_ESTADO, ETIQUETA_ESTADO, SIGUIENTES, confirmarRespuesta, esEditable } from '../../shared/ui/estado';
+import { ACCION_ESTADO, ETIQUETA_ESTADO, SIGUIENTES, confirmarRespuestaVigente, esEditable } from '../../shared/ui/estado';
 import {
   DIAS_INICIAL, MESES_LARGOS, cuandoEvento, diasEntre, enlaceWhatsapp, etiquetaDia, fechaCorta, fechaLarga,
   hoy, inicioSemana, isoLocal, normalizarTelefono, parseFecha, relativo, sumarDias, telefonoLegible,
@@ -38,6 +38,8 @@ interface DiaSemana {
   cantidad: number;
   /** Tono del punto: pendiente manda sobre aceptada. */
   tono: 'pend' | 'ok' | 'neutro' | null;
+  /** Lo que dice el lector de pantalla: cuántas y en qué estado (el punto solo lo dice en color). */
+  resumen: string;
 }
 
 const TAM_PAGINA = 100;
@@ -65,6 +67,20 @@ const TAM_BUSQUEDA = 1000;
  *
  * Se piden páginas grandes (100) y se agrupa en el cliente, con «Cargar más».
  */
+/** «2 cotizaciones: 1 enviada, 1 aceptada» (QA 34: el estado solo se veía en el color del punto). */
+function resumenDia(lista: CotizacionSummaryResponse[]): string {
+  if (lista.length === 0) return 'sin cotizaciones';
+  const orden: EstadoCotizacion[] = ['ENVIADA', 'ACEPTADA', 'BORRADOR', 'RECHAZADA'];
+  const plural: Record<EstadoCotizacion, [string, string]> = {
+    BORRADOR: ['borrador', 'borradores'], ENVIADA: ['enviada', 'enviadas'],
+    ACEPTADA: ['aceptada', 'aceptadas'], RECHAZADA: ['rechazada', 'rechazadas'],
+  };
+  const partes = orden.map(e => [e, lista.filter(c => c.estado === e).length] as const)
+    .filter(([, n]) => n > 0).map(([e, n]) => `${n} ${plural[e][n === 1 ? 0 : 1]}`);
+  const total = lista.length === 1 ? '1 cotización' : `${lista.length} cotizaciones`;
+  return lista.length === 1 ? `${total} ${plural[lista[0].estado][0]}` : `${total}: ${partes.join(', ')}`;
+}
+
 @Component({
   selector: 'app-historial',
   imports: [CommonModule, RouterLink, HeaderComponent, EventoIconoComponent, SwipeRowDirective],
@@ -624,7 +640,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
       const tono: DiaSemana['tono'] = lista.length === 0 ? null
         : lista.some(c => c.estado === 'ENVIADA') ? 'pend'
         : lista.some(c => c.estado === 'ACEPTADA') ? 'ok' : 'neutro';
-      return { iso, inicial: DIAS_INICIAL[d.getDay()], numero: d.getDate(), esHoy: diasEntre(hoyD, d) === 0, cantidad: lista.length, tono };
+      return { iso, inicial: DIAS_INICIAL[d.getDay()], numero: d.getDate(), esHoy: diasEntre(hoyD, d) === 0, cantidad: lista.length, tono, resumen: resumenDia(lista) };
     });
     const inicioHoy = inicioSemana(hoyD);
     this.eventosSemana = todas.filter(c => {
@@ -785,7 +801,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (this.ocupados.has(c.id)) return;
     const origen = this.browser ? document.activeElement : null;
     if (!yaConfirmado && (estado === 'ACEPTADA' || estado === 'RECHAZADA')) {
-      const ok = await confirmarRespuesta(this.confirm, c, estado);
+      const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, estado, this.cotizacionService.buscarPorId(c.id));
+      if (actual) this.aplicarCambio(actual);
       if (!ok) { fila?.cerrar(); return; }
     }
     this.ocupados.set(c.id, 'Guardando…');
@@ -836,7 +853,9 @@ export class HistorialComponent implements OnInit, OnDestroy {
   async aceptarDesdeBorrador(c: CotizacionResponse): Promise<void> {
     if (this.ocupados.has(c.id) || c.estado !== 'BORRADOR') return;
     const origen = this.browser ? document.activeElement : null;
-    if (!(await confirmarRespuesta(this.confirm, c, 'ACEPTADA'))) return;
+    const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, 'ACEPTADA', this.cotizacionService.buscarPorId(c.id));
+    if (actual) this.aplicarCambio(actual);
+    if (!ok) return;
     this.ocupados.set(c.id, 'Guardando…');
     // Son dos pasos en el servidor: si el segundo falla, la cotización ya quedó enviada y
     // la pantalla tiene que mostrarlo así (reintentar desde «enviada», no desde «borrador»).

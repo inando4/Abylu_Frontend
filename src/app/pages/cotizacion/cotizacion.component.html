@@ -442,6 +442,9 @@
                           <span class="cur" aria-hidden="true">S/</span>
                           <input type="number" inputmode="decimal" formControlName="precioUnitarioManual"
                                  step="0.01" (keydown.arrowup)="flechaImporte($event, 0.1)" (keydown.arrowdown)="flechaImporte($event, -0.1)" min="0" placeholder="0.00"
+                                 [attr.aria-label]="'Precio unitario de ' + nombreItem(item)"
+                                 [attr.aria-invalid]="campoConError(item, 'precioUnitarioManual')"
+                                 [attr.aria-describedby]="campoConError(item, 'precioUnitarioManual') ? 'err-item-' + i : null"
                                  (input)="onPrecioManualCambiado(i)" (blur)="normalizarPrecio(i)" />
                         </span>
                       </label>
@@ -451,6 +454,7 @@
                           <span class="cur" aria-hidden="true">S/</span>
                           <input type="number" inputmode="decimal" formControlName="subtotalItem"
                                  step="0.01" (keydown.arrowup)="flechaImporte($event, 0.1)" (keydown.arrowdown)="flechaImporte($event, -0.1)" min="0" placeholder="0.00"
+                                 [attr.aria-label]="'Subtotal de ' + nombreItem(item)"
                                  (input)="onSubtotalCambiado(i)" (blur)="normalizarSubtotal(i)" />
                         </span>
                       </label>
@@ -718,7 +722,7 @@
                  data-testid="picker-search" data-sheet-autofocus
                  [(ngModel)]="pickerSearch"
                  [ngModelOptions]="{ standalone: true }"
-                 aria-label="Buscar producto"
+                 aria-label="Buscar producto" [attr.maxlength]="maxTexto"
                  placeholder="Buscar producto…"
                  autocomplete="off" />
           @if (pickerSearch) {

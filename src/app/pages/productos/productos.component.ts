@@ -16,7 +16,7 @@ import { HeaderComponent } from '../../components/header/header.component';
 import { SheetDirective } from '../../shared/ui/sheet.directive';
 import { SwipeRowDirective } from '../../shared/ui/swipe-row.directive';
 import { emojiProducto } from '../../shared/ui/emoji';
-import { ToastService } from '../../shared/ui/toast.service';
+import { ToastService, recortar } from '../../shared/ui/toast.service';
 import { ConfirmService } from '../../shared/ui/confirm.service';
 import { coincideBusqueda, formatCategoria, paraBuscar, siguePaso } from '../../shared/ui/texto';
 import { ProductoService } from '../../core/services';
@@ -56,7 +56,10 @@ function cantidadesUnicas(control: AbstractControl): ValidationErrors | null {
   const cantidades = (control as FormArray).controls
     .map(g => g.get('cantidad')?.value)
     .filter(v => v !== null && v !== undefined && v !== '')
-    .map(Number);
+    .map(Number)
+    // Solo cuentan las cantidades válidas: dos «-10» ya tienen su error de rango y además decía
+    // «Las escalas 2 y 3 son de -10 unidades» (QA 34).
+    .filter(n => Number.isInteger(n) && n >= 1);
   return new Set(cantidades).size === cantidades.length
     ? null
     : { cantidadesDuplicadas: true };
@@ -139,6 +142,9 @@ export class ProductosComponent implements OnInit {
         if (this.escalas.length > 0) this.escalasApartadas = this.escalas.getRawValue();
         this.escalas.clear();
         if (this.precioApartado != null) precio.setValue(this.precioApartado, { emitEvent: false });
+        // Sin precio todavía, el campo empieza vacío: con un «0» de relleno, teclear 300 daba
+        // «0300» (QA 34).
+        else if (!(+precio.value > 0)) precio.setValue(null, { emitEvent: false });
         // Mismo tope por unidad que las escalas: un cero de más no pasa sin aviso (QA 22).
         precio.setValidators([Validators.required, Validators.min(0.01), Validators.max(100_000), dosDecimales]);
       } else {
@@ -656,9 +662,9 @@ export class ProductosComponent implements OnInit {
         // Se desactivó en otra pestaña o dispositivo mientras se editaba aquí: el cambio se guarda,
         // pero el producto pasa a Desactivados; sin aviso parecía desaparecer (QA 23).
         if (!eraNuevo && producto.activo === false && this.editando?.activo) {
-          this.toast.mostrar(`Cambios guardados. «${producto.nombre}» ya estaba desactivado (se cambió en otra pestaña o dispositivo): sigue en Desactivados.`, 'info', 7000);
+          this.toast.mostrar(`Cambios guardados. «${recortar(producto.nombre)}» ya estaba desactivado (se cambió en otra pestaña o dispositivo): sigue en Desactivados.`, 'info', 7000);
         } else {
-          this.toast.mostrar(eraNuevo ? `«${producto.nombre}» agregado al catálogo` : 'Cambios guardados');
+          this.toast.mostrar(eraNuevo ? `«${recortar(producto.nombre)}» agregado al catálogo` : 'Cambios guardados');
         }
         this.cargar(() => this.mostrarProducto(producto.id));
       },
@@ -695,7 +701,7 @@ export class ProductosComponent implements OnInit {
       next: () => {
         this.desactivando.delete(producto.id);
         this.desactivadosOpen = true; // que se vea a dónde fue
-        this.toast.mostrar(`«${producto.nombre}» pasó a Desactivados`, 'ok', 6000,
+        this.toast.mostrar(`«${recortar(producto.nombre)}» pasó a Desactivados`, 'ok', 6000,
           { etiqueta: 'Deshacer', ejecutar: () => this.reactivar(producto, true) });
         this.cargar(() => rescatarFoco(
           ...(vecino ? [`[data-testid="producto-${vecino.id}"] .prod-main`] : []),
@@ -723,14 +729,14 @@ export class ProductosComponent implements OnInit {
     }).subscribe({
       next: () => {
         this.reactivandoId = null;
-        this.toast.mostrar(`«${producto.nombre}» vuelve a estar en el catálogo`);
+        this.toast.mostrar(`«${recortar(producto.nombre)}» vuelve a estar en el catálogo`);
         this.cargar(() => this.mostrarProducto(producto.id));
       },
       error: () => {
         this.reactivandoId = null;
         // Con el verbo del botón que se pulsó: «Deshacer» no es «Reactivar» para quien lo tocó.
         this.toast.mostrar(deshaciendo
-          ? `No se pudo deshacer: «${producto.nombre}» sigue en Desactivados. Revisa tu conexión.`
+          ? `No se pudo deshacer: «${recortar(producto.nombre)}» sigue en Desactivados. Revisa tu conexión.`
           : 'No se pudo reactivar el producto. Revisa tu conexión.', 'error', 6000,
           { etiqueta: 'Reintentar', ejecutar: () => this.reactivar(producto, deshaciendo) });
         rescatarFoco('h1');

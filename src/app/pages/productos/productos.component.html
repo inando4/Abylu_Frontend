@@ -310,7 +310,7 @@
                 <div class="field-row">
                   <span class="field-prefix">S/</span>
                   <input id="prod-precio" aria-required="true" class="field-input" type="number"
-                         min="0" step="0.01" inputmode="decimal"
+                         min="0" step="0.01" inputmode="decimal" placeholder="Ej. 300"
                          [attr.aria-invalid]="form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid"
                          [attr.aria-describedby]="form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid ? 'err-prod-precio' : null"
                          formControlName="precioUnitario" />

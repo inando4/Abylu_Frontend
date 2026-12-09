@@ -4,6 +4,17 @@ import { filter } from 'rxjs/operators';
 
 export type TipoToast = 'ok' | 'error' | 'info';
 
+/**
+ * Nombre acortado para un aviso: con uno de 120 caracteres, el recorte a 3 líneas se comía justo
+ * lo que pasó («…pasó a Desactivados», QA 34). Corta en un espacio si lo hay cerca.
+ */
+export function recortar(texto: string, max = 48): string {
+  const t = (texto ?? '').trim();
+  if (t.length <= max) return t;
+  const corte = t.lastIndexOf(' ', max - 1);
+  return (corte > max * 0.6 ? t.slice(0, corte) : t.slice(0, max - 1)).replace(/[\s,.;:–-]+$/, '') + '…';
+}
+
 /** Botón dentro del aviso («Deshacer», «Marcar como enviada»). */
 export interface AccionToast {
   etiqueta: string;

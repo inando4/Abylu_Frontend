@@ -819,6 +819,9 @@ h1.empty-title { margin: 0; }
 .empty-title, .empty-sub, .large-sub { overflow-wrap: anywhere; }
 /* Letra grande en el móvil: «Ya agregado» dejaba al nombre una columna tan estrecha que lo partía
    a mitad de palabra («Est/aci/ón», QA 33). Queda el ✓ y el texto sigue para el lector de pantalla. */
+/* Con un diálogo abierto la barra inferior se aparta: en horizontal (o con letra grande) la hoja
+   no llega abajo y las etiquetas de la barra asomaban pegadas a su borde (QA 34). */
+html.sheet-open .tabbar, html.sheet-open .edge-fade { opacity: 0; visibility: hidden; }
 /* «Corrige 2 datos en / rojo» dejaba una palabra sola en la segunda línea (QA 33). */
 .bar-total-lbl.is-hint { text-wrap: balance; }
 /* Con movimiento reducido el indicador de carga sigue (dice que algo pasa), pero más lento. */

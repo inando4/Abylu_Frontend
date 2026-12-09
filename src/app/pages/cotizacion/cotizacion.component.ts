@@ -10,7 +10,7 @@ import { SheetDirective } from '../../shared/ui/sheet.directive';
 import { EventoIconoComponent } from '../../shared/ui/evento-icono.component';
 import { emojiProducto } from '../../shared/ui/emoji';
 import { guardarBlob } from '../../shared/ui/descarga';
-import { ToastService } from '../../shared/ui/toast.service';
+import { ToastService, recortar } from '../../shared/ui/toast.service';
 import { ConfirmService } from '../../shared/ui/confirm.service';
 import { coincideBusqueda, formatCategoria, paraBuscar } from '../../shared/ui/texto';
 import { ConCambiosSinGuardar } from '../../guards/cambios-sin-guardar.guard';
@@ -890,7 +890,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   /** «No está en el catálogo»: lo agrega como producto a medida con lo que se buscó. */
   agregarDesdeBusqueda(): void {
-    const buscado = this.pickerSearch.trim();
+    // El buscador ya no deja pasar de MAX_TEXTO; un texto pegado por otra vía tampoco crea una
+    // línea que nace inválida sin decirlo (QA 34).
+    const buscado = this.pickerSearch.trim().slice(0, MAX_TEXTO).trim();
     const nombre = buscado.charAt(0).toLocaleUpperCase('es') + buscado.slice(1);
     this.cerrarPicker();
     this.agregarItemPersonalizado(nombre);
@@ -1027,7 +1029,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     const nombre = this.nombreItem(grupo);
     this.items.removeAt(index);
     this.enfocarTrasQuitar(index);
-    this.toast.mostrar(`Quitaste ${nombre}`, 'ok', 6000, {
+    this.toast.mostrar(`Quitaste ${recortar(nombre)}`, 'ok', 6000, {
       etiqueta: 'Deshacer',
       ejecutar: () => {
         // Entretanto pudo volver a agregarse (quedaría repetido) o llenarse la cotización.
@@ -1276,6 +1278,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         importeBase: subtotal > 0 ? centimos(subtotal) : null,
         cantidadBase: subtotal > 0 ? cantidad : null,
       });
+      // El precio sale del subtotal escrito: si se pasa del tope por unidad se dice ya, no solo
+      // «Por corregir» hasta pulsar Guardar (QA 34).
+      itemGroup.get('precioUnitarioManual')!.markAsTouched();
     }
   }
 
@@ -2379,7 +2384,12 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   nombreItem(item: AbstractControl): string {
     // Solo espacios: la vista previa mostraba la fila sin nombre (QA 23).
-    if (item.get('esPersonalizado')?.value) return String(item.get('descripcionManual')?.value ?? '').trim() || 'Producto personalizado';
+    // Sin descripción, el número de línea distingue a los controles de una y otra fila: dos
+    // «Eliminar Producto personalizado» iguales y el aviso no decía cuál (QA 34).
+    if (item.get('esPersonalizado')?.value) {
+      const n = this.items.controls.indexOf(item as FormGroup) + 1;
+      return String(item.get('descripcionManual')?.value ?? '').trim() || (n > 0 ? `Producto a medida (línea ${n})` : 'Producto a medida');
+    }
     return item.get('nombreProducto')?.value || 'Producto';
   }
 
@@ -2554,6 +2564,16 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       // Se guardó mientras se escribía (sin formato): se muestra como al salir del campo.
       this.onTelefonoBlur();
       (items ?? []).forEach(item => this.items.push(this.grupoItem(item as ValoresItem)));
+      // Lo que se había escrito mal vuelve con su error a la vista, como estaba antes de recargar
+      // (QA 34: volvían «12345» o «-5» sin borde rojo ni mensaje). Lo vacío sigue sin regañar.
+      const marcar = (c: AbstractControl | null, forzar = false) => {
+        if (!c || !(c.invalid || forzar)) return;
+        if (c.value == null || String(c.value).trim() === '') return;
+        c.markAsDirty(); c.markAsTouched();
+      };
+      Object.entries(this.cotizacionForm.controls).forEach(([n, c]) => { if (n !== 'items') marcar(c); });
+      if (this.cotizacionForm.hasError('descuentoMayor')) marcar(this.cotizacionForm.get('descuento'), true);
+      this.items.controls.forEach(g => Object.values((g as FormGroup).controls).forEach(c => marcar(c)));
       this.repasoRecuperado = { filas: new Map(this.items.controls.map(g => [g, importeDeFila(g)])), total: this.total };
       // Se dejó otro día y la fecha ya pasó: se marca al recuperarla, no recién al guardar (QA 25).
       const fecha = this.cotizacionForm.get('fechaEvento')!;
