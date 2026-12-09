@@ -70,8 +70,17 @@ export class ToastService {
     this.programar(id, accion ? Math.max(ms, 6000) : ms);
   }
 
-  /** Toca el botón del aviso: lo cierra y ejecuta la acción. */
+  /** Avisos cuya acción ya se ejecutó. */
+  private ejecutados = new WeakSet<Toast>();
+
+  /**
+   * Toca el botón del aviso: lo cierra y ejecuta la acción, una sola vez. Mientras el aviso se
+   * va, un segundo clic inmediato volvía a ejecutarla: «Deshacer» devolvía la línea dos veces
+   * (QA 32).
+   */
   ejecutar(t: Toast): void {
+    if (this.ejecutados.has(t)) return;
+    this.ejecutados.add(t);
     this.cerrar(t.id);
     t.accion?.ejecutar();
   }

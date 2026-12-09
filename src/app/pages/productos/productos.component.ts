@@ -468,9 +468,18 @@ export class ProductosComponent implements OnInit {
       this.errorCelda(i, 'cantidad') || this.errorCelda(i, 'precioTotal'));
     if (filas.length > 0) {
       const nums = filas.map(f => f.i + 1).join(', ');
-      const decimales = filas.some(({ g }) => g.get('precioTotal')?.hasError('decimales'));
-      return `Revisa ${filas.length === 1 ? 'la escala' : 'las escalas'} ${nums}: la cantidad va de 1 a 10,000, sin decimales, `
-        + `y el precio debe ser mayor a 0${decimales ? ' con como máximo 2 decimales' : ''}.`;
+      // Solo la regla que se incumple: antes se repetían todas, con un «mayor a 0 con como
+      // máximo 2 decimales» que sonaba raro (QA 32).
+      const malCantidad = filas.some(({ i }) => this.errorCelda(i, 'cantidad'));
+      const conDecimales = ({ g }: { g: AbstractControl }) => !!g.get('precioTotal')?.hasError('decimales');
+      const decimales = filas.some(conDecimales);
+      const precioBajo = filas.some(f => this.errorCelda(f.i, 'precioTotal') && !conDecimales(f));
+      const reglas = [
+        malCantidad ? 'la cantidad va de 1 a 10,000, sin decimales' : '',
+        precioBajo ? 'el precio debe ser mayor a 0' : '',
+        decimales ? 'el precio lleva como máximo 2 decimales' : '',
+      ].filter(Boolean).join(', y ');
+      return `Revisa ${filas.length === 1 ? 'la escala' : 'las escalas'} ${nums}: ${reglas}.`;
     }
     // Precio por unidad fuera de lo que admite el formulario de cotización.
     const unit = this.escalas.controls.map((g, i) => ({ g, i }))

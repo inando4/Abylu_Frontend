@@ -442,9 +442,11 @@ button.cell:active:not(:disabled, [aria-disabled="true"]), a.cell:active {
 .field {
   flex-direction: column;
   align-items: stretch;
-  gap: 2px;
-  padding-top: 10px;
-  padding-bottom: 10px;
+  /* 6 px entre etiqueta y campo (y 2 px menos arriba y abajo: la celda mide lo mismo): el anillo
+     de foco, a 2 px del campo, ya no pisa la etiqueta (QA 32). */
+  gap: 6px;
+  padding-top: 8px;
+  padding-bottom: 8px;
 }
 .field-label {
   font-size: 0.8125rem;
@@ -1369,9 +1371,9 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
 #contenido:focus { outline: none; }
 
 /* Campos de texto: el foco se ve igual que en el resto de controles (también en grupos). */
-.field-input:focus-visible { outline: 2px solid var(--focus-ring, #B94A70); outline-offset: 4px; border-radius: 4px; }
+.field-input:focus-visible { outline: 2px solid var(--focus-ring, #B94A70); outline-offset: 2px; border-radius: 4px; }
 /* Con prefijo («+51», «S/») el anillo rodea la fila entera en vez de pisar el prefijo. */
-.field-row:has(> .field-input:focus-visible) { outline: 2px solid var(--focus-ring, #B94A70); outline-offset: 4px; border-radius: 6px; }
+.field-row:has(> .field-input:focus-visible) { outline: 2px solid var(--focus-ring, #B94A70); outline-offset: 2px; border-radius: 6px; }
 .field-row > .field-input:focus-visible { outline: none; }
 .search-field:focus-within { box-shadow: 0 0 0 2px var(--focus-ring, #B94A70); transition: background-color 180ms ease; }
 
@@ -1553,6 +1555,21 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 @media (max-height: 32rem) and (min-width: 40rem) {
   .sheet--picker .sheet-title { flex: 0 0 auto; }
   .sheet--picker .picker-search { order: 0; flex: 1 1 0; }
+}
+/* Muy bajita (zoom al 400 %, 320×256): cabecera y pie se llevaban el 69 % y no cabía ni una fila
+   del catálogo (QA 32). El título se oculta a la vista (el diálogo lo sigue nombrando), la
+   búsqueda va junto a «Cerrar» y el pie queda en una línea. */
+@media (max-height: 20rem) {
+  .sheet--picker .sheet-title {
+    position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0);
+  }
+  .sheet--picker .sheet-head { padding-block: 4px; }
+  .sheet--picker .picker-search { order: 0; flex: 1 1 0; }
+  .sheet-layer .sheet--picker .picker-foot { padding-block: 4px calc(4px + var(--safe-b)); }
+  .sheet--picker .picker-count { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.8125rem; }
+  /* El pie fijo con el total y los botones tapaba todo el resumen (solo se veía el pie): aquí
+     se desplaza con el resto. */
+  .sheet-body > :is(.confirm-pie, .confirm-actions) { position: static; box-shadow: none; }
 }
 
 /* Los iconos de los botones conservan su tamaño cuando el texto no cabe (letra grande). */

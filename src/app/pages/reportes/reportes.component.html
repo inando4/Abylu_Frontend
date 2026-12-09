@@ -159,7 +159,25 @@
           </div>
 
           @if (hayDatos) {
-            <div class="chart-wrap" data-testid="chart-ingresos" [class.is-scroll]="minAnchoGrafico">
+            <!-- Los mismos datos, en tabla, para lectores de pantalla (el gráfico es solo visual). Fuera del
+                 contenedor que se desplaza y dentro de un div: una tabla no se encoge a 1 px y
+                 hacía desplazable el gráfico por dentro, que con la rueda quedaba en blanco (QA 32). -->
+            <div class="sr-only"><table>
+              <caption>Ingresos por {{ porAnio ? 'año' : 'mes' }} de cotizaciones aceptadas</caption>
+              <thead><tr><th scope="col">{{ porAnio ? 'Año' : 'Mes' }}</th><th scope="col">Ingreso</th><th scope="col">Eventos</th></tr></thead>
+              <tbody>
+                @for (b of barras; track b.clave) {
+                  <tr>
+                    <th scope="row">{{ b.etiqueta }}{{ b.tipo === 'actual' ? (porAnio ? ' (año en curso)' : ' (mes en curso)') : b.tipo === 'futuro' ? ' (por venir)' : '' }}</th>
+                    <td>S/&nbsp;{{ b.ingreso | number:'1.2-2' }}</td>
+                    <td>{{ b.cantidad }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table></div>
+            <div class="chart-wrap" data-testid="chart-ingresos" [class.is-scroll]="minAnchoGrafico"
+                 [attr.role]="minAnchoGrafico ? 'group' : null"
+                 [attr.aria-label]="minAnchoGrafico ? 'Gráfico de ingresos: se desplaza a los lados' : null">
               <div class="chart-inner" [style.min-width.px]="minAnchoGrafico">
                 <svg class="chart" [attr.viewBox]="'0 0 ' + anchoGrafico + ' ' + (baseY + 1)"
                      preserveAspectRatio="none" role="img"
@@ -177,20 +195,6 @@
                           (click)="seleccionarBarra(b)"><title>{{ b.etiqueta }}: S/&nbsp;{{ b.ingreso | number:'1.2-2' }}</title></rect>
                   }
                 </svg>
-                <!-- Los mismos datos, en tabla, para lectores de pantalla (el gráfico es solo visual). -->
-                <table class="sr-only">
-                  <caption>Ingresos por {{ porAnio ? 'año' : 'mes' }} de cotizaciones aceptadas</caption>
-                  <thead><tr><th scope="col">{{ porAnio ? 'Año' : 'Mes' }}</th><th scope="col">Ingreso</th><th scope="col">Eventos</th></tr></thead>
-                  <tbody>
-                    @for (b of barras; track b.clave) {
-                      <tr>
-                        <th scope="row">{{ b.etiqueta }}{{ b.tipo === 'actual' ? (porAnio ? ' (año en curso)' : ' (mes en curso)') : b.tipo === 'futuro' ? ' (por venir)' : '' }}</th>
-                        <td>S/&nbsp;{{ b.ingreso | number:'1.2-2' }}</td>
-                        <td>{{ b.cantidad }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
                 <div class="x-labels" aria-hidden="true">
                   @for (b of barras; track b.clave) {
                     @if (b.mostrarEtiqueta) {

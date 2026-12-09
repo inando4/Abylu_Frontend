@@ -179,11 +179,12 @@
 
 .chart-wrap { margin-top: 14px; }
 /* ── Gráfico ── */
-.chart-wrap { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.chart-wrap { overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
 .chart-wrap::-webkit-scrollbar { display: none; }
 /* Con muchas barras el gráfico se desplaza: el borde derecho se desvanece como pista. */
 .chart-wrap.is-scroll { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
-.chart-inner { position: relative; padding-bottom: 22px; }
+/* Las etiquetas de los meses crecen con la letra (al 200 % se cortaban por la mitad, QA 32). */
+.chart-inner { position: relative; padding-bottom: max(22px, calc(0.6875rem * 1.3 + 8px)); }
 .chart { display: block; width: 100%; height: 150px; overflow: visible; }
 .chart-base { stroke: var(--separator); stroke-width: 1; }
 .bar {
@@ -206,7 +207,7 @@
 /* «Por venir» no se distingue solo por el color: lleva borde punteado (igual en la leyenda). */
 .bar-futuro { fill: var(--peach); stroke: var(--coral-ink); stroke-width: 1.2; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
 .bar.sel { fill: var(--accent-ink); }
-.x-labels { position: absolute; inset: auto 0 0; height: 18px; }
+.x-labels { position: absolute; inset: auto 0 0; height: max(18px, calc(0.6875rem * 1.3 + 4px)); }
 .xl {
   position: absolute;
   top: 2px;

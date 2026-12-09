@@ -1,9 +1,9 @@
 import { rescatarFoco, vigilarFoco } from '../../shared/ui/foco';
 import { Title } from '@angular/platform-browser';
 import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, PLATFORM_ID, inject, OnDestroy } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { CommonModule, Location, isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup, FormArray, Validators, AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import { HeaderComponent } from '../../components/header/header.component';
 import { SheetDirective } from '../../shared/ui/sheet.directive';
@@ -18,7 +18,7 @@ import { atajoDia, esCelularValido, fechaCorta, fechaLarga, hoy, isoLocal, norma
 import { ProductoService, CotizacionService } from '../../core/services';
 import { AuthService } from '../../core/services/auth.service';
 import { Observable, ReplaySubject, forkJoin, of } from 'rxjs';
-import { catchError, debounceTime, take } from 'rxjs/operators';
+import { catchError, debounceTime, filter, take } from 'rxjs/operators';
 import { Producto, ProductoPrecioEscala, CrearCotizacionRequest, ItemCotizacionRequest, CotizacionResponse, DetalleResponse } from '../../shared/models';
 import { ProductoGestion } from '../../shared/models';
 
@@ -113,6 +113,16 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   private cotizacionService = inject(CotizacionService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private location = inject(Location);
+  /**
+   * Adónde se llegó con un clic (no con Atrás/Adelante) desde una pantalla anterior: si fue el
+   * detalle de esta misma cotización, al guardar se vuelve a esa entrada del historial.
+   */
+  private readonly urlPrevia: string | null = (() => {
+    const nav = this.router.getCurrentNavigation();
+    if (!nav || nav.trigger !== 'imperative' || nav.extras.replaceUrl) return null;
+    return nav.previousNavigation?.finalUrl ? this.router.serializeUrl(nav.previousNavigation.finalUrl) : null;
+  })();
   private auth = inject(AuthService);
   private host: HTMLElement = inject(ElementRef).nativeElement;
   private toast = inject(ToastService);
@@ -2557,7 +2567,21 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       this.toast.mostrar(texto, tipo, Math.max(ms, 6000), { etiqueta: 'Ver', ejecutar: () => this.router.navigate(['/historial', id]) });
       return;
     }
-    this.router.navigate(['/historial', id], { replaceUrl: true }).then(() => this.toast.mostrar(texto, tipo, ms));
+    const reemplazar = () => this.router.navigate(['/historial', id], { replaceUrl: true }).then(() => this.toast.mostrar(texto, tipo, ms));
+    // Editar desde el detalle y guardar dejaba dos veces el detalle en el historial: había que
+    // pulsar Atrás dos veces para volver a la Agenda (QA 32). Se vuelve a la entrada del detalle.
+    if (this.urlPrevia === `/historial/${id}`) {
+      this.router.events.pipe(
+        filter(e => e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError),
+        take(1),
+      ).subscribe(e => {
+        if (e instanceof NavigationEnd && this.router.url === `/historial/${id}`) this.toast.mostrar(texto, tipo, ms);
+        else reemplazar();
+      });
+      this.location.back();
+      return;
+    }
+    reemplazar();
   }
 
   ngOnDestroy(): void {
