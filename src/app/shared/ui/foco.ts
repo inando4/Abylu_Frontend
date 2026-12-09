@@ -81,7 +81,16 @@ export function devolverFoco(origen: Element | null, ...alternativas: string[]):
     const usable = !!el && !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0;
     if (usable && !el!.closest('[inert]')) {
       el!.focus();
-      if (document.activeElement === el) return;
+      if (document.activeElement === el) {
+        // La respuesta puede cambiar la pantalla en el siguiente pintado (p. ej. la cotización ya
+        // había cambiado en otra pestaña) y quitar el botón recién enfocado: el foco caía a <body>
+        // (QA 29). Se comprueba después y, si se perdió, se busca sustituto o alternativa.
+        setTimeout(() => {
+          const a = document.activeElement;
+          if (!el!.isConnected && (!a || a === document.body)) intentar(Math.min(quedan, 6));
+        }, 150);
+        return;
+      }
     }
     if ((usable || (firma && quedan > 6)) && quedan > 0) { intentar(quedan - 1); return; }
     rescatarFoco(...alternativas);

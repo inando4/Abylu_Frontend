@@ -822,6 +822,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
         if (this.preview?.id === res.id) this.preview = res;
         this.recalcular();
         this.toast.mostrar(`${res.numeroCotizacion} ya estaba ${ETIQUETA_ESTADO[res.estado].toLowerCase()}: se cambió en otra pestaña o dispositivo.`, 'info', 6000);
+        // La tarjeta pudo cambiar de sitio (salir de pendientes): el foco no se queda en <body> (QA 29).
+        this.focoTrasRespuesta(res.id);
       },
       error: () => this.toast.mostrar(otroFallo, 'error', 5000),
     });

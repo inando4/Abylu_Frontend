@@ -184,3 +184,8 @@
 
 .no-cargo { margin-top: 16px; }
 .no-cargo-acc { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+
+/* Letra grande (QA 29): el total y el teléfono no se parten a mitad de cifra («935.0 / 0»); si no
+   caben junto a la etiqueta, bajan enteros a la línea siguiente. */
+.kv-total, .kv-tel { flex-wrap: wrap; row-gap: 4px; }
+.kv-total .kv-value, .kv-tel .kv-value { margin-left: auto; overflow-wrap: break-word; }

@@ -435,6 +435,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   private precargarFormulario(cotizacion: CotizacionResponse): void {
     this.cotizacionId = cotizacion.id;
+    this.huellaEdicion = this.huella(cotizacion);
     this.numeroCotizacion = cotizacion.numeroCotizacion;
     this.editandoEnviada = cotizacion.estado === 'ENVIADA';
     this.titulo.setTitle(`Editar ${cotizacion.numeroCotizacion} · Abylu`);
@@ -1280,14 +1281,57 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.cerradaEnOtraParte = false;
     // La confirmación muestra el total: antes se comprueba que el catálogo no cambió.
     this.comprobandoPara = 'pdf';
-    this.comprobarPrecios(() => {
+    this.comprobarEdicionAjena(() => this.comprobarPrecios(() => {
       this.confirmAccion = 'pdf';
       this.confirmOpen = true;
-    });
+    }));
   }
 
   /** Se están releyendo los precios del catálogo antes de guardar. */
   comprobandoPrecios = false;
+
+  /** La cotización tal como estaba en el servidor al abrir la edición (sin el estado). */
+  private huellaEdicion: string | null = null;
+
+  private huella(c: CotizacionResponse): string {
+    const { estado: _estado, ...resto } = c;
+    return JSON.stringify(resto);
+  }
+
+  /**
+   * Dos ediciones abiertas de la misma cotización: la segunda en guardar borraba en silencio lo
+   * que había guardado la primera (QA 29). Antes de guardar se relee: si cambió desde que se abrió
+   * aquí, se pregunta. Sin respuesta, o ya con respuesta del cliente, decide el servidor.
+   */
+  private comprobarEdicionAjena(seguir: () => void): void {
+    if (!this.modoEdicion || this.cotizacionId == null || !this.huellaEdicion) { seguir(); return; }
+    this.comprobandoPrecios = true;
+    this.cotizacionService.buscarPorId(this.cotizacionId).pipe(catchError(() => of(null))).subscribe(async actual => {
+      this.comprobandoPrecios = false;
+      if (!actual || actual.estado === 'ACEPTADA' || actual.estado === 'RECHAZADA' || this.huella(actual) === this.huellaEdicion) {
+        seguir();
+        return;
+      }
+      const soles = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const reemplazar = await this.confirm.pedir({
+        titulo: `${actual.numeroCotizacion} cambió mientras la editabas`,
+        texto: `Se guardaron otros cambios en otra pestaña o dispositivo (ahora suma S/ ${soles(actual.total)}). Si guardas, se reemplazan por lo que ves aquí.`,
+        confirmar: 'Guardar lo de aquí',
+        cancelar: 'No guardar',
+        tono: 'aviso',
+      });
+      if (!reemplazar) {
+        this.comprobandoPara = null;
+        this.error = `${actual.numeroCotizacion} cambió en otra pestaña o dispositivo desde que la abriste aquí, y no se guardó nada. Para partir de lo último, sal sin guardar y vuelve a abrirla; para quedarte con lo de aquí, guarda de nuevo.`;
+        // Al volver a guardar ya no se pregunta: se sabe y se aceptó lo que hay en el servidor.
+        this.huellaEdicion = this.huella(actual);
+        rescatarFoco('[data-testid="guardar-borrador"]');
+        return;
+      }
+      this.huellaEdicion = this.huella(actual);
+      seguir();
+    });
+  }
   /** Qué botón pidió la comprobación: ese muestra el spinner desde el primer toque (QA 23). */
   comprobandoPara: 'borrador' | 'pdf' | null = null;
 
@@ -1545,7 +1589,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.error = '';
     this.cerradaEnOtraParte = false;
     this.comprobandoPara = 'borrador';
-    this.comprobarPrecios(() => this.ejecutarGuardarBorrador());
+    this.comprobarEdicionAjena(() => this.comprobarPrecios(() => this.ejecutarGuardarBorrador()));
   }
 
   /**

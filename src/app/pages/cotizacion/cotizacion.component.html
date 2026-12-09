@@ -684,7 +684,8 @@
           </button>
         </div>
       </div>
-      <div class="sheet-body">
+      <!-- Sin nada enfocable dentro, el teclado no la podía desplazar (QA 29): se enfoca ella misma. -->
+      <div class="sheet-body" tabindex="0" role="region" aria-label="Documento de la cotización">
         <ng-container *ngTemplateOutlet="documento" />
       </div>
     </section>

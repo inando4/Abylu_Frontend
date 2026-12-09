@@ -282,7 +282,8 @@ export class ProductosComponent implements OnInit {
   private mostrarProducto(id: number): void {
     if (!this.browser) return;
     const fila = this.host.querySelector<HTMLElement>(`[data-testid="producto-${id}"]`);
-    if (!fila) return;
+    // No está a la vista (p. ej. quedó en Desactivados, plegado): el foco va a esa sección (QA 29).
+    if (!fila) { rescatarFoco('.toggle-desactivados', '[data-testid="btn-nuevo-producto"]'); return; }
     // La lista se volvió a pintar: el foco (que estaba en la hoja o en «Reactivar») pasa a la fila.
     rescatarFoco(`[data-testid="producto-${id}"] .prod-main`, '[data-testid="btn-nuevo-producto"]');
     const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -541,6 +542,26 @@ export class ProductosComponent implements OnInit {
         setTimeout(() => this.host.querySelector<HTMLElement>('.sheet-form .ng-invalid[formcontrolname], .sheet-form [aria-invalid="true"]')
           ?.focus());
       }
+      return;
+    }
+
+    // Quitar todas sus escalas deja el producto «Sin precios definidos» y no se puede deshacer:
+    // al cotizarlo habría que escribir el precio a mano. Se pregunta (QA 29).
+    const antes = this.editando;
+    const teniaPrecios = !!antes && (antes.escalas.length > 0 || antes.precioUnitario > 0);
+    if (teniaPrecios && !this.esIlimitado && this.escalas.length === 0 && !(Number(this.form.value.precioUnitario) > 0)) {
+      this.confirmando = true;
+      this.confirm.pedir({
+        titulo: `¿Dejar «${(this.form.value.nombre as string).trim()}» sin precios?`,
+        texto: 'Quitaste todos sus precios por cantidad. Al cotizarlo tendrás que escribir el precio a mano.',
+        confirmar: 'Guardar sin precios',
+        cancelar: 'Revisar',
+        tono: 'aviso',
+      }).then(ok => {
+        this.confirmando = false;
+        if (ok) { this.enviarGuardado(); return; }
+        if (this.browser) setTimeout(() => this.host.querySelector<HTMLElement>('.add-escala')?.focus());
+      });
       return;
     }
 

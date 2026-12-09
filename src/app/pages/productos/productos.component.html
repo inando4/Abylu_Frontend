@@ -103,9 +103,9 @@
             </span>
             <span class="empty-sub">
               @if (desactivadosFiltrados.length > 0) {
-                Ningún producto activo coincide con “{{ busqueda }}”; {{ desactivadosFiltrados.length === 1 ? 'hay 1 desactivado' : 'hay ' + desactivadosFiltrados.length + ' desactivados' }} abajo.
+                Ningún producto activo coincide con «{{ busqueda }}»; {{ desactivadosFiltrados.length === 1 ? 'hay 1 desactivado' : 'hay ' + desactivadosFiltrados.length + ' desactivados' }} abajo.
               } @else {
-                No hay productos que coincidan con “{{ busqueda }}”.
+                No hay productos que coincidan con «{{ busqueda }}».
               }
             </span>
           </div>

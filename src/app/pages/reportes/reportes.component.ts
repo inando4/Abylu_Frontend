@@ -388,7 +388,11 @@ export class ReportesComponent implements OnInit {
       const centros = cajas.map(c => c.left + c.width / 2);
       const sep = Math.min(...centros.slice(1).map((x, k) => x - centros[k]));
       const salto = sep > 0 ? Math.ceil((ancho + 6) / sep) : 1;
-      if (salto > 1) ets.forEach((e, k) => { if (k % salto !== 0) e.style.visibility = 'hidden'; });
+      // Se cuenta desde el periodo en curso (o el último), que así nunca queda sin nombre: con
+      // «ene, mar… nov», la barra de diciembre parecía de noviembre (QA 29).
+      const actual = ets.findIndex(e => e.classList.contains('xl-actual'));
+      const ancla = actual >= 0 ? actual : ets.length - 1;
+      if (salto > 1) ets.forEach((e, k) => { if (((k - ancla) % salto + salto) % salto !== 0) e.style.visibility = 'hidden'; });
     }, { injector: this.injector });
   }
 

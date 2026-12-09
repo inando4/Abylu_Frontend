@@ -150,10 +150,14 @@ export class SwipeRowDirective implements AfterViewInit, OnDestroy {
     if (filaAbierta === this) filaAbierta = null;
     this.quitarAbierta.forEach(fn => fn());
     this.quitarAbierta = [];
+    // Inerte ya, no al terminar la animación: en ese rato Shift+Tab entraba en «Desactivar» y,
+    // al quedar inerte, el foco caía a <body> (QA 29). Sigue visible mientras se pliega.
+    if (this.acciones) { this.acciones.inert = true; this.acciones.setAttribute('aria-hidden', 'true'); }
     this.animarA(0, 0, () => { if (!this.abierta) this.setActiva(false); });
-    if ((devolverFoco || habiaFoco) && this.disparador?.isConnected) {
-      this.disparador.focus({ preventScroll: true });
-    }
+    // El foco estaba en una acción (ya inerte): vuelve a «⋯» o, si se abrió con el dedo, a la fila.
+    const destino = this.disparador?.isConnected ? this.disparador
+      : habiaFoco ? this.fg.querySelector<HTMLElement>('button:not([disabled]), a[href]') : null;
+    if ((devolverFoco || habiaFoco) && destino) destino.focus({ preventScroll: true });
   }
 
   // ══════════ Gesto ══════════

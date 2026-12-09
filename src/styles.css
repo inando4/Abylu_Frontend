@@ -1184,6 +1184,8 @@ h1.empty-title { margin: 0; }
 /* El anillo del grupo es del número; con el foco en − o + manda el anillo del propio botón, y el
    número enfocado se subraya: se distingue dónde está el foco (QA 28). */
 .stepper:has(button:focus-visible) { box-shadow: none; }
+/* Zona desplazable que recibe el foco (vista previa): anillo por dentro, que no lo recorte la hoja. */
+.sheet-body[tabindex]:focus-visible { outline: 2px solid var(--focus-ring, #B94A70); outline-offset: -2px; }
 .stepper input:focus-visible { text-decoration: underline 2px var(--focus-ring, #B94A70); text-underline-offset: 4px; }
 .stepper .unit { margin-right: 2px; font-size: 0.875rem; color: var(--ink-2); }
 
@@ -1299,6 +1301,9 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
 }
 .toast-act:active { background: rgba(255, 255, 255, 0.26); }
 .toast-act:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* Móvil, en el cotizador: el aviso va sobre la barra fija contando su error («No hay conexión…»),
+   que el aviso «Quitaste X · Deshacer» tapaba unos segundos (QA 29). */
+:root:has(.compose-bar) .toast-stack { bottom: calc(var(--safe-b) + var(--compose-h, 64px) + 18px); }
 @media (min-width: 64em) {
   .toast-stack { left: var(--shell-left); bottom: 24px; }
   /* En el cotizador el aviso («Quitaste X · Deshacer») se pisaba con «Guardar borrador» de la
