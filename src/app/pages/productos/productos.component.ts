@@ -560,6 +560,15 @@ export class ProductosComponent implements OnInit {
       return;
     }
 
+    // Sin cambios no se envía nada (QA 38: decía «Cambios guardados»). Tampoco se pisa así, con los
+    // datos de cuando se abrió, lo que otra pestaña o dispositivo haya cambiado mientras tanto.
+    if (this.editando && JSON.stringify(this.form.getRawValue()) === this.valorInicial) {
+      this.sheetOpen = false;
+      this.toast.mostrar(`«${recortar(this.editando.nombre)}» · no había cambios que guardar`, 'info');
+      rescatarFoco(`[data-testid="producto-${this.editando.id}"] .prod-main`, '[data-testid="btn-nuevo-producto"]');
+      return;
+    }
+
     // Quitar todas sus escalas deja el producto «Sin precios definidos» y no se puede deshacer:
     // al cotizarlo habría que escribir el precio a mano. Se pregunta (QA 29).
     const antes = this.editando;

@@ -762,7 +762,7 @@
       </div>
 
       <div class="sheet-body">
-        @if (productosVisibles.length > 0) {
+        @if (productosVisibles.length > 0 && !esperandoPrecios) {
           @for (g of gruposPicker; track g.categoria) {
             @if (g.categoria) {
               <h3 class="group-title pk-cat">{{ formatCategoria(g.categoria) }}</h3>
@@ -827,9 +827,9 @@
                 <path d="M16 16l4 4"/>
               </svg>
             </span>
-            @if (errorCatalogo || cargandoCatalogo) {
-              <span class="empty-title" role="status">{{ cargandoCatalogo ? 'Cargando el catálogo…' : 'No se pudo cargar el catálogo' }}</span>
-              @if (!cargandoCatalogo) {
+            @if (errorCatalogo || cargandoCatalogo || esperandoPrecios) {
+              <span class="empty-title" role="status">{{ cargandoCatalogo || esperandoPrecios ? 'Cargando el catálogo…' : 'No se pudo cargar el catálogo' }}</span>
+              @if (!cargandoCatalogo && !esperandoPrecios) {
                 <span class="empty-sub">Revisa tu conexión. Mientras tanto puedes agregar un producto a medida.</span>
                 <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="reintentarCatalogo(); vigilarFoco($event.currentTarget, '[data-testid=&quot;picker-search&quot;]', '.sheet-layer [role=dialog]')">Reintentar</button>
               }

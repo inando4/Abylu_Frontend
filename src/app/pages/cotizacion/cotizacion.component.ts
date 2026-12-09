@@ -18,7 +18,7 @@ import { atajoDia, esCelularValido, fechaCorta, fechaLarga, hoy, isoLocal, norma
 import { ProductoService, CotizacionService } from '../../core/services';
 import { AuthService } from '../../core/services/auth.service';
 import { Observable, ReplaySubject, forkJoin, of } from 'rxjs';
-import { catchError, debounceTime, filter, take } from 'rxjs/operators';
+import { catchError, debounceTime, defaultIfEmpty, filter, take } from 'rxjs/operators';
 import { Producto, ProductoPrecioEscala, CrearCotizacionRequest, ItemCotizacionRequest, CotizacionResponse, DetalleResponse } from '../../shared/models';
 import { ProductoGestion } from '../../shared/models';
 
@@ -421,7 +421,14 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   idRuta: number | null = null;
 
   reintentarCargaEdicion(): void {
-    if (this.idRuta) { this.errorCargaEdicion = false; this.cargarCotizacionParaEditar(this.idRuta); }
+    if (!this.idRuta) return;
+    this.errorCargaEdicion = false;
+    // Sin red también fallaron el catálogo y las escalas: se piden otra vez y la edición espera a
+    // las respuestas nuevas. Antes se abría con «No se pudo cargar tu catálogo» con la red ya de
+    // vuelta (QA 38).
+    if (this.errorCatalogo && !this.cargandoCatalogo) { this.catalogoListo = new ReplaySubject<void>(1); this.cargarProductos(); }
+    if (this.errorEscalas && !this.cargandoEscalas) { this.escalasListas = new ReplaySubject<void>(1); this.cargarEscalas(); }
+    this.cargarCotizacionParaEditar(this.idRuta);
   }
 
   private cargarCotizacionParaEditar(id: number): void {
@@ -659,6 +666,15 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (this.errorEscalas && !this.cargandoEscalas) this.reintentarEscalas();
   }
   cargandoEscalas = false;
+
+  /**
+   * Los productos llegaron pero sus precios por cantidad todavía no: el catálogo se muestra
+   * «Cargando…» en vez de «Sin precio: lo pones tú», que invitaba a escribir un precio a mano o
+   * dejaba la línea en S/ 0.00 hasta que llegaran (QA 38).
+   */
+  get esperandoPrecios(): boolean {
+    return this.cargandoEscalas && this.escalas.length === 0;
+  }
 
   private cargarEscalas(): void {
     this.cargandoEscalas = true;
@@ -1686,6 +1702,10 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
    * conserva el estado actual.
    */
   private ejecutarGuardarBorrador(): void {
+    // La copia del dispositivo, al día antes de marcarla como «enviándose» (el autoguardado espera
+    // 400 ms y, guardando, ya no escribe): si la pestaña se cierra o la sesión caduca, vuelve
+    // lo último que se escribió (QA 38).
+    this.guardarBorradorLocal();
     this.guardandoBorrador = true;
     this.marcarEnvioLocal();
     this.anunciar('Guardando…');
@@ -1697,8 +1717,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       ? this.cotizacionService.actualizar(this.cotizacionId!, request)
       : this.cotizacionService.crear({ ...request, borrador: true });
 
-    peticion$.subscribe({
+    peticion$.pipe(defaultIfEmpty(null)).subscribe({
       next: (cotizacion) => {
+        if (!cotizacion) { this.envioCortado(); return; }
         this.guardandoBorrador = false;
         this.guardado = true;
         this.avisarGuardadaAOtras(cotizacion);
@@ -1729,6 +1750,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
    * existe y se abre su detalle en lugar de invitar a crearla otra vez.
    */
   private guardarYDescargarPdf(): void {
+    this.guardarBorradorLocal();
     this.cargando = true;
     this.marcarEnvioLocal();
     this.error = '';
@@ -1742,8 +1764,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       ? this.cotizacionService.actualizar(this.cotizacionId!, request)
       : this.cotizacionService.crear({ ...request, borrador: true });
 
-    peticion$.subscribe({
+    peticion$.pipe(defaultIfEmpty(null)).subscribe({
       next: (cotizacion) => {
+        if (!cotizacion) { this.envioCortado(); return; }
         this.guardado = true;
         this.avisarGuardadaAOtras(cotizacion);
         this.olvidarBorradorLocal();
@@ -2787,6 +2810,17 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
    * «a medias» sin más (se guardaba dos veces, QA 35). Al terminar, la copia se borra (guardada)
    * o se reescribe sin la nota (falló).
    */
+  /**
+   * La sesión caducó en pleno guardado: el servidor no guardó nada y la pantalla se va al login
+   * (el interceptor corta la respuesta). Lo escrito queda en el dispositivo tal cual y sin la nota
+   * de «quizá ya se guardó», que al volver avisaba de algo falso (QA 38).
+   */
+  private envioCortado(): void {
+    this.guardandoBorrador = false;
+    this.cargando = false;
+    this.guardarBorradorLocal();
+  }
+
   private marcarEnvioLocal(): void {
     if (!this.browser || this.modoEdicion) return;
     try {
