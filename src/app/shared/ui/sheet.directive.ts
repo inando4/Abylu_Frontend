@@ -18,10 +18,33 @@ import { muelle, rubber } from './springs';
 /** Sheets abiertos, del más antiguo al más reciente: Escape y Tab solo afectan al de arriba. */
 const pila: SheetDirective[] = [];
 
+/**
+ * Se recargó la página con un sheet abierto: su entrada de historial sigue ahí, con su marca, pero
+ * el sheet ya no (QA 40). Las marcas nuevas siguen desde ella (si volvían a empezar en 1, el sheet
+ * siguiente compartía marca con la huérfana y el primer Atrás no lo cerraba).
+ */
+const huerfana = typeof history !== 'undefined' ? Number(history.state?.abyluSheet) || 0 : 0;
 /** Marca de la entrada de historial de cada sheet (crece siempre: la de arriba es la mayor). */
-let ultimaEntrada = 0;
+let ultimaEntrada = huerfana;
 /** Marca de la entrada en la que está ahora el historial (0 = ninguna de sheet). */
-let marcaVista = 0;
+let marcaVista = huerfana;
+/** Atrás que da la propia app (rebote de Adelante): no cuenta como el Atrás de la persona. */
+let atrasPropio = false;
+
+// Atrás desde la entrada huérfana llega a la misma pantalla sin sheet: no cambiaba nada y había que
+// pulsar dos veces. Se da el Atrás que se pidió.
+if (huerfana && typeof window !== 'undefined') {
+  const url = location.href;
+  let enHuerfana = true;
+  window.addEventListener('popstate', () => {
+    const marca = Number(history.state?.abyluSheet) || 0;
+    const propio = atrasPropio;
+    atrasPropio = false;
+    const salio = enHuerfana && marca < huerfana && location.href === url && pila.length === 0;
+    enHuerfana = marca === huerfana && location.href === url;
+    if (salio && !propio) history.back();
+  });
+}
 
 const FOCUSABLES = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])',
@@ -187,6 +210,7 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
       if (!adelante || pila.some(s => s.entrada === marca)) return;
       // Solo en la misma pantalla: volver Atrás a otra pantalla nunca rebota.
       if (location.pathname + location.search + location.hash !== router.url) return;
+      atrasPropio = true;
       history.back();
     });
   }

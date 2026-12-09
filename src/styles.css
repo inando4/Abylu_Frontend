@@ -493,6 +493,9 @@ textarea.field-input { resize: none; min-height: 48px; field-sizing: content; }
    le da aire solo a los lados, sin mover el texto (el margen negativo lo compensa) ni acercar el
    anillo a la etiqueta de arriba. */
 .sin-corte { white-space: nowrap; }
+/* Si el total no cabe (p. ej. con el espaciado de texto WCAG 1.4.12), cede «Generar PDF»: parte
+   su texto en dos líneas en vez de taparle los céntimos al total (QA 40). */
+.compose-bar .bar-inner > .bar-cta { flex-shrink: 1; min-width: 0; white-space: normal; text-wrap: balance; }
 textarea.field-input { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; }
 select.field-input { padding-right: 2rem; background-position: right 0 center; cursor: pointer; }
 .field-input::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: pointer; }
@@ -705,6 +708,8 @@ select.field-input { padding-right: 2rem; background-position: right 0 center; c
     opacity 180ms ease;
 }
 .seg.is-none .seg-thumb { opacity: 0; }
+/* Lo elegido se ve por algo más que un blanco sobre gris claro (1.19:1, WCAG 1.4.11, QA 40). */
+.seg-thumb { box-shadow: var(--shadow-thumb), inset 0 0 0 1.5px var(--ink-3); }
 .seg-btn {
   min-height: 34px;
   padding: 0 8px;
@@ -1309,16 +1314,11 @@ html.sheet-open .tabbar, html.sheet-open .edge-fade { opacity: 0; visibility: hi
 .toast--error svg { color: #FF7A72; }
 .toast-spin { width: 16px; height: 16px; color: #fff; }
 .toast > svg, .toast-spin { flex: none; }
-/* Como mucho tres líneas: un nombre larguísimo no convierte el aviso en un bloque que tapa la
-   lista (el lector de pantalla lo lee entero). */
+/* Sin recorte: a 320 px o con letra grande, «como mucho tres líneas» cortaba justo lo que había
+   que hacer («…vuelve a intentarlo con…», QA 40). Los nombres largos ya llegan recortados. */
 .toast-txt {
   min-width: 0;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
 }
 .toast.has-action { pointer-events: auto; padding-right: 6px; }
 /* Con un diálogo abierto los avisos se apartan: no tapan lo que se está confirmando. */
