@@ -223,7 +223,8 @@
 .chart-legend { display: flex; flex-wrap: wrap; gap: 14px; }
 .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
-.sw-pasado { background: var(--accent); }
+/* Como su barra: el relleno pastel no llega a 3:1 y el borde sí (QA 35). */
+.sw-pasado { background: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-ink); }
 .sw-actual { background: var(--accent-strong); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .sw-futuro { background: var(--peach); outline: 1.2px dashed var(--coral-ink); outline-offset: -1.2px; }
 

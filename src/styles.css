@@ -1436,6 +1436,8 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
   }
 }
 
+/* Dos acciones dentro de un aviso (p. ej. la misma cotización en otra pestaña). */
+.banner-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 /* «Reintentar» dentro de un aviso de error. */
 .error-banner .banner-retry, .warn-banner .banner-retry { display: flex; margin-top: 10px; }
 

@@ -122,6 +122,32 @@
         <button type="button" class="restore-btn" (click)="empezarDeCero()">Empezar de cero</button>
       </div>
     }
+    @if (envioInterrumpido) {
+      <div class="warn-banner" role="status" data-testid="aviso-envio-interrumpido">
+        <span>La pestaña se cerró o recargó mientras se guardaba esta cotización: puede que ya esté en tu Agenda. Revísalo antes de guardarla otra vez.</span>
+        <div class="banner-acciones">
+          <a class="btn btn-tinted btn-sm" routerLink="/historial">Ver la Agenda</a>
+          <button type="button" class="btn btn-gray btn-sm" (click)="envioInterrumpido = false">Entendido</button>
+        </div>
+      </div>
+    }
+    @if (otraPestana) {
+      <div class="warn-banner" role="status" data-testid="aviso-otra-pestana">
+        @if (otraPestana.tipo === 'guardada') {
+          <span>En otra pestaña ya se guardó esta cotización como {{ otraPestana.numero }}. Si también la guardas aquí, quedarán dos.</span>
+          <div class="banner-acciones">
+            <button type="button" class="btn btn-tinted btn-sm" (click)="verGuardadaEnOtra()">Ver {{ otraPestana.numero }}</button>
+            <button type="button" class="btn btn-gray btn-sm" (click)="seguirConEsta()">Guardar aquí otra</button>
+          </div>
+        } @else {
+          <span>Esta cotización a medias cambió en otra pestaña. Hasta que elijas, lo que cambies aquí no se guarda en el dispositivo.</span>
+          <div class="banner-acciones">
+            <button type="button" class="btn btn-tinted btn-sm" (click)="traerDeOtraPestana()">Traer esos cambios</button>
+            <button type="button" class="btn btn-gray btn-sm" (click)="seguirConEsta()">Seguir con esta</button>
+          </div>
+        }
+      </div>
+    }
     @if (avisoPreciosRecuperados) {
       <div class="warn-banner" role="status" data-testid="aviso-precios-recuperados">
         <span>{{ avisoPreciosRecuperados }}</span>
@@ -885,7 +911,7 @@
                   : 'Se guardará la cotización como borrador, sin descargar el PDF.' }}
             } @else {
               {{ modoEdicion
-                  ? 'Se guardarán los cambios de ' + numeroCotizacion + ' y se descargará el PDF.'
+                  ? 'Se guardarán los cambios de ' + numeroCotizacion + ', se descargará el PDF' + (editandoEnviada ? '.' : ' y quedará como enviada.')
                   : 'Se creará la cotización, se descargará el PDF y quedará como enviada.' }}
             }
           </p>
