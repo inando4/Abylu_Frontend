@@ -81,9 +81,13 @@ export async function confirmarRespuestaVigente(
   c: ResumenParaConfirmar & { estado: EstadoCotizacion },
   estado: 'ACEPTADA' | 'RECHAZADA',
   vigente: Observable<CotizacionResponse>,
+  /** Ya confirmó y se espera al servidor: la pantalla se marca ocupada (con red lenta se podía
+   *  lanzar otro cambio mientras tanto y salían dos, QA 39). Si al final no sigue, la desmarca. */
+  alConfirmar?: () => void,
 ): Promise<{ ok: boolean; actual: CotizacionResponse | null }> {
   const pedido = firstValueFrom(vigente.pipe(timeout(5000), catchError(() => of(null))), { defaultValue: null });
   if (!(await confirmarRespuesta(confirm, c, estado))) return { ok: false, actual: null };
+  alConfirmar?.();
   const actual = await pedido;
   // Si cambió el estado, el servidor rechaza el cambio y eso ya se explica al fallar.
   if (!actual || actual.estado !== c.estado) return { ok: true, actual: null };

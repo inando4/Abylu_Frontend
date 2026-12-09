@@ -108,15 +108,19 @@ export class AppComponent {
    * no se queda en <body>: pasa al título de la pantalla nueva. Si la pantalla aún carga su
    * título, se reintenta un poco más tarde. Si algo ya tiene el foco, no se toca.
    */
-  private enfocarPantalla(intento = 0): void {
+  private navFoco = 0;
+  private enfocarPantalla(intento = 0, nav = ++this.navFoco): void {
     setTimeout(() => {
+      if (nav !== this.navFoco) return;
       const a = document.activeElement as HTMLElement | null;
       const perdido = !a || a === document.body || !a.isConnected;
       if (!perdido) return;
       const titulo = [...document.querySelectorAll<HTMLElement>('#contenido h1, main h1, h1')]
         .find(h => h.getClientRects().length > 0 && !h.closest('[aria-hidden="true"], [inert]'));
       if (!titulo) {
-        if (intento < 4) this.enfocarPantalla(intento + 1);
+        // La pantalla puede tardar en traer sus datos (con red lenta, el detalle tras guardar): se
+        // espera lo que tarda una lectura en darse por fallida (20 s), no 1,3 s (QA 39).
+        if (intento < 66) this.enfocarPantalla(intento + 1, nav);
         return;
       }
       if (!titulo.hasAttribute('tabindex')) titulo.setAttribute('tabindex', '-1');

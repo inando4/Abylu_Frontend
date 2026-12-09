@@ -105,9 +105,9 @@ export class DetalleCotizacionComponent implements OnInit {
     const origen = typeof document !== 'undefined' ? document.activeElement : null;
     if (!yaConfirmado && (nuevoEstado === 'ACEPTADA' || nuevoEstado === 'RECHAZADA')) {
       const { ok, actual } = await confirmarRespuestaVigente(this.confirm, this.cotizacion, nuevoEstado,
-        this.cotizacionService.buscarPorId(this.cotizacion.id));
+        this.cotizacionService.buscarPorId(this.cotizacion.id), () => this.cambiandoEstado = true);
       if (actual && this.cotizacion?.id === actual.id) this.cotizacion = actual;
-      if (!ok || !this.cotizacion) return;
+      if (!ok || !this.cotizacion) { this.cambiandoEstado = false; return; }
     }
 
     this.cambiandoEstado = true;
@@ -159,9 +159,10 @@ export class DetalleCotizacionComponent implements OnInit {
     if (!c || c.estado !== 'BORRADOR' || this.cambiandoEstado) return;
     const origen = typeof document !== 'undefined' ? document.activeElement : null;
     if (!yaConfirmado) {
-      const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, 'ACEPTADA', this.cotizacionService.buscarPorId(c.id));
+      const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, 'ACEPTADA', this.cotizacionService.buscarPorId(c.id),
+        () => this.cambiandoEstado = true);
       if (actual && this.cotizacion?.id === actual.id) this.cotizacion = actual;
-      if (!ok) return;
+      if (!ok) { this.cambiandoEstado = false; return; }
     }
 
     this.cambiandoEstado = true;

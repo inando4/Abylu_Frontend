@@ -1901,10 +1901,23 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   }
 
   /** Un precio tecleado con más de 2 decimales se lleva al céntimo al salir del campo. */
+  /** Precio al entrar al campo: si al salir sigue igual, no se toca. */
+  private precioAlEnfocar: { g: AbstractControl; v: unknown } | null = null;
+  alEnfocarPrecio(index: number): void {
+    const g = this.items.at(index);
+    this.precioAlEnfocar = { g, v: g.get('precioUnitarioManual')?.value };
+  }
+
   normalizarPrecio(index: number): void {
     const g = this.items.at(index) as FormGroup;
     if (g.get('subtotalFijo')?.value != null) return; // 4 decimales que reproducen un subtotal pactado
     const c = g.get('precioUnitarioManual')!;
+    // Solo pasar por el campo (Tab, tocar y salir) no cambia nada. Al reabrir una edición, un precio
+    // de 4 decimales («Cobrar S/ 855» con 99, un subtotal escrito) reproduce el importe guardado:
+    // redondearlo al céntimo lo cambiaba (855.00 → 855.36) sin escribir nada (QA 39).
+    const alEnfocar = this.precioAlEnfocar;
+    this.precioAlEnfocar = null;
+    if (alEnfocar?.g === g && alEnfocar.v === c.value) return;
     const n = Number(c.value);
     if (c.value === null || c.value === '' || !Number.isFinite(n) || !this.aprox(n)) return;
     c.setValue(centimos(n));

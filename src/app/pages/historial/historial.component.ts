@@ -801,9 +801,10 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (this.ocupados.has(c.id)) return;
     const origen = this.browser ? document.activeElement : null;
     if (!yaConfirmado && (estado === 'ACEPTADA' || estado === 'RECHAZADA')) {
-      const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, estado, this.cotizacionService.buscarPorId(c.id));
+      const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, estado, this.cotizacionService.buscarPorId(c.id),
+        () => this.ocupados.set(c.id, 'Guardando…'));
       if (actual) this.aplicarCambio(actual);
-      if (!ok) { fila?.cerrar(); return; }
+      if (!ok) { this.ocupados.delete(c.id); fila?.cerrar(); return; }
     }
     this.ocupados.set(c.id, 'Guardando…');
     this.cotizacionService.cambiarEstado(c.id, estado).subscribe({
@@ -853,9 +854,10 @@ export class HistorialComponent implements OnInit, OnDestroy {
   async aceptarDesdeBorrador(c: CotizacionResponse): Promise<void> {
     if (this.ocupados.has(c.id) || c.estado !== 'BORRADOR') return;
     const origen = this.browser ? document.activeElement : null;
-    const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, 'ACEPTADA', this.cotizacionService.buscarPorId(c.id));
+    const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, 'ACEPTADA', this.cotizacionService.buscarPorId(c.id),
+      () => this.ocupados.set(c.id, 'Guardando…'));
     if (actual) this.aplicarCambio(actual);
-    if (!ok) return;
+    if (!ok) { this.ocupados.delete(c.id); return; }
     this.ocupados.set(c.id, 'Guardando…');
     // Son dos pasos en el servidor: si el segundo falla, la cotización ya quedó enviada y
     // la pantalla tiene que mostrarlo así (reintentar desde «enviada», no desde «borrador»).

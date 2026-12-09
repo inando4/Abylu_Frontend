@@ -417,7 +417,7 @@
                              [attr.aria-label]="'Precio unitario de ' + nombreItem(item)"
                              [attr.aria-invalid]="campoConError(item, 'precioUnitarioManual')"
                              [attr.aria-describedby]="campoConError(item, 'precioUnitarioManual') ? 'err-item-' + i : null"
-                             (input)="onPrecioManualCambiado(i)" (blur)="normalizarPrecio(i)" />
+                             (input)="onPrecioManualCambiado(i)" (focus)="alEnfocarPrecio(i)" (blur)="normalizarPrecio(i)" />
                       <span class="it-cu" aria-hidden="true">c/u</span>
                     </label>
                   } @else {
@@ -471,7 +471,7 @@
                                  [attr.aria-label]="'Precio unitario de ' + nombreItem(item)"
                                  [attr.aria-invalid]="campoConError(item, 'precioUnitarioManual')"
                                  [attr.aria-describedby]="campoConError(item, 'precioUnitarioManual') ? 'err-item-' + i : null"
-                                 (input)="onPrecioManualCambiado(i)" (blur)="normalizarPrecio(i)" />
+                                 (input)="onPrecioManualCambiado(i)" (focus)="alEnfocarPrecio(i)" (blur)="normalizarPrecio(i)" />
                         </span>
                       </label>
                       <label class="it-ef">
