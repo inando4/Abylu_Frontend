@@ -909,10 +909,10 @@
               {{ modoEdicion
                   ? 'Se guardarán los cambios sin descargar el PDF.'
                   : 'Se guardará la cotización como borrador, sin descargar el PDF.' }}
+            } @else if (modoEdicion) {
+              Se guardarán los cambios de <span class="sin-corte">{{ numeroCotizacion }}</span>, se descargará el PDF{{ editandoEnviada ? '.' : ' y quedará como enviada.' }}
             } @else {
-              {{ modoEdicion
-                  ? 'Se guardarán los cambios de ' + numeroCotizacion + ', se descargará el PDF' + (editandoEnviada ? '.' : ' y quedará como enviada.')
-                  : 'Se creará la cotización, se descargará el PDF y quedará como enviada.' }}
+              Se creará la cotización, se descargará el PDF y quedará como enviada.
             }
           </p>
         </div>

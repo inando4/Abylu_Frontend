@@ -484,11 +484,15 @@ button.cell:active:not(:disabled, [aria-disabled="true"]), a.cell:active {
   font-variant-numeric: tabular-nums;
   outline: none;
 }
+/* Base para todo texto de ejemplo: el gris por defecto (gris azulado, 4.05:1) no llegaba a AA en
+   los campos sin regla propia, como el precio de un ítem a medida (QA 37). */
+::placeholder { color: var(--ink-3); opacity: 1; }
 .field-input::placeholder { color: var(--ink-3); opacity: 1; }
 textarea.field-input { resize: none; min-height: 48px; field-sizing: content; }
 /* Varias líneas: con el anillo de foco a 2 px el texto quedaba pegado a sus lados (QA 36). Se
    le da aire solo a los lados, sin mover el texto (el margen negativo lo compensa) ni acercar el
    anillo a la etiqueta de arriba. */
+.sin-corte { white-space: nowrap; }
 textarea.field-input { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; }
 select.field-input { padding-right: 2rem; background-position: right 0 center; cursor: pointer; }
 .field-input::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: pointer; }

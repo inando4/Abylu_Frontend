@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
 import { ToastService } from './toast.service';
 import { rescatarFoco } from './foco';
+import { trozosSinCorte } from './texto';
 
 /** Pila de avisos sobre la tab bar (móvil) o abajo al centro del contenido (desktop). */
 @Component({
@@ -34,7 +35,7 @@ import { rescatarFoco } from './foco';
                     stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           }
-          <span class="toast-txt">{{ t.texto }}</span>
+          <span class="toast-txt">@for (p of trozos(t.texto); track $index) {@if (p.codigo) {<span class="sin-corte">{{ p.t }}</span>} @else {{{ p.t }}}}</span>
           @if (t.accion; as accion) {
             <button type="button" class="toast-act" data-testid="toast-accion"
                     (click)="servicio.ejecutar(t)">{{ accion.etiqueta }}</button>
@@ -45,6 +46,7 @@ import { rescatarFoco } from './foco';
   `,
 })
 export class ToastHostComponent {
+  protected readonly trozos = trozosSinCorte;
   readonly servicio = inject(ToastService);
   readonly toasts = this.servicio.toasts;
   /** Dónde estaba el foco antes de entrar al aviso (adonde vuelve si el aviso desaparece). */

@@ -4,6 +4,9 @@
  * y al pegar (también «S/ 1,234.50» o «1.234,50»), en todos los campos de la app. La coma de
  * miles con la que la app escribe los importes («1,000») se respeta: no se vuelve decimal.
  */
+/** «1.500» o «12.345.678» tras teclear comas: eran miles. «0.500» no: es medio sol (QA 37). */
+const MILES_TECLEADOS = /^-?[1-9]\d{0,2}(\.\d{3})+$/;
+
 export function instalarComaDecimal(): void {
   if (typeof document === 'undefined') return;
   const esNumero = (t: EventTarget | null): t is HTMLInputElement =>
@@ -13,7 +16,7 @@ export function instalarComaDecimal(): void {
     // «2,000.50» (como la app escribe los importes): al llegar el punto, los «.000» que dejó
     // la coma eran miles. Se quitan y el punto queda como decimal.
     if (esNumero(e.target) && e.data === '.' && e.inputType !== 'insertFromPaste' && e.target.dataset['comaTecleada']
-        && /^-?\d{1,3}(\.\d{3})+$/.test(e.target.value)) {
+        && MILES_TECLEADOS.test(e.target.value)) {
       e.preventDefault();
       const campo = e.target;
       delete campo.dataset['comaTecleada'];
@@ -27,7 +30,7 @@ export function instalarComaDecimal(): void {
     // «1,000,000»: una segunda coma tras 3 cifras dice que la primera era de miles. Se quita su
     // punto y, desde ahí, las comas de miles se ignoran. Antes quedaba «1.000000» → S/ 1 (QA 28).
     if (campo.dataset['miles']) return;
-    if (campo.dataset['comaTecleada'] && /^-?\d+\.\d{3}$/.test(campo.value)) {
+    if (campo.dataset['comaTecleada'] && /^-?[1-9]\d*\.\d{3}$/.test(campo.value)) {
       campo.dataset['miles'] = '1';
       campo.value = campo.value.replace('.', '');
       campo.dispatchEvent(new Event('input', { bubbles: true }));
@@ -40,16 +43,24 @@ export function instalarComaDecimal(): void {
     document.execCommand('insertText', false, e.data.replace(/,/g, '.'));
   }, true);
 
-  // En captura y con «blur»: corre antes que los manejadores del propio campo al salir.
+  // «1,500» se resuelve al terminar: al salir del campo o al pulsar Enter, que puede enviar el
+  // formulario sin salir de él (QA 37: «1,500» + Enter se guardaba como S/ 1.50).
+  const resolver = (campo: HTMLInputElement) => {
+    if (!campo.dataset['comaTecleada']) return;
+    delete campo.dataset['comaTecleada'];
+    if (!MILES_TECLEADOS.test(campo.value)) return;
+    campo.value = campo.value.replace(/\./g, '');
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  // En captura: corren antes que los manejadores del propio campo y que el envío implícito.
   document.addEventListener('blur', (e: FocusEvent) => {
     const campo = e.target;
     if (!esNumero(campo)) return;
     delete campo.dataset['miles'];
-    if (!campo.dataset['comaTecleada']) return;
-    delete campo.dataset['comaTecleada'];
-    if (!/^-?\d{1,3}(\.\d{3})+$/.test(campo.value)) return;
-    campo.value = campo.value.replace(/\./g, '');
-    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    resolver(campo);
+  }, true);
+  document.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.isComposing && esNumero(e.target)) resolver(e.target);
   }, true);
 
   // Campo vaciado sin salir de él: lo que se escriba ahora es otro número («50,5» vuelve a ser decimal).
@@ -78,7 +89,7 @@ export function importeDesdeTexto(texto: string): string {
   if (coma >= 0 && punto >= 0) {
     // El último separador es el decimal; el otro agrupa miles.
     s = coma > punto ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
-  } else if (/^-?\d{1,3}(,\d{3})+$/.test(s)) {
+  } else if (/^-?[1-9]\d{0,2}(,\d{3})+$/.test(s)) {
     s = s.replace(/,/g, '');
   } else {
     s = s.replace(/,/g, '.');

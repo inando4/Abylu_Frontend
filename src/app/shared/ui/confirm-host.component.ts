@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ConfirmService } from './confirm.service';
 import { SheetDirective } from './sheet.directive';
+import { trozosSinCorte } from './texto';
 
 /** Pinta el diálogo que pide ConfirmService (uno a la vez). */
 @Component({
@@ -39,9 +40,9 @@ import { SheetDirective } from './sheet.directive';
                   }
                 }
               </span>
-              <h2 class="confirm-title" id="cf-titulo">{{ c.titulo }}</h2>
+              <h2 class="confirm-title" id="cf-titulo">@for (p of trozos(c.titulo); track $index) {@if (p.codigo) {<span class="sin-corte">{{ p.t }}</span>} @else {{{ p.t }}}}</h2>
               @if (c.texto) {
-                <p class="confirm-copy" id="cf-texto">{{ c.texto }}</p>
+                <p class="confirm-copy" id="cf-texto">@for (p of trozos(c.texto); track $index) {@if (p.codigo) {<span class="sin-corte">{{ p.t }}</span>} @else {{{ p.t }}}}</p>
               }
             </div>
 
@@ -71,5 +72,6 @@ import { SheetDirective } from './sheet.directive';
   `,
 })
 export class ConfirmHostComponent {
+  protected readonly trozos = trozosSinCorte;
   readonly confirm = inject(ConfirmService);
 }

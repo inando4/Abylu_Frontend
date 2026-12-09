@@ -14,6 +14,17 @@ export function formatCategoria(categoria: string | null | undefined): string {
   return CATEGORIAS[c.toLowerCase()] ?? c.charAt(0).toUpperCase() + c.slice(1);
 }
 
+/**
+ * Trozos de un texto con los códigos de cotización («DEMO-0003», «COT-2026-0001») aparte, para
+ * pintarlos sin partir por el guion (QA 37: «DEMO-» en una línea y «0003» en la siguiente). El
+ * texto leído no cambia: solo se envuelven en un <span class="sin-corte">.
+ */
+export function trozosSinCorte(texto: string | null | undefined): { t: string; codigo: boolean }[] {
+  return (texto ?? '').split(/([A-Z]{2,}-(?:\d{4}-)?\d{3,})/)
+    .map((t, i) => ({ t, codigo: i % 2 === 1 }))
+    .filter(p => p.t !== '');
+}
+
 /** «1 evento», «3 eventos». */
 export function plural(n: number, singular: string, pluralForma = `${singular}s`): string {
   return `${n} ${n === 1 ? singular : pluralForma}`;
