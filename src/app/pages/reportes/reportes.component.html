@@ -214,6 +214,9 @@
                 <span><i class="sw sw-futuro"></i>Por venir</span>
               </div>
             }
+          } @else {
+            <!-- Sin ventas, la tarjeta quedaba con un gran hueco en blanco en escritorio (QA 30). -->
+            <p class="hcard-note chart-vacio">Aún no hay eventos aceptados en este periodo. Cuando un cliente acepte, aquí verás lo vendido {{ porAnio ? 'año a año' : 'mes a mes' }}.</p>
           }
           @if (resumen.periodoEnCurso && periodoEmpezo && hayDatos && comparado) {
             <p class="hcard-note">{{ presetActivo === 'anio' ? 'El año' : presetActivo === 'mes' ? 'El mes' : 'Este periodo' }} todavía no termina: se compara lo vendido hasta hoy con el periodo anterior completo.</p>
@@ -245,7 +248,7 @@
           @if (esDesktop) {
             <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_ticket" /></div>
           } @else {
-            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'ticket'" aria-controls="mas-ticket" (click)="toggle('ticket')"><ng-container *ngTemplateOutlet="cab_ticket" /></button>
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'ticket'" [attr.aria-controls]="abierta === 'ticket' ? 'mas-ticket' : null" (click)="toggle('ticket')"><ng-container *ngTemplateOutlet="cab_ticket" /></button>
           }
           @if (mostrar('ticket')) {
             <div class="hcard-more" id="mas-ticket">
@@ -308,7 +311,7 @@
           @if (esDesktop) {
             <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_conversion" /></div>
           } @else {
-            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'conversion'" aria-controls="mas-conv" (click)="toggle('conversion')"><ng-container *ngTemplateOutlet="cab_conversion" /></button>
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'conversion'" [attr.aria-controls]="abierta === 'conversion' ? 'mas-conv' : null" (click)="toggle('conversion')"><ng-container *ngTemplateOutlet="cab_conversion" /></button>
           }
           @if (mostrar('conversion')) {
             <div class="hcard-more" id="mas-conv">
@@ -351,7 +354,7 @@
           @if (esDesktop) {
             <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_potencial" /></div>
           } @else {
-            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'potencial'" aria-controls="mas-pot" (click)="toggle('potencial')"><ng-container *ngTemplateOutlet="cab_potencial" /></button>
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'potencial'" [attr.aria-controls]="abierta === 'potencial' ? 'mas-pot' : null" (click)="toggle('potencial')"><ng-container *ngTemplateOutlet="cab_potencial" /></button>
           }
           @if (mostrar('potencial')) {
             <div class="hcard-more" id="mas-pot">
@@ -386,7 +389,7 @@
           @if (esDesktop) {
             <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_antelacion" /></div>
           } @else {
-            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'antelacion'" aria-controls="mas-ant" (click)="toggle('antelacion')"><ng-container *ngTemplateOutlet="cab_antelacion" /></button>
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'antelacion'" [attr.aria-controls]="abierta === 'antelacion' ? 'mas-ant' : null" (click)="toggle('antelacion')"><ng-container *ngTemplateOutlet="cab_antelacion" /></button>
           }
           @if (mostrar('antelacion')) {
             <div class="hcard-more" id="mas-ant">

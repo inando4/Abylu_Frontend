@@ -41,8 +41,8 @@
             <span class="estado-badge" [class]="'estado-badge estado-' + c.estado.toLowerCase()">{{ c.estado }}</span>
           </div>
           <h1 class="hero-date" id="det-fecha">{{ larga(c.fechaEvento) }}</h1>
-          <p class="hero-sub">{{ c.tipoEvento || 'Evento' }} · {{ rel(c.fechaEvento) }}</p>
-          <div class="hero-total num" [style.--cifras]="(c.total | number:'1.2-2')!.length + 2"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</div>
+          <p class="hero-sub">{{ c.tipoEvento || 'Evento' }} · {{ c.estado === 'RECHAZADA' ? noSeHace(c.fechaEvento) : rel(c.fechaEvento) }}</p>
+          <div class="hero-total num" [class.is-rechazada]="c.estado === 'RECHAZADA'" [style.--cifras]="(c.total | number:'1.2-2')!.length + 2"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</div>
         </section>
 
         @if (c.estado === 'ENVIADA') {

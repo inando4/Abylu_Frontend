@@ -151,7 +151,7 @@
                           <span class="chip chip-precio">S/&nbsp;{{ p.precioUnitario | number:formatoFila(p) }}</span>
                         }
                         @for (e of p.escalas; track e.id) {
-                          <span class="chip">{{ e.cantidad }} → S/&nbsp;{{ e.precioTotal | number:formatoFila(p) }}</span>
+                          <span class="chip">{{ e.cantidad | number }} → S/&nbsp;{{ e.precioTotal | number:formatoFila(p) }}</span>
                         }
                         @if (p.precioUnitario === 0 && p.escalas.length === 0) {
                           <span class="sin-precio">Sin precios definidos</span>
@@ -215,7 +215,7 @@
                     <span class="chip chip-precio">S/&nbsp;{{ p.precioUnitario | number:formatoFila(p) }}</span>
                   }
                   @for (e of p.escalas; track e.id) {
-                    <span class="chip">{{ e.cantidad }} → S/&nbsp;{{ e.precioTotal | number:formatoFila(p) }}</span>
+                    <span class="chip">{{ e.cantidad | number }} → S/&nbsp;{{ e.precioTotal | number:formatoFila(p) }}</span>
                   }
                 </div>
               </div>

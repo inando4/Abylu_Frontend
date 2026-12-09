@@ -143,7 +143,13 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   cargando = false;
   guardandoBorrador = false;
-  error = '';
+  private _error = '';
+  /** Al aparecer un error se calla el aviso de progreso: se oía «Guardando…» después (QA 30). */
+  get error(): string { return this._error; }
+  set error(texto: string) {
+    this._error = texto;
+    if (texto) this.callar();
+  }
 
   /** Se intentó generar o guardar: desde ahí todos los errores de campo quedan a la vista. */
   intentado = false;
@@ -1816,12 +1822,20 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   private anuncioTimer?: ReturnType<typeof setTimeout>;
 
+  private anuncioPoner?: ReturnType<typeof setTimeout>;
+
   private anunciar(texto: string): void {
     // Vaciar y volver a poner: repetir el mismo mensaje también se anuncia.
-    this.anuncio = '';
-    clearTimeout(this.anuncioTimer);
-    setTimeout(() => this.anuncio = texto, 60);
+    this.callar();
+    this.anuncioPoner = setTimeout(() => this.anuncio = texto, 60);
     this.anuncioTimer = setTimeout(() => this.anuncio = '', 5000);
+  }
+
+  /** Quita el aviso en curso (y el que estaba por ponerse). */
+  private callar(): void {
+    clearTimeout(this.anuncioPoner);
+    clearTimeout(this.anuncioTimer);
+    this.anuncio = '';
   }
 
   /** Lleva la vista (y el foco) al primer mensaje de error, en el orden de la pantalla. */
@@ -1831,24 +1845,58 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       const msg = this.host.querySelector<HTMLElement>('.composer [data-error]');
       if (!msg) return;
       const zona = msg.closest<HTMLElement>('.cell') ?? msg.closest<HTMLElement>('.group-block') ?? msg;
-      // Se centra en el hueco que dejan la cabecera fija y la barra del total (con su etiqueta
-      // a la vista); si el bloque no cabe, se alinea su borde de arriba bajo la cabecera.
-      const nav = document.querySelector<HTMLElement>('app-header .navbar');
-      const navRect = nav?.getBoundingClientRect();
-      const arriba = navRect && navRect.height > 0 ? navRect.bottom + 8 : 8;
-      const barra = this.host.querySelector<HTMLElement>('.compose-bar');
-      const abajo = barra && getComputedStyle(barra).position === 'fixed'
-        ? barra.getBoundingClientRect().top - 8 : window.innerHeight - 8;
-      const r = zona.getBoundingClientRect();
-      const libre = abajo - arriba;
-      const delta = r.height <= libre ? r.top - (arriba + (libre - r.height) / 2) : r.top - arriba;
-      window.scrollBy({ top: delta, behavior: this.movimiento });
       const objetivo = msg.dataset['error'];
       const campo = objetivo
         ? this.host.querySelector<HTMLElement>(objetivo)
         : zona.querySelector<HTMLElement>('.ng-invalid[formcontrolname]');
-      // La fecha abre su selector al enfocarla en móvil: ahí solo se lleva la vista.
-      if (campo && (campo as HTMLInputElement).type !== 'date') campo.focus({ preventScroll: true });
+      // El foco va ya (la fecha abre su selector al enfocarla en móvil: ahí solo se lleva la
+      // vista). Seleccionar el importe espera a que acabe el desplazamiento: `select()` mueve la
+      // página lo justo para mostrar el campo, cortaba el desplazamiento suave y el error quedaba
+      // bajo la barra (QA 30).
+      let tecleado = false;
+      if (campo && (campo as HTMLInputElement).type !== 'date') {
+        this.seleccionAplazada = campo;
+        campo.addEventListener('keydown', () => tecleado = true, { once: true });
+        campo.focus({ preventScroll: true });
+      }
+      const seleccionar = () => {
+        const c = this.seleccionAplazada;
+        this.seleccionAplazada = null;
+        if (c instanceof HTMLInputElement && !tecleado && document.activeElement === c && c.type !== 'date') c.select();
+      };
+      setTimeout(() => {
+        // Se centra en el hueco que dejan la cabecera fija y la barra del total (con su etiqueta
+        // a la vista); si el bloque no cabe, se alinea su borde de arriba bajo la cabecera.
+        const nav = document.querySelector<HTMLElement>('app-header .navbar');
+        const navRect = nav?.getBoundingClientRect();
+        const arriba = navRect && navRect.height > 0 ? navRect.bottom + 8 : 8;
+        const barra = this.host.querySelector<HTMLElement>('.compose-bar');
+        const abajo = barra && getComputedStyle(barra).position === 'fixed'
+          ? barra.getBoundingClientRect().top - 8 : window.innerHeight - 8;
+        const r = zona.getBoundingClientRect();
+        const libre = abajo - arriba;
+        const delta = r.height <= libre ? r.top - (arriba + (libre - r.height) / 2) : r.top - arriba;
+        if (Math.abs(delta) < 2 || this.movimiento !== 'smooth') {
+          window.scrollBy({ top: delta, behavior: this.movimiento });
+          seleccionar();
+          return;
+        }
+        // Marca para el shell: mientras dura, no «despeja» el foco con un scroll instantáneo, que
+        // cortaba este a medio camino (el campo quedaba pegado a la barra y su error debajo, QA 30).
+        const raiz = document.documentElement;
+        raiz.dataset['desplazando'] = '1';
+        let hecho = false;
+        const fin = () => {
+          if (hecho) return;
+          hecho = true;
+          window.removeEventListener('scrollend', fin);
+          delete raiz.dataset['desplazando'];
+          seleccionar();
+        };
+        window.addEventListener('scrollend', fin);
+        setTimeout(fin, 900);
+        window.scrollBy({ top: delta, behavior: 'smooth' });
+      });
     });
   }
 
@@ -1944,6 +1992,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     return `Revisa ${f.length + r} datos`;
   }
 
+  /** Campo enfocado por irAlPrimerError: su texto se selecciona al terminar de desplazar. */
+  private seleccionAplazada: HTMLElement | null = null;
+
   /** Al entrar a un importe se selecciona: lo que se teclea reemplaza, no se pega al lado. */
   seleccionarTodo(event: FocusEvent): void {
     const input = event.target as HTMLInputElement;
@@ -1956,7 +2007,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     const marcar = () => { tecleado = true; if (this.recienEnfocado === input) this.recienEnfocado = null; };
     input.addEventListener('keydown', marcar, { once: true });
     input.addEventListener('input', marcar, { once: true });
-    setTimeout(() => { if (!tecleado && document.activeElement === input) input.select(); });
+    // Si se llegó desde «ir al primer error», selecciona irAlPrimerError al acabar de desplazar.
+    setTimeout(() => { if (!tecleado && document.activeElement === input && this.seleccionAplazada !== input) input.select(); });
     setTimeout(() => {
       input.removeEventListener('keydown', marcar); input.removeEventListener('input', marcar);
       if (this.recienEnfocado === input) this.recienEnfocado = null;

@@ -184,7 +184,9 @@ export class ShellComponent implements OnInit {
    * camino. Se espera a que la página se quede quieta y recién se comprueba (máx. ~1,2 s).
    */
   private trasDesplazar(el: HTMLElement, intentos = 0): void {
-    if (intentos < 12 && performance.now() - this.ultimoScroll < 90) {
+    // `data-desplazando`: alguien pidió un desplazamiento suave que quizá aún no empezó (QA 30).
+    const pedido = document.documentElement.dataset['desplazando'] === '1';
+    if (intentos < 12 && (pedido || performance.now() - this.ultimoScroll < 90)) {
       setTimeout(() => this.trasDesplazar(el, intentos + 1), 100);
       return;
     }

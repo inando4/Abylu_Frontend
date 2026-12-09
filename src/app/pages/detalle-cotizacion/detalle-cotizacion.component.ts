@@ -270,8 +270,9 @@ export class DetalleCotizacionComponent implements OnInit {
       ...envio,
       respuesta,
       {
-        titulo: c.estado === 'RECHAZADA' ? 'Evento (no confirmado)' : 'Evento',
-        detalle: `${this.larga(c.fechaEvento)} · ${relativo(c.fechaEvento)}`,
+        // Rechazada: el evento no va a ocurrir; «en 2 semanas» lo hacía parecer próximo (QA 30).
+        titulo: 'Evento',
+        detalle: `${this.larga(c.fechaEvento)} · ${c.estado === 'RECHAZADA' ? this.noSeHace(c.fechaEvento) : relativo(c.fechaEvento)}`,
         estado: c.estado === 'ACEPTADA' && pasoEvento ? 'hecho' : 'pendiente',
       },
     ];
@@ -285,6 +286,12 @@ export class DetalleCotizacionComponent implements OnInit {
   tel(t: string): string { return telefonoLegible(t); }
   larga(iso: string): string { return fechaLarga(iso, 'auto'); }
   rel(iso: string): string { return relativo(iso); }
+
+  /** Rechazada: el evento no se hará (o, si su fecha pasó, no se hizo). */
+  noSeHace(iso: string): string {
+    const d = parseFecha(iso);
+    return d && diasEntre(hoy(), d) < 0 ? 'no se hizo' : 'no se hará';
+  }
 
   /** Importes de 7+ cifras: letra menor para que el total quepa en una línea (QA 18). */
   largo(v: number | null | undefined): 'l' | 'xl' | null {

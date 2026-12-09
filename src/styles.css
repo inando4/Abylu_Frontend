@@ -1309,6 +1309,9 @@ html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
   /* En el cotizador el aviso («Quitaste X · Deshacer») se pisaba con «Guardar borrador» de la
      barra fija: un clic para guardar deshacía el borrado (QA 18). Va por encima de la barra. */
   :root:has(.compose-bar) .toast-stack { bottom: 124px; }
+  /* Y lo que se lleva a la vista (la fila que ocupa el lugar de la quitada) queda por encima del
+     aviso: debajo, un clic en su «×» caía en «Deshacer» y devolvía la quitada (QA 30). */
+  :root:has(.compose-bar) { scroll-padding-bottom: 210px; }
 }
 
 /* Píldora de estado compacta (listas): punto + texto. */

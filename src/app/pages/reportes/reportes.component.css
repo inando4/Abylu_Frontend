@@ -384,3 +384,5 @@
 .hcard-val[data-largo="xl"] { font-size: min(0.9375rem, calc(165cqi / var(--cifras, 6))); letter-spacing: -0.01em; }
 .hcard-val.hcard-val--xl[data-largo="l"] { font-size: min(2rem, calc(165cqi / var(--cifras, 6))); }
 .hcard-val.hcard-val--xl[data-largo="xl"] { font-size: min(1.625rem, calc(165cqi / var(--cifras, 6))); }
+/* Tarjeta de ingresos sin ventas: el aviso ocupa el hueco del gráfico, centrado. */
+.chart-vacio { margin-top: auto; margin-bottom: auto; padding: 24px 8px; text-align: center; }

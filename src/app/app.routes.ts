@@ -40,6 +40,7 @@ export const routes: Routes = [
   {
     path: 'cotizacion/:id',
     title: 'Editar cotización · Abylu',      // localhost:4200/cotizacion/42 (modo edición)
+    data: { recrearPorId: true },
     canActivate: [authGuard],
     canDeactivate: [cambiosSinGuardarGuard],
     loadComponent: () => import('./pages/cotizacion/cotizacion.component')

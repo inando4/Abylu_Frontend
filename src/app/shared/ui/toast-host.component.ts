@@ -20,6 +20,13 @@ import { rescatarFoco } from './foco';
               <path d="M10 5.8v5.2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
               <circle cx="10" cy="14.2" r="1.2" fill="#fff"/>
             </svg>
+          } @else if (t.tipo === 'info') {
+            <!-- Antes llevaba el check sobre un círculo del mismo color: se veía vacío (QA 30). -->
+            <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <circle cx="10" cy="6.3" r="1.25" fill="currentColor"/>
+              <path d="M10 9.2v5.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
           } @else {
             <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
               <circle cx="10" cy="10" r="8.5" fill="currentColor"/>

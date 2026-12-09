@@ -189,3 +189,5 @@
    caben junto a la etiqueta, bajan enteros a la línea siguiente. */
 .kv-total, .kv-tel { flex-wrap: wrap; row-gap: 4px; }
 .kv-total .kv-value, .kv-tel .kv-value { margin-left: auto; overflow-wrap: break-word; }
+/* Rechazada: el importe tachado, como en la Agenda (QA 30). */
+.hero-total.is-rechazada { color: var(--ink-2); text-decoration: line-through; text-decoration-thickness: 2px; }

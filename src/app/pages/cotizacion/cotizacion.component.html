@@ -431,7 +431,7 @@
                           <button type="button" class="esc"
                                   [class.on]="+item.get('cantidad')?.value === e.cantidad"
                                   [attr.aria-pressed]="+item.get('cantidad')?.value === e.cantidad"
-                                  (click)="elegirEscala(i, e.cantidad)">{{ e.cantidad }} → S/&nbsp;{{ e.precioTotal | number:digitosSoles(e.precioTotal) }}</button>
+                                  (click)="elegirEscala(i, e.cantidad)">{{ e.cantidad | number }} → S/&nbsp;{{ e.precioTotal | number:digitosSoles(e.precioTotal) }}</button>
                         }
                       </div>
                     }
@@ -528,7 +528,7 @@
             Llegaste al máximo de {{ maxFilasPdf }} por cotización@if (movilidadEnTabla) { (con descuento, la movilidad cuenta como una)}: es lo que cabe en la hoja del PDF.
             Si el cliente pide más, arma una segunda cotización.
           } @else {
-            {{ filasPdf }} de {{ maxFilasPdf }} líneas · caben {{ maxFilasPdf - filasPdf }} más@if (movilidadEnTabla) { (con descuento, la movilidad cuenta como una)}
+            {{ filasPdf }} de {{ maxFilasPdf }} líneas · {{ maxFilasPdf - filasPdf === 1 ? 'cabe' : 'caben' }} {{ maxFilasPdf - filasPdf }} más@if (movilidadEnTabla) { (con descuento, la movilidad cuenta como una)}
           }
         </p>
       }
@@ -773,7 +773,7 @@
                         <button type="button" class="esc" [disabled]="lleno"
                                 [attr.aria-label]="e.cantidad + ' → S/ ' + (e.precioTotal | number:digitosSoles(e.precioTotal)) + ' · Agregar ' + p.nombre"
                                 (click)="seleccionarProducto(p, e.cantidad)">
-                          <b>{{ e.cantidad }}</b> → S/&nbsp;{{ e.precioTotal | number:digitosSoles(e.precioTotal) }}
+                          <b>{{ e.cantidad | number }}</b> → S/&nbsp;{{ e.precioTotal | number:digitosSoles(e.precioTotal) }}
                         </button>
                       }
                     </div>
