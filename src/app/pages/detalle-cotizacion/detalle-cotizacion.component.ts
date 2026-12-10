@@ -50,6 +50,8 @@ export class DetalleCotizacionComponent implements OnInit {
   cargando = true;
   error = '';
   cambiandoEstado = false;
+  /** Qué respuesta se está guardando: el botón pulsado muestra el progreso (QA 41). */
+  pedido: EstadoCotizacion | 'BORRADOR_ACEPTADA' | null = null;
   descargandoPdf = false;
 
   ngOnInit(): void {
@@ -102,6 +104,7 @@ export class DetalleCotizacionComponent implements OnInit {
 
   async cambiarEstado(nuevoEstado: EstadoCotizacion, yaConfirmado = false): Promise<void> {
     if (!this.cotizacion || this.cambiandoEstado) return;
+    this.pedido = nuevoEstado;
     const origen = typeof document !== 'undefined' ? document.activeElement : null;
     if (!yaConfirmado && (nuevoEstado === 'ACEPTADA' || nuevoEstado === 'RECHAZADA')) {
       const { ok, actual } = await confirmarRespuestaVigente(this.confirm, this.cotizacion, nuevoEstado,
@@ -157,6 +160,7 @@ export class DetalleCotizacionComponent implements OnInit {
   async aceptarDesdeBorrador(yaConfirmado = false): Promise<void> {
     const c = this.cotizacion;
     if (!c || c.estado !== 'BORRADOR' || this.cambiandoEstado) return;
+    this.pedido = 'BORRADOR_ACEPTADA';
     const origen = typeof document !== 'undefined' ? document.activeElement : null;
     if (!yaConfirmado) {
       const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, 'ACEPTADA', this.cotizacionService.buscarPorId(c.id),

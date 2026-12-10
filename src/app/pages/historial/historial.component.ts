@@ -125,6 +125,17 @@ export class HistorialComponent implements OnInit, OnDestroy {
    * Por cotización: con una sola a la vez, la acción sobre otra se perdía sin aviso (QA 25).
    */
   ocupados = new Map<number, string>();
+  /** Qué respuesta se está guardando en cada una: el botón pulsado muestra el progreso (QA 41). */
+  private pedidos = new Map<number, { que: string; numero: string }>();
+  guardando(id: number, que: string): boolean {
+    return this.ocupados.get(id) === 'Guardando…' && this.pedidos.get(id)?.que === que;
+  }
+  get anuncioGuardando(): string {
+    for (const [id, v] of this.ocupados) {
+      if (v === 'Guardando…') return `Guardando el cambio de ${this.pedidos.get(id)?.numero ?? 'la cotización'}…`;
+    }
+    return '';
+  }
 
   // ── Derivados (se recalculan al cambiar datos o filtros) ──
   pendientes: CotizacionSummaryResponse[] = [];
@@ -799,6 +810,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
   /** Aceptó / Rechazó piden confirmación (son definitivos); marcar enviada no. */
   async cambiarEstado(c: CotizacionSummaryResponse | CotizacionResponse, estado: EstadoCotizacion, fila?: SwipeRowDirective, yaConfirmado = false): Promise<void> {
     if (this.ocupados.has(c.id)) return;
+    this.pedidos.set(c.id, { que: estado, numero: c.numeroCotizacion });
     const origen = this.browser ? document.activeElement : null;
     if (!yaConfirmado && (estado === 'ACEPTADA' || estado === 'RECHAZADA')) {
       const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, estado, this.cotizacionService.buscarPorId(c.id),
@@ -853,6 +865,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
   /** Borrador que el cliente aceptó sin haberse marcado como enviado: se registra en un paso. */
   async aceptarDesdeBorrador(c: CotizacionResponse): Promise<void> {
     if (this.ocupados.has(c.id) || c.estado !== 'BORRADOR') return;
+    this.pedidos.set(c.id, { que: 'BORRADOR_ACEPTADA', numero: c.numeroCotizacion });
     const origen = this.browser ? document.activeElement : null;
     const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, 'ACEPTADA', this.cotizacionService.buscarPorId(c.id),
       () => this.ocupados.set(c.id, 'Guardando…'));

@@ -50,16 +50,20 @@
             <h2 class="ask-t" id="ask-t">¿Qué respondió el cliente?</h2>
             <div class="ask-btns">
               <button type="button" class="btn btn-success" [attr.aria-disabled]="cambiandoEstado || null" (click)="cambiarEstado('ACEPTADA')">
+                @if (cambiandoEstado && pedido === 'ACEPTADA') { <span class="spinner" aria-hidden="true"></span> Guardando… } @else {
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 Aceptó
+                }
               </button>
               <button type="button" class="btn btn-danger" [attr.aria-disabled]="cambiandoEstado || null" (click)="cambiarEstado('RECHAZADA')">
+                @if (cambiandoEstado && pedido === 'RECHAZADA') { <span class="spinner" aria-hidden="true"></span> Guardando… } @else {
                 <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true">
                   <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                 </svg>
                 Rechazó
+                }
               </button>
             </div>
             <p class="ask-note">Te pediremos confirmarlo: después ya no se puede cambiar.</p>
@@ -69,18 +73,20 @@
           <section class="ask" aria-labelledby="ask-t">
             <h2 class="ask-t" id="ask-t">¿Ya se la enviaste al cliente?</h2>
             <button type="button" class="btn btn-primary btn-block" [attr.aria-disabled]="cambiandoEstado || null" (click)="cambiarEstado('ENVIADA')">
-              @if (cambiandoEstado) {
-                <span class="spinner"></span> Actualizando...
+              @if (cambiandoEstado && pedido === 'ENVIADA') {
+                <span class="spinner" aria-hidden="true"></span> Actualizando...
               } @else {
                 Marcar como enviada
               }
             </button>
             <button type="button" class="btn btn-plain btn-block ask-alt" [attr.aria-disabled]="cambiandoEstado || null" (click)="aceptarDesdeBorrador()">
-              El cliente ya aceptó
+              @if (cambiandoEstado && pedido === 'BORRADOR_ACEPTADA') { <span class="spinner" aria-hidden="true"></span> Guardando… } @else { El cliente ya aceptó }
             </button>
           </section>
         }
 
+        <!-- El botón pulsado muestra «Guardando…», pero cambiar su nombre no siempre se lee: se anuncia aparte (QA 41). -->
+        <p class="sr-only" role="status">{{ cambiandoEstado ? 'Guardando el cambio de ' + c.numeroCotizacion + '…' : '' }}</p>
         @if (error) {
           <div class="error-banner" role="alert">
             {{ error }}

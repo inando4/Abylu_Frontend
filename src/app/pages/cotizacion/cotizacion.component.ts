@@ -84,6 +84,14 @@ const centimos = (n: number) => Math.round(Number((n * 100).toPrecision(15))) / 
 
 /** Topes de un producto de la cotización: más allá es casi seguro un error de tipeo. */
 const MAX_CANTIDAD = 10_000;
+
+/**
+ * Guardado de una cotización nueva que sigue en curso tras salir de la pantalla (misma pestaña).
+ * Si se vuelve a «Nueva cotización» antes de que termine, la pantalla nueva lo espera y termina
+ * como él, en vez de presentarla «a medias» con un aviso falso y dejar guardarla dos veces (QA 41).
+ */
+interface EnvioNueva { clave: string; pdf: boolean; adoptante: CotizacionComponent | null }
+let envioNueva: EnvioNueva | null = null;
 const MAX_PRECIO_UNITARIO = 100_000;
 
 /**
@@ -231,7 +239,12 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
    */
   get totalProvisional(): boolean {
     return this.descuentoSinAplicar || this.movilidadSinAplicar
-      || this.items.controls.some(it => importeDeFila(it) === null);
+      || this.items.controls.some(it => importeDeFila(it) === null)
+      // Cotización recuperada con los precios aún cargando: lo que se ve es una estimación (QA 41).
+      || (this.esperandoPrecios && this.items.controls.some(it => {
+        const v = it.getRawValue();
+        return v.productoId != null && !v.esPersonalizado && !v.precioManual && !v.esIlimitado;
+      }));
   }
 
   /**
@@ -356,7 +369,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
     // Lo que quedó a medias (p. ej. se cortó la conversación) se recupera al volver.
     const sinId = !this.route.snapshot.paramMap.get('id');
-    if (sinId && !fecha && !telefono) this.restaurarBorradorLocal();
+    if (sinId && !fecha && !telefono) { this.restaurarBorradorLocal(); this.adoptarEnvio(); }
     // Un atajo («Otra para este cliente», «Cotizar para este día») con algo a medias: se
     // pregunta antes de pisarlo (el autoguardado lo reemplazaba sin aviso).
     else if (sinId && this.leerBorradorLocal()) {
@@ -835,7 +848,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
    * (productos y escalas) se cobran los de hoy y se dice qué cambió, en vez de cambiar importes
    * en silencio o seguir mostrando un precio viejo hasta guardar (QA 17).
    */
-  private repasoRecuperado: { filas: Map<AbstractControl, number | null>; total: number } | null = null;
+  private repasoRecuperado: { filas: Map<AbstractControl, number | null>; total: number; cantidades?: Map<AbstractControl, unknown> } | null = null;
   avisoPreciosRecuperados = '';
 
   private repasarPreciosRecuperados(): void {
@@ -845,6 +858,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.repasoRecuperado = null;
     const cambiados: string[] = [];
     const sinPrecio: string[] = [];
+    let cantidadTocada = false;
     this.items.controls.forEach((g, i) => {
       if (!r.filas.has(g)) return;
       const v = g.getRawValue();
@@ -867,6 +881,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       } else {
         this.onCantidadCambiada(i);
       }
+      // Su cantidad se cambió antes de que llegaran los precios: el importe cambió por eso, no por
+      // el catálogo (decía «cambió en tu catálogo» de uno que nadie tocó, QA 41).
+      if (r.cantidades && r.cantidades.get(g) !== String(v.cantidad ?? '')) { cantidadTocada = true; return; }
       const antes = r.filas.get(g);
       if (antes != null && Math.abs(antes - (importeDeFila(g) ?? 0)) > 0.004) cambiados.push(`«${v.nombreProducto}»`);
     });
@@ -876,7 +893,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (cambiados.length === 0) { if (faltan) this.avisoPreciosRecuperados = faltan; return; }
     const quien = cambiados.length === 1 ? `El precio de ${cambiados[0]}` : `Los precios de ${cambiados.slice(0, -1).join(', ')} y ${cambiados[cambiados.length - 1]}`;
     this.avisoPreciosRecuperados = `${quien} ${cambiados.length === 1 ? 'cambió' : 'cambiaron'} en tu catálogo desde que la dejaste`
-      + (Math.abs(r.total - this.total) > 0.004 ? `: el total pasó de S/ ${soles2(r.total)} a S/ ${soles2(this.total)}.` : '.')
+      + (!cantidadTocada && Math.abs(r.total - this.total) > 0.004 ? `: el total pasó de S/ ${soles2(r.total)} a S/ ${soles2(this.total)}.` : '.')
       + (faltan ? ' ' + faltan : '');
   }
 
@@ -1455,11 +1472,15 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.comprobandoPrecios = true;
     // Con red lenta esto tarda: sin aviso, el botón parecía no responder.
     this.anunciar('Comprobando los precios del catálogo…');
+    // Sin los precios todavía, lo que se ve es provisional y la carga inicial puede recalcularlo
+    // antes de esta respuesta: se compara con lo que se veía al pulsar, no con eso (se guardaba
+    // otro total que el que se veía, sin dejar revisarlo, QA 41).
+    const alPulsar = this.esperandoPrecios ? { total: this.total, filas: new Map(this.items.controls.map(g => [g, importeDeFila(g)])) } : null;
     forkJoin([this.productoService.listarActivos(), this.productoService.listarEscalas()]).subscribe({
       next: ([productos, escalas]) => {
         this.comprobandoPrecios = false;
         this.comprobandoPara = null;
-        const totalAntes = this.total;
+        const totalAntes = alPulsar?.total ?? this.total;
         const cambiados: string[] = [];
         this.productos = productos;
         this.escalas = escalas;
@@ -1470,7 +1491,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
           // unidad redondeado (725 → 724.50) y se culpaba a un cambio de precio. Su importe se
           // conserva y el validador pide pasarlo a medida o quitarlo (QA 27).
           if (!productos.some(p => p.id === +v.productoId)) return;
-          const antes = importeDeFila(g);
+          const antes = alPulsar?.filas.has(g) ? alPulsar.filas.get(g) : importeDeFila(g);
           if (v.esIlimitado) {
             const p = productos.find(x => x.id === v.productoId);
             if (p && Math.abs(p.precioUnitario - (+v.subtotalItem || 0)) > 0.004) {
@@ -1487,8 +1508,11 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         if (cambiados.length > 0) {
           const quien = cambiados.length === 1 ? `El precio de ${cambiados[0]}` : `Los precios de ${cambiados.slice(0, -1).join(', ')} y ${cambiados[cambiados.length - 1]}`;
           const soles = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-          this.error = `${quien} ${cambiados.length === 1 ? 'cambió' : 'cambiaron'} en el catálogo mientras armabas la cotización`
-            + `${Math.abs(totalAntes - this.total) > 0.004 ? `: el total pasó de S/ ${soles(totalAntes)} a S/ ${soles(this.total)}` : ''}. Revísalo y vuelve a guardar.`;
+          const totalNuevo = Math.abs(totalAntes - this.total) > 0.004 ? `: el total pasó de S/ ${soles(totalAntes)} a S/ ${soles(this.total)}` : '';
+          // Lo que cambió fue la estimación, no el catálogo: no se culpa a un cambio de precios.
+          this.error = alPulsar
+            ? `Ya cargaron los precios del catálogo y se recalculó ${cambiados.length === 1 ? cambiados[0] : `${cambiados.slice(0, -1).join(', ')} y ${cambiados[cambiados.length - 1]}`}${totalNuevo}. Revísalo y vuelve a guardar.`
+            : `${quien} ${cambiados.length === 1 ? 'cambió' : 'cambiaron'} en el catálogo mientras armabas la cotización${totalNuevo}. Revísalo y vuelve a guardar.`;
           return;
         }
         if (!this.validarFormulario()) return;
@@ -1705,9 +1729,11 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     // La copia del dispositivo, al día antes de marcarla como «enviándose» (el autoguardado espera
     // 400 ms y, guardando, ya no escribe): si la pestaña se cierra o la sesión caduca, vuelve
     // lo último que se escribió (QA 38).
+    if (this.saltarGuardado(() => this.ejecutarGuardarBorrador())) return;
     this.guardarBorradorLocal();
     this.guardandoBorrador = true;
     this.marcarEnvioLocal();
+    const envio = this.empezarEnvio(false);
     this.anunciar('Guardando…');
 
     const formValue = this.cotizacionForm.value as CotizacionFormValue;
@@ -1719,7 +1745,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
     peticion$.pipe(defaultIfEmpty(null)).subscribe({
       next: (cotizacion) => {
-        if (!cotizacion) { this.envioCortado(); return; }
+        if (!cotizacion) { this.envioCortado(); this.soltarEnvio(envio)?.envioCortado(); return; }
         this.guardandoBorrador = false;
         this.guardado = true;
         this.avisarGuardadaAOtras(cotizacion);
@@ -1732,13 +1758,14 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
           : sinCambios ? `${cotizacion.numeroCotizacion} · no había cambios que guardar`
           : reenviar ? `${cotizacion.numeroCotizacion} · cambios guardados. Tu cliente tiene la versión anterior: reenvíale el PDF.`
           : `${cotizacion.numeroCotizacion} · cambios guardados`;
-        this.irAlDetalle(cotizacion.id, texto, reenviar ? 'info' : 'ok', reenviar ? 7000 : 2600);
+        this.terminarEnvio(envio, cotizacion.id, texto, reenviar ? 'info' : 'ok', reenviar ? 7000 : 2600);
       },
       error: (err) => {
         this.guardandoBorrador = false;
         this.guardarBorradorLocal();
+        const quien = this.soltarEnvio(envio)?.envioCortado() ?? this;
         if (err?.status === 401) return;
-        this.explicarFallo(err, 'No se pudo guardar. Inténtalo de nuevo; lo que escribiste sigue aquí.', '[data-testid="guardar-borrador"]');
+        quien.explicarFallo(err, 'No se pudo guardar. Inténtalo de nuevo; lo que escribiste sigue aquí.', '[data-testid="guardar-borrador"]');
       }
     });
   }
@@ -1750,9 +1777,11 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
    * existe y se abre su detalle en lugar de invitar a crearla otra vez.
    */
   private guardarYDescargarPdf(): void {
+    if (this.saltarGuardado(() => this.guardarYDescargarPdf())) return;
     this.guardarBorradorLocal();
     this.cargando = true;
     this.marcarEnvioLocal();
+    const envio = this.empezarEnvio(true);
     this.error = '';
 
     const formValue = this.cotizacionForm.value as CotizacionFormValue;
@@ -1766,7 +1795,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
     peticion$.pipe(defaultIfEmpty(null)).subscribe({
       next: (cotizacion) => {
-        if (!cotizacion) { this.envioCortado(); return; }
+        if (!cotizacion) { this.envioCortado(); this.soltarEnvio(envio)?.envioCortado(); return; }
         this.guardado = true;
         this.avisarGuardadaAOtras(cotizacion);
         this.olvidarBorradorLocal();
@@ -1784,7 +1813,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
             const terminar = (texto: string, tipo: 'ok' | 'error' = 'ok') => {
               this.cargando = false;
               this.toast.cerrar(aviso);
-              this.irAlDetalle(cotizacion.id, texto, tipo, tipo === 'ok' ? 2600 : 7000);
+              this.terminarEnvio(envio, cotizacion.id, texto, tipo, tipo === 'ok' ? 2600 : 7000);
             };
             // Un borrador que se edita y se descarga pasa a «enviada», igual que una nueva: antes
             // seguía en borrador sin ofrecer marcarla y no salía en «Pendientes» (QA 35).
@@ -1798,15 +1827,16 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
             this.cargando = false;
             this.toast.cerrar(aviso);
             const como = cotizacion.estado === 'BORRADOR' ? ' como borrador' : '';
-            this.irAlDetalle(cotizacion.id, `${cotizacion.numeroCotizacion} se guardó${como}, pero el PDF falló: vuelve a intentarlo con «Descargar PDF».`, 'error', 7000);
+            this.terminarEnvio(envio, cotizacion.id, `${cotizacion.numeroCotizacion} se guardó${como}, pero el PDF falló: vuelve a intentarlo con «Descargar PDF».`, 'error', 7000);
           }
         });
       },
       error: (err) => {
         this.cargando = false;
         this.guardarBorradorLocal();
+        const quien = this.soltarEnvio(envio)?.envioCortado() ?? this;
         if (err?.status === 401) return;
-        this.explicarFallo(err, this.modoEdicion
+        quien.explicarFallo(err, this.modoEdicion
           ? 'No se pudieron guardar los cambios. Inténtalo de nuevo.'
           : 'No se pudo guardar la cotización. Inténtalo de nuevo; lo que escribiste sigue aquí.', '[data-testid="generar-pdf"]');
       }
@@ -2716,7 +2746,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       Object.entries(this.cotizacionForm.controls).forEach(([n, c]) => { if (n !== 'items') marcar(c); });
       if (this.cotizacionForm.hasError('descuentoMayor')) marcar(this.cotizacionForm.get('descuento'), true);
       this.items.controls.forEach(g => Object.values((g as FormGroup).controls).forEach(c => marcar(c)));
-      this.repasoRecuperado = { filas: new Map(this.items.controls.map(g => [g, importeDeFila(g)])), total: this.total };
+      this.repasoRecuperado = { filas: new Map(this.items.controls.map(g => [g, importeDeFila(g)])), total: this.total,
+        cantidades: new Map(this.items.controls.map(g => [g, String(g.getRawValue().cantidad ?? '')])) };
       // Se dejó otro día y la fecha ya pasó: se marca al recuperarla, no recién al guardar (QA 25).
       const fecha = this.cotizacionForm.get('fechaEvento')!;
       if (fecha.hasError('pasada') || fecha.hasError('invalida')) { fecha.markAsDirty(); fecha.markAsTouched(); }
@@ -2828,10 +2859,74 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
    * (el interceptor corta la respuesta). Lo escrito queda en el dispositivo tal cual y sin la nota
    * de «quizá ya se guardó», que al volver avisaba de algo falso (QA 38).
    */
-  private envioCortado(): void {
+  private envioCortado(): this {
     this.guardandoBorrador = false;
     this.cargando = false;
     this.guardarBorradorLocal();
+    return this;
+  }
+
+  /** Una nueva empieza a guardarse: queda anotada por si se sale y se vuelve antes de que termine. */
+  private empezarEnvio(pdf: boolean): EnvioNueva | null {
+    if (this.modoEdicion) return null;
+    return envioNueva = { clave: this.claveLocal, pdf, adoptante: null };
+  }
+
+  /** Terminó: deja de estar en curso. Si otra pantalla lo esperaba, la devuelve (ella sigue). */
+  private soltarEnvio(envio: EnvioNueva | null): CotizacionComponent | null {
+    if (!envio) return null;
+    if (envioNueva === envio) envioNueva = null;
+    const a = envio.adoptante;
+    envio.adoptante = null;
+    return a && a !== this ? a : null;
+  }
+
+  private terminarEnvio(envio: EnvioNueva | null, id: number, texto: string, tipo: 'ok' | 'error' | 'info', ms: number): void {
+    const a = this.soltarEnvio(envio);
+    if (!a) { this.irAlDetalle(id, texto, tipo, ms); return; }
+    a.cargando = false;
+    a.guardandoBorrador = false;
+    a.guardado = true;
+    a.olvidarBorradorLocal();
+    a.irAlDetalle(id, texto, tipo, ms);
+  }
+
+  /**
+   * Se volvió a «Nueva cotización» mientras la que se dejó se sigue guardando: se muestra guardándose
+   * (sin el aviso de «la pestaña se cerró») y al terminar sigue como si no se hubiera salido (QA 41).
+   */
+  private adoptarEnvio(): void {
+    const envio = envioNueva;
+    if (!envio || !this.browser || this.modoEdicion || envio.clave !== this.claveLocal || !this.borradorRecuperado) return;
+    envio.adoptante = this;
+    this.envioInterrumpido = false;
+    this.borradorRecuperado = false;
+    if (envio.pdf) this.cargando = true; else this.guardandoBorrador = true;
+    this.anunciar('Guardando…');
+  }
+
+  /** Se eligió «Salir sin guardar» (en edición): lo que se estaba comprobando ya no se guarda. */
+  private eligioSalir = false;
+  /** El diálogo de «¿Salir sin guardar?» sigue abierto. */
+  private salidaEnDuda: Promise<boolean> | null = null;
+
+  private vigilarSalida(p: Promise<boolean>): Promise<boolean> {
+    this.salidaEnDuda = p;
+    p.then(salir => { if (this.salidaEnDuda === p) this.salidaEnDuda = null; if (salir) this.eligioSalir = true; });
+    return p;
+  }
+
+  /**
+   * La comprobación previa terminó con el diálogo de salir abierto, o después de elegir salir:
+   * se espera la respuesta (guardar con el diálogo encima llevaba al detalle con él abierto) y,
+   * si se sale, no se guarda (QA 41: decía «Salir sin guardar» y guardaba igual).
+   */
+  private saltarGuardado(seguir: () => void): boolean {
+    if (this.eligioSalir && (this.destruido || this.saliendoSinGuardar)) { this.comprobandoPara = null; return true; }
+    const duda = this.salidaEnDuda;
+    if (!duda) return false;
+    duda.then(salir => { if (salir) this.comprobandoPara = null; else seguir(); });
+    return true;
   }
 
   private marcarEnvioLocal(): void {
@@ -2845,7 +2940,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   private olvidarBorradorLocal(): void {
     this.borradorRecuperado = false;
-    if (!this.browser) return;
+    // La copia del dispositivo es la de la cotización nueva a medias: guardar una edición no la
+    // toca (borraba en silencio la nueva que se estaba armando, QA 41).
+    if (!this.browser || this.modoEdicion) return;
     try { localStorage.removeItem(this.claveLocal); } catch { /* sin almacenamiento */ }
   }
 
@@ -2895,13 +2992,16 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   puedeSalir(): boolean | Promise<boolean> {
     if (!this.hayCambiosSinGuardar || this.saliendoSinGuardar) return true;
+    // Ya se está guardando: no hay nada que perder. Se sale sin preguntar y el guardado avisa al
+    // terminar, con «Ver» (preguntaba «¿Salir sin guardar?» con el spinner girando, QA 41).
+    if (this.cargando || this.guardandoBorrador) return true;
     // La sesión caducó (un 401 cerró la sesión y lleva al login): no se pregunta nada; los
     // cambios quedan en el dispositivo y se recuperan al volver a entrar.
     if (this.browser && !this.auth.usuario()) { this.guardarEdicionLocal(); return true; }
     if (this.browser && this.router.getCurrentNavigation()?.trigger === 'popstate') return this.preguntarTrasAtras();
     // La salida la pidió un enlace: el diálogo no deja entrada en el historial. Si se confirma y
     // la pantalla nueva hay que cargarla de nuevo (tras un corte de red), no se vuelve a preguntar.
-    return this.confirm.pedir({ ...this.opcionesSalida, historial: false }).then(salir => {
+    return this.vigilarSalida(this.confirm.pedir({ ...this.opcionesSalida, historial: false })).then(salir => {
       if (salir) {
         this.saliendoSinGuardar = true;
         setTimeout(() => this.saliendoSinGuardar = false, 3000);
@@ -2961,7 +3061,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     return new Promise(resolver => {
       addEventListener('popstate', () => setTimeout(() => {
         resolver(false); // la navegación de Atrás ya quedó descartada; por si acaso, no sale
-        this.confirm.pedir({ ...this.opcionesSalida, historial: true }).then(salir => {
+        this.vigilarSalida(this.confirm.pedir({ ...this.opcionesSalida, historial: true })).then(salir => {
           if (!salir) return;
           this.saliendoSinGuardar = true;
           setTimeout(() => this.saliendoSinGuardar = false, 3000);

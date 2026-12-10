@@ -345,6 +345,7 @@
   </section>
 
   <p class="sr-only" aria-live="polite">{{ anuncioFiltro || anuncioBusqueda }}</p>
+  <p class="sr-only" role="status">{{ anuncioGuardando }}</p>
 
   <!-- ══════════════ Vista previa (desktop) ══════════════ -->
   <section class="ag-preview" aria-label="Vista previa de la cotización">
@@ -394,16 +395,20 @@
               <span>¿Qué respondió el cliente?</span>
               <div class="pv-ask-btns">
                 <button type="button" class="btn btn-success btn-sm" [attr.aria-disabled]="ocupados.has(p.id) || null" (click)="cambiarEstado(p, 'ACEPTADA')">
+                  @if (guardando(p.id, 'ACEPTADA')) { <span class="spinner" aria-hidden="true"></span> Guardando… } @else {
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
                   Aceptó
+                  }
                 </button>
                 <button type="button" class="btn btn-danger btn-sm" [attr.aria-disabled]="ocupados.has(p.id) || null" (click)="cambiarEstado(p, 'RECHAZADA')">
+                  @if (guardando(p.id, 'RECHAZADA')) { <span class="spinner" aria-hidden="true"></span> Guardando… } @else {
                   <svg width="11" height="11" viewBox="0 0 14 14" aria-hidden="true">
                     <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
                   </svg>
                   Rechazó
+                  }
                 </button>
               </div>
             </div>
@@ -413,10 +418,10 @@
               <span>¿Ya se la enviaste al cliente?</span>
               <div class="pv-ask-btns">
                 <button type="button" class="btn btn-primary btn-sm" [attr.aria-disabled]="ocupados.has(p.id) || null" (click)="cambiarEstado(p, 'ENVIADA')">
-                  Marcar como enviada
+                  @if (guardando(p.id, 'ENVIADA')) { <span class="spinner" aria-hidden="true"></span> Guardando… } @else { Marcar como enviada }
                 </button>
                 <button type="button" class="btn btn-plain btn-sm" [attr.aria-disabled]="ocupados.has(p.id) || null" (click)="aceptarDesdeBorrador(p)">
-                  El cliente ya aceptó
+                  @if (guardando(p.id, 'BORRADOR_ACEPTADA')) { <span class="spinner" aria-hidden="true"></span> Guardando… } @else { El cliente ya aceptó }
                 </button>
               </div>
             </div>
