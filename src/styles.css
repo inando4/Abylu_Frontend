@@ -492,11 +492,11 @@ textarea.field-input { resize: none; min-height: 48px; field-sizing: content; }
 /* Varias líneas: con el anillo de foco a 2 px el texto quedaba pegado a sus lados (QA 36). Se
    le da aire solo a los lados, sin mover el texto (el margen negativo lo compensa) ni acercar el
    anillo a la etiqueta de arriba. */
+textarea.field-input { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; }
 .sin-corte { white-space: nowrap; }
 /* Si el total no cabe (p. ej. con el espaciado de texto WCAG 1.4.12), cede «Generar PDF»: parte
    su texto en dos líneas en vez de taparle los céntimos al total (QA 40). */
 .compose-bar .bar-inner > .bar-cta { flex-shrink: 1; min-width: 0; white-space: normal; text-wrap: balance; }
-textarea.field-input { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; }
 select.field-input { padding-right: 2rem; background-position: right 0 center; cursor: pointer; }
 .field-input::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: pointer; }
 .field-input[type="number"] { -moz-appearance: textfield; }
@@ -1090,7 +1090,7 @@ html.sheet-open .tabbar, html.sheet-open .edge-fade { opacity: 0; visibility: hi
 .nav-btn:active { transform: scale(0.94); transition-duration: 0ms, 90ms; }
 /* Pantalla muy estrecha o letra grande (el rem sigue a la letra del navegador): el botón se
    queda en su icono y el título de la pantalla no se corta («Nueva coti…»). */
-@media (max-width: 21.25rem) {
+@media (max-width: 22.25rem) {
   .nav-btn-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .nav-btn--round {
@@ -1494,7 +1494,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
 
 /* Pantallas angostas con acción a la derecha (p. ej. «Vista previa»): atrás queda solo con la
    flecha para que el título no choque (el nombre accesible sigue diciendo adónde vuelve). */
-@media (max-width: 25em) {
+@media (max-width: 26em) {
   app-header .navbar:has(.nav-trail > *) .nav-back span { display: none; }
 }
 

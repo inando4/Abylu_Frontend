@@ -38,9 +38,9 @@
         }
       </div>
       <p class="catalog-meta">
-        <span>{{ activosFiltrados.length }} producto{{ activosFiltrados.length !== 1 ? 's' : '' }}</span>
-        <span aria-hidden="true"> · </span><span class="sr-only">, </span>
-        <span>{{ grupos.length }} {{ grupos.length === 1 ? 'categoría' : 'categorías' }}</span>
+        <!-- El separador lo pone el CSS (se ve «·», se lee «,»): con un trozo oculto aparte el lector
+             leía «6 productos , 3 categorías» (QA 42). -->
+        <span>{{ activosFiltrados.length }} producto{{ activosFiltrados.length !== 1 ? 's' : '' }}</span><span>{{ grupos.length }} {{ grupos.length === 1 ? 'categoría' : 'categorías' }}</span>
       </p>
     </div>
   }

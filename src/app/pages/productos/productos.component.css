@@ -4,6 +4,7 @@
 .nav-new-extra { display: none; }
 .prod-search { margin-top: 16px; }
 .catalog-meta { margin: 12px 16px 0; font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.catalog-meta > span + span::before { content: " · " / ", "; white-space: pre; }
 
 /* ── Filas ── */
 /* Fila estilo Ajustes: tocar edita; deslizar (o ⋯) revela «Desactivar». */
@@ -227,3 +228,7 @@
 
 .nota-apartadas { display: block; margin-top: 4px; color: var(--coral-ink); font-weight: 600; }
 .escala-aviso { color: var(--coral-ink); font-weight: 600; }
+
+/* Con foco, el anillo de 2 px iba pegado al texto de «Nombre» (QA 42): aire a los lados, sin mover
+   el texto (el margen negativo lo compensa). Igual que las notas de la cotización (QA 36). */
+.cell.field > input.field-input { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; }

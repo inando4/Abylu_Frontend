@@ -320,7 +320,9 @@
 /* Con letra grande el importe y el estado bajan de línea (a la derecha) en vez de dejar el tipo
    de evento en «Cum…». La base en rem hace que solo pase cuando la letra no cabe. */
 .ag-l1, .ag-l2 { flex-wrap: wrap; row-gap: 2px; }
-.ag-tipo { flex: 1 1 6rem; }
+/* El tipo ocupa lo que mide (no 6rem): con el espaciado de texto WCAG 1.4.12 «Cumpleaños» pasaba de
+   6rem y quedaba en «Cumplea…» en vez de bajar el importe (QA 42). */
+.ag-tipo { flex: 1 0 auto; max-width: 100%; }
 .ag-meta { flex: 1 1 7rem; }
 .ag-total, .ag-l2 .st { margin-left: auto; }
 /* Pantalla estrechísima para el tamaño de letra (320 px al 200 %): el icono cede su sitio al texto. */

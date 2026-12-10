@@ -31,7 +31,8 @@
      cede el título del centro (se corta con «…»), no se pisan. */
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
-  gap: 12px;
+  /* 8 px: con 12 px «Nueva cotización» se cortaba a 360 y 414 px por un píxel (QA 42). */
+  gap: 8px;
   height: var(--nav-h);
   padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
 }

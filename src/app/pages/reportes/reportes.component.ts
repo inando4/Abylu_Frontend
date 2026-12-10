@@ -41,6 +41,12 @@ const BARRA = 15;
 const ALTO_UTIL = 92;
 const BASE_Y = 92;
 
+/**
+ * Redondeo de porcentajes simétrico: −72,5 % es «−73 %», como +72,5 % es «+73 %» (Math.round
+ * redondea hacia +∞ y daba «−72 %», QA 42). toPrecision quita el ruido de coma flotante.
+ */
+const redondearPct = (x: number): number => Math.sign(x) * Math.round(Number(Math.abs(x).toPrecision(12)));
+
 @Component({
   selector: 'app-reportes',
   imports: [CommonModule, HeaderComponent],
@@ -313,7 +319,7 @@ export class ReportesComponent implements OnInit {
   /** '+23%' / '−12%' / '—' si no hay base con la que comparar. */
   formatearDelta(delta: number | null): string {
     if (delta === null || delta === undefined) return '—';
-    const pct = Math.round(delta * 100);
+    const pct = redondearPct(delta * 100);
     if (pct === 0) return '0%';
     return pct > 0 ? `+${pct}%` : `−${Math.abs(pct)}%`;
   }
@@ -478,7 +484,7 @@ export class ReportesComponent implements OnInit {
     const actual = this.resumen?.conversion.tasaAceptacion;
     const antes = this.comparado?.tasaAceptacion;
     if (actual == null || antes == null) return null;
-    return Math.round((actual - antes) * 100);
+    return redondearPct((actual - antes) * 100);
   }
 
   formatearPts(pts: number | null): string {

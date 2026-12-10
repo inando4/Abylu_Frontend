@@ -133,8 +133,10 @@
     }
     @if (otraPestana) {
       <div class="warn-banner" role="status" data-testid="aviso-otra-pestana">
-        @if (otraPestana.tipo === 'guardada') {
-          <span>En otra pestaña ya se guardó esta cotización como {{ otraPestana.numero }}. Si también la guardas aquí, quedarán dos.</span>
+        @if (otraPestana.tipo === 'guardando') {
+          <span>Esta cotización se está guardando en otra pestaña. Espera a que termine: aquí verás el resultado.</span>
+        } @else if (otraPestana.tipo === 'guardada') {
+          <span>{{ otraPestana.conexion ? 'Antes de cortarse la conexión ya se había guardado' : 'En otra pestaña ya se guardó' }} esta cotización como {{ otraPestana.numero }}. Si también la guardas aquí, quedarán dos.</span>
           <div class="banner-acciones">
             <button type="button" class="btn btn-tinted btn-sm" (click)="verGuardadaEnOtra()">Ver {{ otraPestana.numero }}</button>
             <button type="button" class="btn btn-gray btn-sm" (click)="seguirConEsta()">Guardar aquí otra</button>
@@ -170,7 +172,7 @@
             <div class="field-row">
               <span class="field-prefix">+51</span>
               <input id="cot-telefono" aria-required="true" class="field-input" type="tel" inputmode="tel"
-                     autocomplete="tel-national" enterkeyhint="next"
+                     autocomplete="off" enterkeyhint="next"
                      data-testid="cliente-telefono"
                      formControlName="clienteTelefono"
                      (keydown.enter)="siguienteCampo($event)"
@@ -385,9 +387,11 @@
                   Ilimitado · precio fijo
                 </div>
                 @if (precioAnteriorDe(item); as antes) {
-                  <p class="it-aviso" data-testid="aviso-precio-catalogo">
+                  <p class="it-aviso" data-testid="aviso-precio-catalogo" [id]="'aviso-precio-' + i">
                     Su precio en el catálogo cambió (antes S/&nbsp;{{ antes | number:'1.2-2' }}): al guardar se usa el actual.
                   </p>
+                  <button type="button" class="btn btn-tinted btn-sm it-fix" data-testid="mantener-precio" [attr.aria-describedby]="'aviso-precio-' + i"
+                          (click)="mantenerPrecioAnterior(i)">Mantener S/&nbsp;{{ antes | number:'1.2-2' }}</button>
                 }
               } @else {
                 <div class="it-ctrl">
@@ -434,6 +438,11 @@
                   }
                 </div>
 
+                @if (precioDesconocido(item)) {
+                  <p class="it-origen is-aviso" data-testid="aviso-precio-desconocido">
+                    Sin los precios por cantidad no se sabe su importe para {{ item.get('cantidad')?.value }}: vuelve a cargarlos con «Reintentar» o pon su precio a mano.
+                  </p>
+                }
                 @if (origenPrecio(item); as origen) {
                   <p class="it-origen" [class.is-manual]="origen.manual" [class.is-aviso]="origen.aviso">
                     {{ origen.texto }}
