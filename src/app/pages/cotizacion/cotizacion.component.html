@@ -786,7 +786,6 @@
                           [attr.data-pid]="p.id"
                           [attr.aria-disabled]="idsEnCarrito.includes(p.id) || lleno ? 'true' : null"
                           (click)="seleccionarProducto(p)">
-                    <span class="pr-avatar" aria-hidden="true">{{ emojiPara(p) }}</span>
                     <span class="pr-text">
                       <span class="pr-name">{{ p.nombre }}</span>
                       @if (!idsEnCarrito.includes(p.id)) {
