@@ -1014,24 +1014,12 @@ html.sheet-open .tabbar, html.sheet-open .edge-fade { opacity: 0; visibility: hi
 }
 
 /* ═══════════ Picker de productos (sheet de Cotización) ═══════════ */
-.pr-avatar {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border-radius: 13px;
-  background: var(--fill-quiet);
-  box-shadow: inset 0 0 0 0.5px rgba(64, 44, 52, 0.08);
-  font-size: 1.375rem;
-  line-height: 1;
-}
 .sheet--tall { height: calc(100dvh - var(--safe-t) - 40px); }
 .picker-search { margin-top: 14px; }
-.picker-row { min-height: 68px; --sep-inset: 72px; }
+/* Sin icono por producto: a la usuaria no le gustaba (solo nombre y precio, como antes). */
+.picker-row { min-height: 60px; --sep-inset: 16px; }
 .picker-row:disabled, .picker-row[aria-disabled="true"] { cursor: default; }
 .picker-row:disabled .pr-name, .picker-row[aria-disabled="true"] .pr-name { color: var(--ink-2); }
-.picker-row:disabled .pr-avatar, .picker-row[aria-disabled="true"] .pr-avatar { opacity: 0.5; filter: grayscale(0.6); }
 /* Al tope de líneas el «+» también se apaga: rosa parecía que aún se podía agregar (QA 31). */
 .picker-row[aria-disabled="true"] .pr-add { color: var(--ink-4); }
 .picker-row[aria-disabled="true"]:active .pr-add { transform: none; }

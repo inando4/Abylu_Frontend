@@ -461,12 +461,12 @@
   content: "";
   position: absolute;
   top: 0;
-  left: 72px;
+  left: 16px;
   right: 0;
   height: var(--hairline);
   background: var(--separator);
 }
-.pk-escalas { padding: 0 16px 12px 72px; margin-top: -6px; }
+.pk-escalas { padding: 0 16px 12px; margin-top: -6px; }
 
 /* ═══════════ Documento (vista previa) ═══════════ */
 .doc {
