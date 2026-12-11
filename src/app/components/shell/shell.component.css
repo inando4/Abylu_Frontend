@@ -1,0 +1,269 @@
+:host { display: contents; }
+
+/* ═══════════ Tab bar flotante (móvil) ═══════════ */
+.tabbar {
+  position: fixed;
+  z-index: 45;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tab-gap) + var(--safe-b));
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  width: min(calc(100% - 20px), 440px);
+  height: var(--tab-h);
+  margin: 0 auto;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--material-thick);
+  -webkit-backdrop-filter: saturate(190%) blur(26px);
+  backdrop-filter: saturate(190%) blur(26px);
+  box-shadow: var(--shadow-float), var(--glass-edge);
+  transition: transform var(--spring-dur) var(--spring), opacity 200ms ease, visibility 0s;
+}
+:host-context(html.chrome-min) .tabbar:not(.is-away) {
+  transform: translateY(calc(100% + var(--tab-gap) + var(--safe-b) + 16px));
+}
+/* Con teclado, la barra escondida al hacer scroll vuelve en cuanto recibe el foco. */
+:host-context(html.chrome-min) .tabbar:not(.is-away):focus-within { transform: none; transition-duration: 0s; }
+/* En el compositor la tab bar baja y su sitio lo toma la barra de acción. */
+.tabbar.is-away {
+  transform: translateY(calc(100% + var(--tab-gap) + var(--safe-b) + 16px));
+  opacity: 0;
+  visibility: hidden;
+  transition: transform var(--spring-dur) var(--spring), opacity 200ms ease, visibility 0s 400ms;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.006em;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: color 160ms ease, transform var(--spring-snappy-dur) var(--spring);
+}
+.tab:active { transform: scale(0.9); transition-duration: 160ms, 90ms; transition-timing-function: ease, ease-out; }
+.tab:focus-visible { outline-offset: -4px; }
+.tab.active { color: var(--accent-ink); }
+.tab-ico { width: 25px; height: 25px; }
+.tab.active .tab-ico { stroke-width: 2.05; }
+/* La sección actual no se distingue solo por el color (1,06:1 de luminancia con el gris): la
+   etiqueta va en negrita y el icono sobre una pastilla (QA 24). */
+.tab-lbl { font-weight: 500; }
+.tab.active .tab-lbl { font-weight: 700; }
+.tab.active .tab-ico { border-radius: 9px; background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); }
+/* Con la letra del navegador muy grande, la etiqueta crece hasta donde cabe en su pestaña
+   (18,5 % de su ancho: «Productos», la más larga, ocupa ~93 %): nunca se corta en «Age…». */
+.tab { container-type: inline-size; }
+.tab-lbl { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: min(1em, 18.5cqi); letter-spacing: 0; }
+/* Móvil estrecho o letra grande (≥ ~125 %): la barra va de borde a borde para que las
+   etiquetas ganen ancho y, con él, tamaño. */
+@media (max-width: 21em) {
+  .tabbar { width: calc(100% - 8px); padding: 0; }
+}
+
+/* Cotizar: el disco rosa sobresale de la cápsula, centrado bajo el pulgar. */
+.tab-cta { gap: 3px; color: var(--ink); }
+.cta-disc {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  margin-top: -20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 0 4px var(--bg),
+    0 8px 20px -6px rgba(168, 43, 89, 0.55);
+  transition: transform var(--spring-snappy-dur) var(--spring), background-color 160ms ease;
+}
+.tab-cta:active { transform: none; }
+.tab-cta:active .cta-disc { transform: scale(0.9); background: var(--accent-press); transition-duration: 90ms, 0ms; transition-timing-function: ease-out; }
+
+.tab-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #FCE0E8 0%, #FFE9DE 100%);
+  box-shadow: inset 0 0 0 0.5px rgba(168, 43, 89, 0.2);
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.tab-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--bg-elev);
+  border-radius: 50%;
+  background: var(--coral);
+}
+
+/* Borde de scroll: el contenido se desvanece antes de pasar bajo la tab bar. */
+.edge-fade {
+  position: fixed;
+  z-index: 39;
+  inset: auto 0 0;
+  height: calc(var(--tab-space) + 32px);
+  background: linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 80%, transparent) 45%, transparent 100%);
+  pointer-events: none;
+  transition: transform var(--spring-dur) var(--spring);
+}
+:host-context(html.chrome-min) .edge-fade:not(.is-compose) { transform: translateY(100%); }
+.edge-fade.is-compose { height: calc(112px + var(--safe-b)); }
+/* Pantalla baja: el desvanecido solo cubre la barra, no un tercio de la ventana. */
+@media (max-height: 32rem) {
+  .edge-fade.is-compose { height: calc(76px + var(--safe-b)); }
+}
+
+/* ═══════════ Hoja de cuenta ═══════════ */
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #FCE0E8 0%, #FFE9DE 100%);
+  box-shadow: inset 0 0 0 0.5px rgba(168, 43, 89, 0.16);
+  color: var(--accent-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.avatar-lg { width: 56px; height: 56px; font-size: 1.4375rem; }
+.account-cell { gap: 16px; padding-top: 16px; padding-bottom: 16px; }
+.account-name { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.018em; }
+.account-sub { font-size: 0.9375rem; color: var(--ink-2); }
+.account-actions { margin-top: 16px; }
+.logout-cell { justify-content: center; color: var(--danger-ink); font-weight: 600; }
+
+/* ═══════════ Barra lateral (desktop) ═══════════ */
+.sidebar { display: none; }
+
+@media (min-width: 64em) {
+  .tabbar, .edge-fade { display: none; }
+
+  .sidebar {
+    position: fixed;
+    z-index: 40;
+    inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
+    width: var(--sidebar-w);
+    padding: 22px 14px 16px;
+    background: var(--sidebar-bg);
+    border-right: var(--hairline) solid var(--separator);
+  }
+
+  .sb-brand {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    margin: 0 0 22px 10px;
+    padding: 4px 2px;
+    border-radius: 10px;
+  }
+  .sb-brand img { display: block; width: auto; height: 28px; }
+
+  .sb-new {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 0 0 18px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 1px 2px rgba(150, 40, 80, 0.12),
+      0 6px 16px -8px rgba(168, 43, 89, 0.38);
+    transition: transform var(--spring-snappy-dur) var(--spring), background-color 160ms ease;
+  }
+  .sb-new:hover { background: var(--accent-press); }
+  .sb-new:active { transform: scale(0.97); transition-duration: 90ms, 0ms; transition-timing-function: ease-out; }
+
+  .sb-nav { display: flex; flex-direction: column; gap: 2px; }
+  .sb-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 11px;
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    letter-spacing: -0.008em;
+    text-decoration: none;
+    transition: background-color 120ms ease;
+  }
+  .sb-link:hover { background: color-mix(in srgb, var(--fill) 70%, transparent); }
+  .sb-link.active { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+  .sb-ico { width: 21px; height: 21px; flex-shrink: 0; color: var(--accent-strong); }
+  .sb-link.active .sb-ico { color: var(--accent-ink); }
+
+  .sb-account {
+    display: flex;
+    flex-wrap: wrap; /* con letra grande «Salir» baja de línea en vez de cortar el nombre */
+    align-items: center;
+    gap: 4px 10px;
+    margin-top: auto;
+    padding: 10px 6px 4px 10px;
+    border-top: var(--hairline) solid var(--separator);
+  }
+  .sb-who { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+  .sb-name { overflow: hidden; font-size: 0.875rem; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+  .sb-mode { font-size: 0.75rem; color: var(--ink-2); }
+  .sb-mode.is-guest { color: var(--coral-ink); font-weight: 600; }
+  .sb-logout {
+    margin-left: auto;
+    min-height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--accent-ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sb-logout:hover { background: var(--accent-wash); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabbar, .edge-fade, .cta-disc, .tab { transition-property: opacity, visibility, color, background-color; }
+  .tab:active, .tab-cta:active .cta-disc, .sb-new:active { transform: none; }
+  /* Al entrar a Cotizar ya no se desliza hacia abajo: solo se desvanece (QA 23). */
+  .tabbar.is-away { transform: none; transition: opacity 200ms ease, visibility 0s 200ms; }
+}

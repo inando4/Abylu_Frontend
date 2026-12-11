@@ -1,72 +1,27 @@
-<header class="abylu-topbar">
-  <div class="topbar-inner">
-
-    <a routerLink="/cotizacion" class="brand" (click)="cerrarMenu()">
-      <img src="Abylu-Logo.webp" alt="Abylu" class="brand-logo"
-           fetchpriority="high" decoding="async" />
-    </a>
-
-    <nav class="nav-desktop">
-      <a routerLink="/cotizacion"
-         routerLinkActive="active"
-         class="nav-link">Nueva</a>
-      <a routerLink="/historial"
-         routerLinkActive="active"
-         class="nav-link">Historial</a>
-      <a routerLink="/productos"
-         routerLinkActive="active"
-         class="nav-link">Productos</a>
-      <a routerLink="/reportes"
-         routerLinkActive="active"
-         class="nav-link">Reportes</a>
-      @if (usuario(); as user) {
-        @if (esInvitado()) {
-          <span class="guest-chip" title="Estás explorando con datos de demostración">Modo invitado</span>
-        } @else {
-          <span class="user-chip" title="Sesión iniciada">{{ user }}</span>
-        }
-        <button type="button" class="nav-link logout-link" (click)="cerrarSesion()">Salir</button>
+<header #barra class="navbar" [class.solo-movil]="soloMovil">
+  <div class="navbar-inner">
+    <div class="nav-lead">
+      @if (volverA) {
+        <a class="nav-back" [routerLink]="volverA"
+           [attr.aria-label]="'Volver a ' + volverLabel.toLowerCase()">
+          <svg width="11" height="19" viewBox="0 0 13 22" fill="none" aria-hidden="true">
+            <path d="M11 2L2 11l9 9" stroke="currentColor" stroke-width="2.6"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="nav-btn-lbl">{{ volverLabel }}</span>
+        </a>
+      } @else {
+        <a routerLink="/historial" class="brand" aria-label="Abylu, ir a la agenda">
+          <img src="Abylu-Logo.webp" alt="Abylu" class="brand-logo"
+               width="851" height="381" fetchpriority="high" decoding="async" />
+        </a>
       }
-    </nav>
+    </div>
 
-    <button type="button"
-            class="menu-toggle"
-            [class.open]="menuAbierto"
-            (click)="toggleMenu()"
-            aria-label="Abrir menú">
-      <span></span>
-      <span></span>
-      <span></span>
-    </button>
+    <div class="nav-title" aria-hidden="true">{{ titulo }}</div>
+
+    <div class="nav-trail">
+      <ng-content select="[navTrail]" />
+    </div>
   </div>
-
-  @if (menuAbierto) {
-    <div class="menu-backdrop" (click)="cerrarMenu()"></div>
-    <nav class="nav-mobile">
-      <a routerLink="/cotizacion"
-         routerLinkActive="active"
-         class="nav-link"
-         (click)="cerrarMenu()">Nueva</a>
-      <a routerLink="/historial"
-         routerLinkActive="active"
-         class="nav-link"
-         (click)="cerrarMenu()">Historial</a>
-      <a routerLink="/productos"
-         routerLinkActive="active"
-         class="nav-link"
-         (click)="cerrarMenu()">Productos</a>
-      <a routerLink="/reportes"
-         routerLinkActive="active"
-         class="nav-link"
-         (click)="cerrarMenu()">Reportes</a>
-      @if (usuario(); as user) {
-        @if (esInvitado()) {
-          <span class="guest-chip guest-chip-mobile">Modo invitado</span>
-        } @else {
-          <span class="user-chip user-chip-mobile">{{ user }}</span>
-        }
-        <button type="button" class="nav-link logout-link" (click)="cerrarSesion()">Cerrar sesión</button>
-      }
-    </nav>
-  }
 </header>

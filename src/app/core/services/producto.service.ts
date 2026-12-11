@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, Subject, tap } from 'rxjs';
 import {
   CrearProductoRequest,
   Producto,
@@ -56,9 +56,16 @@ export class ProductoService {
     return this.http.get<string[]>(`${this.url}/categorias`);
   }
 
+  /**
+   * Avisa cada cambio del catálogo que el servidor confirmó: el catálogo del formulario, si ya
+   * estaba abierto, se vuelve a pedir (ofrecía un producto recién desactivado, QA 33).
+   */
+  private readonly _cambios = new Subject<void>();
+  readonly cambios$ = this._cambios.asObservable();
+
   /** POST /api/productos → crea producto + escalas. */
   crear(request: CrearProductoRequest): Observable<ProductoGestion> {
-    return this.http.post<ProductoGestion>(this.url, request);
+    return this.http.post<ProductoGestion>(this.url, request).pipe(tap(() => this._cambios.next()));
   }
 
   /**
@@ -66,11 +73,11 @@ export class ProductoService {
    * (escalas: null = no tocarlas). `activo: true` reactiva un producto desactivado.
    */
   actualizar(id: number, request: CrearProductoRequest): Observable<ProductoGestion> {
-    return this.http.put<ProductoGestion>(`${this.url}/${id}`, request);
+    return this.http.put<ProductoGestion>(`${this.url}/${id}`, request).pipe(tap(() => this._cambios.next()));
   }
 
   /** DELETE /api/productos/{id} → soft delete (activo=false). Reversible con actualizar(). */
   eliminar(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.url}/${id}`);
+    return this.http.delete<void>(`${this.url}/${id}`).pipe(tap(() => this._cambios.next()));
   }
 }

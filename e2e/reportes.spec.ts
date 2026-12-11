@@ -14,7 +14,7 @@ async function entrarComoInvitado(page: Page) {
   await page.goto('/login');
   await page.getByRole('button', { name: 'Entrar como invitado' }).click();
   // El guest login navega a /cotizacion; de ahí vamos a reportes.
-  await page.waitForURL('**/cotizacion');
+  await page.waitForURL('**/historial');
   await page.goto('/reportes');
   await expect(page.getByRole('heading', { name: 'Reportes' })).toBeVisible();
 }

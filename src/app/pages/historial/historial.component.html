@@ -1,142 +1,523 @@
-<app-header />
+<app-header titulo="Agenda" [soloMovil]="true" />
 
-<div class="app-shell">
-
-  <div class="page-title">
-    <div class="eyebrow">Historial</div>
-    <h1>Cotizaciones</h1>
-    <div class="sub">Busca, revisa y gestiona tus cotizaciones.</div>
-  </div>
-
-  <div class="content">
-
-    <!-- ══════════ SECCIÓN · Búsqueda ══════════ -->
-    <div class="section">
-      <div class="section-title">
-        <span class="num">1</span> Buscar por teléfono
-      </div>
-      <div class="field with-prefix">
-        <label>Teléfono del cliente</label>
-        <span class="prefix">+51</span>
-        <input class="input" type="tel"
-               placeholder="987 654 321"
-               [value]="telefonoBusqueda"
-               (input)="onBusquedaCambiada($event)" />
-      </div>
+<!-- ══════════ Fila de la agenda (se reutiliza en Próximos y Pasados) ══════════ -->
+<ng-template #fila let-c>
+  <div class="swipe-row ag-row" appSwipeRow #sw="swipeRow"
+       [swipeDisabled]="esDesktop"
+       [class.is-sel]="esDesktop && seleccionadaId === c.id">
+    <div class="swipe-actions" data-swipe-actions>
+      <button type="button" class="swipe-act act-pdf"
+              [attr.aria-disabled]="ocupados.has(c.id) || null"
+              (click)="descargarPdf(c, sw)">
+        <svg width="22" height="22" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 3v9.5m0 0l-3.5-3.5M10 12.5l3.5-3.5M4 16.5h12" stroke="currentColor"
+                stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        PDF
+      </button>
+      @if (c.estado === 'BORRADOR') {
+        <button type="button" class="swipe-act act-send"
+                [attr.aria-disabled]="ocupados.has(c.id) || null"
+                (click)="cambiarEstado(c, 'ENVIADA', sw)">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M21 3 10 14M21 3l-6.5 18-4-7.5L3 9.5z" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Marcar enviada
+        </button>
+      }
+      @if (c.estado === 'ENVIADA') {
+        <button type="button" class="swipe-act act-ko"
+                [attr.aria-disabled]="ocupados.has(c.id) || null"
+                (click)="cambiarEstado(c, 'RECHAZADA', sw)">
+          <svg width="20" height="20" viewBox="0 0 14 14" aria-hidden="true">
+            <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          Rechazó
+        </button>
+        <button type="button" class="swipe-act act-ok"
+                [attr.aria-disabled]="ocupados.has(c.id) || null"
+                (click)="cambiarEstado(c, 'ACEPTADA', sw)">
+          <svg width="22" height="22" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Aceptó
+        </button>
+      }
     </div>
 
-    <!-- ══════════ SECCIÓN · Resultados ══════════ -->
-    <div class="section">
-      <div class="section-title">
-        <span class="num">2</span> Resultados
-        @if (pagina) {
-          <span class="meta">
-            {{ pagina.totalElements }} cotización{{ pagina.totalElements !== 1 ? 'es' : '' }}
+    <div class="swipe-fg" data-swipe-fg>
+      <button type="button" class="ag-main"
+              [attr.data-row-id]="c.id"
+              [attr.aria-current]="esDesktop && seleccionadaId === c.id ? 'true' : null"
+              (click)="abrir(c)">
+        <span class="ag-ico" [attr.data-estado]="c.estado" aria-hidden="true">
+          <app-evento-icono [tipo]="c.tipoEvento" [size]="20" />
+        </span>
+        <span class="ag-body">
+          <span class="ag-l1">
+            <span class="ag-tipo">{{ c.tipoEvento || 'Evento' }}</span>
+            <span class="ag-total num"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</span>
           </span>
+          <span class="ag-l2">
+            <span class="ag-meta">{{ tel(c.clienteTelefono) }}@if (c.lugarEvento) { · {{ c.lugarEvento }}}</span>
+            <span class="st" [class]="'st st-' + c.estado.toLowerCase()">{{ ocupados.get(c.id) || etiqueta(c.estado) }}</span>
+          </span>
+        </span>
+      </button>
+      <button type="button" class="ag-more"
+              [attr.aria-label]="'Acciones de ' + c.numeroCotizacion"
+              [attr.aria-expanded]="sw.abierta"
+              (click)="sw.toggle($event)">
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="4.5" cy="10" r="1.6" fill="currentColor"/>
+          <circle cx="10" cy="10" r="1.6" fill="currentColor"/>
+          <circle cx="15.5" cy="10" r="1.6" fill="currentColor"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</ng-template>
+
+<main class="agenda">
+
+  <!-- ══════════════ Columna de la lista ══════════════ -->
+  <section class="ag-list-pane" aria-label="Agenda" (keydown)="onListaKeydown($event)">
+    <header class="large-title ag-title">
+      <h1 tabindex="-1">Agenda</h1>
+      <p class="large-sub">{{ resumen }}</p>
+    </header>
+
+    <div class="search-field ag-search">
+      <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <circle cx="8.5" cy="8.5" r="6" stroke="currentColor" stroke-width="2"/>
+        <path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="search-prefix" aria-hidden="true">+51</span>
+      <input type="tel" inputmode="tel" maxlength="20"
+             placeholder="Teléfono"
+             aria-label="Buscar por teléfono del cliente"
+             [value]="textoBusqueda"
+             (input)="onBusquedaCambiada($event)" />
+    </div>
+
+    <div class="chip-row chip-row--fade ag-filtros" role="group" aria-label="Filtrar por estado">
+      @for (f of filtros; track f.id) {
+        <button type="button" class="fchip"
+                [class.on]="filtro === f.id"
+                [attr.aria-pressed]="filtro === f.id"
+                (click)="elegirFiltro(f.id)">
+          {{ f.label }}
+          @if (conteo[f.id] > 0 && !busquedaSinCargar) { <span class="n">{{ conteo[f.id] }}</span> }
+        </button>
+      }
+    </div>
+
+    <!-- ── Semana ── -->
+    <section class="week" aria-labelledby="week-title">
+      <div class="week-head">
+        <h2 class="week-title" id="week-title">{{ tituloSemana }}</h2>
+        <div class="week-nav">
+          @if (!semanaEsActual || diaSeleccionado) {
+            <button type="button" class="week-today" (click)="irAHoy()">Hoy</button>
+          }
+          <button type="button" class="week-arrow" aria-label="Semana anterior" (click)="moverSemana(-1)">
+            <svg width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+              <path d="M6.5 1.5L1.5 7l5 5.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button type="button" class="week-arrow" aria-label="Semana siguiente" (click)="moverSemana(1)">
+            <svg width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+              <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="week-days">
+        @for (d of semana; track d.iso) {
+          <button type="button" class="wd" [attr.data-iso]="d.iso"
+                  [class.is-today]="d.esHoy"
+                  [class.is-sel]="diaSeleccionado === d.iso"
+                  [class.has-ev]="d.cantidad > 0"
+                  [attr.aria-pressed]="diaSeleccionado === d.iso"
+                  [attr.aria-label]="d.inicial + ' ' + d.numero + ': ' + larga(d.iso) + (d.esHoy ? ', hoy' : '') + (sinDatos ? '' : ', ' + d.resumen)"
+                  (click)="elegirDia(d.iso)">
+            <span class="wd-l" aria-hidden="true">{{ d.inicial }}</span>
+            <span class="wd-n num" aria-hidden="true">{{ d.numero }}</span>
+            <span class="wd-dot" [attr.data-tono]="d.tono" aria-hidden="true"></span>
+          </button>
         }
       </div>
+    </section>
 
-      @if (cargando) {
-        <div class="skeleton-list">
-          @for (i of [1, 2, 3]; track i) {
-            <div class="skeleton-row">
-              <div class="sk-line w-40"></div>
-              <div class="sk-line w-72"></div>
-              <div class="sk-line w-56"></div>
-            </div>
-          }
-        </div>
-      }
+    @if (error) {
+      <div class="error-banner" role="alert">
+        {{ error }}
+        <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar(); vigilarFoco($event.currentTarget)">Reintentar</button>
+      </div>
+    }
 
-      @if (!cargando && pagina && pagina.content.length > 0) {
-        <div class="cot-list">
-          @for (cotizacion of pagina.content; track cotizacion.id) {
-            <button type="button" class="cot-row"
-                    (click)="verDetalle(cotizacion.id)">
-
-              <div class="cot-head">
-                <span class="cot-numero">{{ cotizacion.numeroCotizacion }}</span>
-                <span class="estado-badge"
-                      [class]="'estado-' + cotizacion.estado.toLowerCase()">
-                  {{ cotizacion.estado }}
-                </span>
-              </div>
-
-              <div class="cot-meta">
-                <span class="cot-meta-item">
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
-                    <path d="M3 4.5C3 3.67 3.67 3 4.5 3h7C12.33 3 13 3.67 13 4.5v7c0 .83-.67 1.5-1.5 1.5h-7C3.67 13 3 12.33 3 11.5v-7z M5 6h6 M5 9h4"
-                          stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                  </svg>
-                  {{ cotizacion.clienteTelefono }}
-                </span>
-                @if (cotizacion.tipoEvento) {
-                  <span class="cot-meta-item">· {{ cotizacion.tipoEvento }}</span>
-                }
-                @if (cotizacion.lugarEvento) {
-                  <span class="cot-meta-item cot-meta-lugar">· {{ cotizacion.lugarEvento }}</span>
-                }
-              </div>
-
-              <div class="cot-foot">
-                <span class="cot-fecha">{{ formatearFecha(cotizacion.fechaCreacion) }}</span>
-                <span class="cot-total">S/ {{ cotizacion.total | number:'1.2-2' }}</span>
-              </div>
-            </button>
-          }
-        </div>
-      }
-
-      @if (!cargando && pagina && pagina.content.length === 0) {
-        <div class="empty-block">
-          <div class="empty-icon">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
-              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/>
-              <path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-              <path d="M8 11l6 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            </svg>
+    @if (cargando && cotizaciones.length === 0) {
+      <div class="group ag-sk" aria-busy="true">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="cell ag-sk-row">
+            <span class="sk ag-sk-ico"></span>
+            <span class="ag-sk-lines"><span class="sk w-60"></span><span class="sk w-80"></span></span>
           </div>
-          <div class="empty-title">Sin cotizaciones</div>
-          <div class="empty-sub">
-            @if (telefonoBusqueda) {
-              No se encontraron resultados para "{{ telefonoBusqueda }}".
+        }
+      </div>
+    }
+
+    @if ((!cargando || cotizaciones.length > 0) && !busquedaSinCargar) {
+
+      <!-- ── Pendientes de respuesta ── -->
+      @if (pendientes.length > 0 && filtro === 'TODAS' && !diaSeleccionado) {
+        <section class="pend" aria-labelledby="pend-title">
+          <div class="sec-head">
+            <h2 id="pend-title">Pendientes de respuesta</h2>
+            @if (pendientes.length > 4) {
+              <button type="button" class="sec-link" (click)="elegirFiltro('ENVIADA')">Ver las {{ pendientes.length }}</button>
+            }
+          </div>
+          <div class="pend-rail" (focusin)="mostrarEnCarril($event)">
+            @for (c of pendientes.slice(0, 4); track c.id) {
+              <article class="pend-card"
+                       [class.is-late]="dias(c.fechaEvento) < 0"
+                       [class.is-soon]="dias(c.fechaEvento) >= 0 && dias(c.fechaEvento) <= 7"
+                       [class.is-sel]="esDesktop && seleccionadaId === c.id"
+                       [class.pend-largo]="c.total >= 100000">
+                <button type="button" class="pend-open" [attr.data-row-id]="c.id" (click)="abrir(c)"
+                        [attr.aria-current]="esDesktop && seleccionadaId === c.id ? 'true' : null">
+                  <span class="pend-when">
+                    Evento {{ rel(c.fechaEvento) }}
+                  </span>
+                  <span class="pend-date">{{ corta(c.fechaEvento) }} · {{ c.tipoEvento || 'Evento' }}</span>
+                  <span class="pend-tel">{{ tel(c.clienteTelefono) }}</span>
+                  <span class="pend-total num"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</span>
+                </button>
+                <div class="pend-actions">
+                  <button type="button" class="pa pa-ok"
+                          [attr.aria-disabled]="ocupados.has(c.id) || null"
+                          [attr.aria-label]="'Aceptó · ' + c.numeroCotizacion"
+                          (click)="cambiarEstado(c, 'ACEPTADA')">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2.2"
+                            stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Aceptó
+                  </button>
+                  <button type="button" class="pa pa-ko"
+                          [attr.aria-disabled]="ocupados.has(c.id) || null"
+                          [attr.aria-label]="'Rechazó · ' + c.numeroCotizacion"
+                          (click)="cambiarEstado(c, 'RECHAZADA')">
+                    <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">
+                      <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                    </svg>
+                    Rechazó
+                  </button>
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- ── Día elegido en la tira ── -->
+      <!-- Sin lista cargada no hay «eventos del día» que mostrar: solo el error (QA 27). -->
+      @if (diaSeleccionado && !sinCargar) {
+        <div class="day-filter">
+          <span>Eventos del <strong>{{ etiquetaDiaSel }}</strong>@if (fueraDelDia > 0) { · <span data-testid="fuera-del-dia">{{ fueraDelDia }} más en otros días</span>}</span>
+          <button type="button" class="sec-link" (click)="verTodoDelDia()">Ver todos los días</button>
+        </div>
+      }
+
+      <!-- ── Próximos ── -->
+      @if (proximos.length > 0) {
+        @if (!diaSeleccionado) {
+          <h2 class="ag-sec">Próximos</h2>
+        }
+        @for (g of proximos; track g.iso) {
+          <section class="day" [attr.aria-label]="g.etiqueta + ', ' + g.detalle">
+            <div class="day-head" [class.is-today]="g.esHoy">
+              <span class="day-lbl">{{ g.etiqueta }}</span>
+              <span class="day-sub">{{ g.detalle }}</span>
+            </div>
+            <div class="group">
+              @for (c of g.items; track c.id) {
+                <ng-container *ngTemplateOutlet="fila; context: { $implicit: c }" />
+              }
+            </div>
+          </section>
+        }
+      }
+
+      <!-- ── Pasados ── -->
+      @if (cantidadPasados > 0) {
+        @if (!diaSeleccionado) {
+          <button type="button" class="ag-sec ag-sec--toggle"
+                  [attr.aria-expanded]="verPasados"
+                  [disabled]="filtrando || proximos.length === 0"
+                  (click)="pasadosAbiertos = !pasadosAbiertos">
+            Pasados <span class="ag-sec-n">{{ cantidadPasados }}</span>
+            @if (!filtrando && proximos.length > 0) {
+              <svg class="chev chev-rot" [class.open]="verPasados" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+                <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            }
+          </button>
+        }
+        @if (verPasados) {
+          @for (g of pasados; track g.iso) {
+            <section class="day day--past" [attr.aria-label]="g.etiqueta + ', ' + g.detalle">
+              <div class="day-head">
+                <span class="day-lbl">{{ g.etiqueta }}</span>
+                <span class="day-sub">{{ g.detalle }}</span>
+              </div>
+              <div class="group">
+                @for (c of g.items; track c.id) {
+                  <ng-container *ngTemplateOutlet="fila; context: { $implicit: c }" />
+                }
+              </div>
+            </section>
+          }
+        }
+      }
+
+      <!-- ── Vacíos ── -->
+      @if (!error && proximos.length === 0 && cantidadPasados === 0 && !(pendientes.length > 0 && filtro === 'TODAS' && !diaSeleccionado)) {
+        <div class="group ag-empty">
+          <div class="empty">
+            <span class="empty-icon" aria-hidden="true">
+              <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3.5" y="5" width="17" height="15.5" rx="3.2"/>
+                <path d="M3.5 10h17M8 3v4M16 3v4"/>
+              </svg>
+            </span>
+            @if (diaSeleccionado && telefonoBusqueda && conteo.TODAS === 0) {
+              <span class="empty-title">Ninguna con «{{ textoBusqueda }}» ese día</span>
+              <span class="empty-sub">La búsqueda va dentro del día elegido. Quítalo para buscar en toda la agenda.</span>
+              <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="elegirDia(diaSeleccionado)">Buscar en toda la agenda</button>
+            } @else if (diaSeleccionado && filtro !== 'TODAS' && conteo.TODAS > 0) {
+              <span class="empty-title">Ninguna en {{ filtroEnTexto }} ese día</span>
+              <span class="empty-sub">Ese día hay cotizaciones con otro estado.</span>
+              <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="verTodas()">Ver todas</button>
+            } @else if (diaSeleccionado && diaPasado(diaSeleccionado)) {
+              <span class="empty-title">Sin eventos ese día</span>
+              <span class="empty-sub">Ese día ya pasó: no tuvo cotizaciones.</span>
+            } @else if (diaSeleccionado) {
+              <span class="empty-title">Sin eventos ese día</span>
+              <span class="empty-sub">Puedes empezar una cotización con la fecha ya puesta.</span>
+              <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="nuevaParaDia(diaSeleccionado)">
+                Cotizar para el {{ corta(diaSeleccionado) }}
+              </button>
+            } @else if (telefonoBusqueda && filtro !== 'TODAS' && conteo.TODAS > 0) {
+              <span class="empty-title">Ninguna en {{ filtroEnTexto }}</span>
+              <span class="empty-sub">Hay cotizaciones con «{{ textoBusqueda }}», pero ninguna está en {{ filtroEnTexto }}.</span>
+              <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="verTodas()">Ver todas</button>
+            } @else if (telefonoBusqueda) {
+              <span class="empty-title">Sin cotizaciones</span>
+              <span class="empty-sub">Ningún teléfono contiene «{{ textoBusqueda }}». Revisa los dígitos o busca solo una parte del número.</span>
+            } @else if (filtro !== 'TODAS' && conteo.TODAS > 0) {
+              <span class="empty-title">Ninguna en {{ filtroEnTexto }}</span>
+              <span class="empty-sub">Las demás cotizaciones tienen otro estado.</span>
+              <button type="button" class="btn btn-tinted btn-sm empty-cta" (click)="verTodas()">Ver todas</button>
+            } @else if (filtro !== 'TODAS') {
+              <span class="empty-title">Nada por aquí</span>
+              <span class="empty-sub">No hay cotizaciones con ese estado.</span>
             } @else {
-              Aún no se han creado cotizaciones.
+              <span class="empty-title">Tu agenda está vacía</span>
+              <span class="empty-sub">Aún no se han creado cotizaciones.</span>
+              <a routerLink="/cotizacion" class="btn btn-tinted btn-sm empty-cta">Nueva cotización</a>
             }
           </div>
         </div>
       }
 
-      @if (error) {
-        <div class="error-banner">{{ error }}</div>
+      @if (!ultima) {
+        <button type="button" class="btn btn-gray btn-block ag-more-btn" [disabled]="cargandoMas" (click)="cargarMas()">
+          @if (cargandoMas) { <span class="spinner"></span> }
+          Cargar más · {{ cotizaciones.length }} de {{ totalElementos }}
+        </button>
       }
-    </div>
+    }
+  </section>
 
-    <!-- ══════════ Paginación ══════════ -->
-    @if (pagina && pagina.totalPages > 1) {
-      <div class="pager">
-        <button type="button" class="pager-btn"
-                [disabled]="pagina.first"
-                (click)="paginaAnterior()">
-          <svg width="14" height="14" viewBox="0 0 16 16">
-            <path d="M10 4l-4 4 4 4" stroke="currentColor" stroke-width="2" fill="none"
-                  stroke-linecap="round" stroke-linejoin="round"/>
+  <p class="sr-only" aria-live="polite">{{ anuncioFiltro || anuncioBusqueda }}</p>
+  <p class="sr-only" role="status">{{ anuncioGuardando }}</p>
+
+  <!-- ══════════════ Vista previa (desktop) ══════════════ -->
+  <section class="ag-preview" aria-label="Vista previa de la cotización">
+    <!-- Solo se anuncia qué se eligió (no el panel entero con sus botones). -->
+    <p class="sr-only" aria-live="polite">{{ preview ? ('Vista previa: ' + preview.numeroCotizacion + ', ' + larga(preview.fechaEvento)) : '' }}</p>
+    @if (preview; as p) {
+      <!-- Mientras llega la elegida, la anterior se ve atenuada pero sin poder usarse: sus botones
+           actuarían sobre otra cotización que la marcada en la lista. -->
+      <div class="pv" [class.is-loading]="cargandoPreview" [attr.inert]="cargandoPreview || null" [attr.aria-busy]="cargandoPreview || null">
+        <div class="pv-toolbar">
+          <span class="pv-num">{{ p.numeroCotizacion }}</span>
+          <div class="pv-tools">
+            <button type="button" class="btn btn-gray btn-sm" [attr.aria-disabled]="ocupados.has(p.id) || null" (click)="descargarPdf(p)">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M10 3v9.5m0 0l-3.5-3.5M10 12.5l3.5-3.5M4 16.5h12" stroke="currentColor"
+                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              PDF
+            </button>
+            @if (editable(p.estado)) {
+              <button type="button" class="btn btn-gray btn-sm" (click)="editar(p.id)">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M11 2.5l2.5 2.5M2.5 13.5l1-3.5 7-7 2.5 2.5-7 7-3.5 1z" stroke="currentColor"
+                        stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Editar
+              </button>
+            }
+            <a class="btn btn-tinted btn-sm" [routerLink]="['/historial', p.id]">Abrir detalle</a>
+          </div>
+        </div>
+
+        <div class="pv-hero" tabindex="-1">
+          <div class="pv-hero-top">
+            <span class="ag-ico ag-ico--lg" [attr.data-estado]="p.estado" aria-hidden="true">
+              <app-evento-icono [tipo]="p.tipoEvento" [size]="26" />
+            </span>
+            <span class="estado-badge" [class]="'estado-badge estado-' + p.estado.toLowerCase()">{{ p.estado }}</span>
+          </div>
+          <h2 class="pv-date">{{ larga(p.fechaEvento) }}</h2>
+          <p class="pv-sub">{{ p.tipoEvento || 'Evento' }} · {{ cuando(p) }}</p>
+          <!-- Rechazada: como en el detalle, «no se hará» y el total tachado (QA 31). -->
+          <div class="pv-total num" [class.is-rechazada]="p.estado === 'RECHAZADA'"><span class="cur">S/</span>{{ p.total | number:'1.2-2' }}</div>
+
+          @if (pdfViejo(p)) {
+            <div class="warn-banner" data-testid="aviso-pdf-viejo">
+              <span>La editaste después de enviarla: tu cliente tiene la versión anterior. Descarga el PDF nuevo y reenvíaselo.</span>
+              <div class="banner-acciones">
+                <button type="button" class="btn btn-tinted btn-sm" [attr.aria-disabled]="ocupados.has(p.id) || null" (click)="descargarPdf(p)">Descargar PDF nuevo</button>
+              </div>
+            </div>
+          }
+          @if (p.estado === 'ENVIADA') {
+            <div class="pv-ask">
+              <span>¿Qué respondió el cliente?</span>
+              <div class="pv-ask-btns">
+                <button type="button" class="btn btn-success btn-sm" [attr.aria-disabled]="ocupados.has(p.id) || null" (click)="cambiarEstado(p, 'ACEPTADA')">
+                  @if (guardando(p.id, 'ACEPTADA')) { <span class="spinner" aria-hidden="true"></span> Guardando… } @else {
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  Aceptó
+                  }
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" [attr.aria-disabled]="ocupados.has(p.id) || null" (click)="cambiarEstado(p, 'RECHAZADA')">
+                  @if (guardando(p.id, 'RECHAZADA')) { <span class="spinner" aria-hidden="true"></span> Guardando… } @else {
+                  <svg width="11" height="11" viewBox="0 0 14 14" aria-hidden="true">
+                    <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                  </svg>
+                  Rechazó
+                  }
+                </button>
+              </div>
+            </div>
+          }
+          @if (p.estado === 'BORRADOR') {
+            <div class="pv-ask">
+              <span>¿Ya se la enviaste al cliente?</span>
+              <div class="pv-ask-btns">
+                <button type="button" class="btn btn-primary btn-sm" [attr.aria-disabled]="ocupados.has(p.id) || null" (click)="cambiarEstado(p, 'ENVIADA')">
+                  @if (guardando(p.id, 'ENVIADA')) { <span class="spinner" aria-hidden="true"></span> Guardando… } @else { Marcar como enviada }
+                </button>
+                <button type="button" class="btn btn-plain btn-sm" [attr.aria-disabled]="ocupados.has(p.id) || null" (click)="aceptarDesdeBorrador(p)">
+                  @if (guardando(p.id, 'BORRADOR_ACEPTADA')) { <span class="spinner" aria-hidden="true"></span> Guardando… } @else { El cliente ya aceptó }
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="pv-grid">
+          <div class="group">
+            <div class="cell kv">
+              <span class="kv-label">Cliente</span>
+              <span class="kv-value pv-tel">
+                +51 {{ tel(p.clienteTelefono) }}
+                @if (wa(p.clienteTelefono); as link) {
+                  <a class="wa-link" [href]="link" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5zm0 17.3a7.8 7.8 0 0 1-4-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A7.8 7.8 0 1 1 12 19.8zm4.3-5.8c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.8.9-.3.2-.5 0a6.4 6.4 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.7-1.7c-.2-.4-.4-.4-.5-.4h-.5a.9.9 0 0 0-.6.3 2.7 2.7 0 0 0-.9 2 4.7 4.7 0 0 0 1 2.5 10.7 10.7 0 0 0 4.1 3.6c1.5.7 2.1.7 2.9.6a2.4 2.4 0 0 0 1.6-1.1 2 2 0 0 0 .1-1.1c0-.2-.2-.2-.4-.3z"/>
+                    </svg>
+                  </a>
+                }
+              </span>
+            </div>
+            @if (p.lugarEvento) {
+              <div class="cell kv" [class.kv--largo]="p.lugarEvento.length > 32"><span class="kv-label">Lugar</span><span class="kv-value">{{ p.lugarEvento }}</span></div>
+            }
+            @if (p.horasServicio) {
+              <div class="cell kv"><span class="kv-label">Horas de servicio</span><span class="kv-value">{{ p.horasServicio }} h</span></div>
+            }
+          </div>
+
+          <div class="group">
+            @for (d of p.detalles; track $index) {
+              <div class="cell pv-item">
+                <span class="pv-item-main">
+                  <span class="pv-item-name">{{ d.productoNombre }}</span>
+                  <span class="pv-item-calc">
+                    @if (!d.esIlimitado && d.cantidad) { {{ d.cantidad }} × {{ aprox(d.precioUnitario) ? '≈ ' : '' }}S/&nbsp;{{ d.precioUnitario | number:'1.2-2' }} } @else { Ilimitado · precio fijo }
+                  </span>
+                </span>
+                <span class="pv-item-sub num">S/&nbsp;{{ d.subtotal | number:'1.2-2' }}</span>
+              </div>
+            }
+            <!-- Con movilidad o descuento, el subtotal hace que el desglose cuadre (como en el detalle). -->
+            @if (p.movilidad > 0 || p.descuento > 0) {
+              <div class="cell kv"><span class="kv-label">Subtotal</span><span class="kv-value">S/&nbsp;{{ p.subtotal | number:'1.2-2' }}</span></div>
+            }
+            @if (p.movilidad > 0) {
+              <div class="cell kv"><span class="kv-label">Movilidad</span><span class="kv-value">S/&nbsp;{{ p.movilidad | number:'1.2-2' }}</span></div>
+            }
+            @if (p.descuento > 0) {
+              <div class="cell kv kv-discount"><span class="kv-label">Descuento</span><span class="kv-value">−&nbsp;S/&nbsp;{{ p.descuento | number:'1.2-2' }}</span></div>
+            }
+            <div class="cell kv pv-pie"><span class="kv-label">Total</span><span class="kv-value num">S/&nbsp;{{ p.total | number:'1.2-2' }}</span></div>
+          </div>
+
+          @if (p.notas) {
+            <div class="group"><p class="cell pv-notas">{{ p.notas }}</p></div>
+          }
+        </div>
+      </div>
+    } @else if (cargandoPreview) {
+      <div class="pv" aria-busy="true">
+        <div class="pv-hero"><span class="sk w-30"></span><span class="sk pv-sk-big"></span><span class="sk w-60"></span></div>
+      </div>
+    } @else if (errorPreview) {
+      <div class="error-banner" role="alert">
+        {{ errorPreview }}
+        @if (seleccionadaId != null) {
+          <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="reintentarPreview(); vigilarFoco($event.currentTarget, '.pv-hero', '#contenido h1')">Reintentar</button>
+        }
+      </div>
+    } @else {
+      <div class="pv-empty empty">
+        <span class="empty-icon" aria-hidden="true">
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"/>
+            <path d="M14 3v5h5"/>
           </svg>
-          Anterior
-        </button>
-        <span class="pager-counter">
-          {{ pagina.number + 1 }} / {{ pagina.totalPages }}
         </span>
-        <button type="button" class="pager-btn"
-                [disabled]="pagina.last"
-                (click)="paginaSiguiente()">
-          Siguiente
-          <svg width="14" height="14" viewBox="0 0 16 16">
-            <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="2" fill="none"
-                  stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
+        @if (sinCargar) {
+          <!-- La lista no cargó: no hay nada que elegir (QA 27). -->
+          <span class="empty-title">Sin cotizaciones a la vista</span>
+          <span class="empty-sub">Cuando la agenda cargue, elige una para ver aquí su resumen.</span>
+        } @else {
+          <span class="empty-title">Elige una cotización</span>
+          <span class="empty-sub">Aquí verás su resumen y podrás marcar la respuesta del cliente.</span>
+        }
       </div>
     }
-  </div>
-</div>
+  </section>
+</main>

@@ -1,215 +1,203 @@
-/* ════════════════════════════════════════════════
-   Detalle de cotización · paleta Happy Hues
-   ════════════════════════════════════════════════ */
+/* Detalle · tarjeta principal + respuesta + accesos + línea de tiempo (móvil, una columna)
+   y dos columnas en desktop (estado y acciones | datos y documento). */
+.detail-screen { animation: push-in var(--spring-dur) var(--spring) backwards; }
+.detail { display: flex; flex-direction: column; padding-top: 8px; }
+.detail-lead { display: flex; flex-direction: column; gap: 12px; }
 
-/* ── Back bar ── */
-.back-bar {
-  padding: 80px 18px 0;
-}
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: none;
-  color: var(--color-ink-2);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  cursor: pointer;
-  padding: 6px 0;
-  transition: color .15s;
-}
-.back-link:hover { color: var(--color-ink); }
-
-.page-title {
-  padding: 8px 18px 8px;
-}
-
-/* ── Info list (cliente y evento) ── */
-.info-list {
+/* ── Tarjeta principal ── */
+.hero {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
+  gap: 4px;
+  padding: 20px 20px 22px;
+  border-radius: 26px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-card);
 }
-.info-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px dashed var(--color-line-2);
-}
-.info-row:last-child { border-bottom: none; }
-.info-lbl {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  color: var(--color-ink-3);
-  flex-shrink: 0;
-}
-.info-val {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-ink);
-  text-align: right;
-  letter-spacing: -0.01em;
-}
-
-/* ── Lista de detalles ── */
-.detalle-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.detalle-row {
-  background: var(--color-cream);
-  border: 1px solid var(--color-line-2);
-  border-radius: var(--r-md);
-  padding: 12px 14px;
-}
-.detalle-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-.detalle-nombre {
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--color-ink);
-  letter-spacing: -0.01em;
-}
-.ilimitado-pill {
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--color-terracotta-soft);
-  color: var(--color-ink);
-}
-.detalle-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-top: 1px dashed var(--color-line);
-  padding-top: 8px;
-}
-.detalle-calc {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-ink-3);
-  letter-spacing: 0.2px;
-}
-.detalle-sub {
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ── Notas ── */
-.notas {
-  font-size: 14px;
-  color: var(--color-ink-2);
-  white-space: pre-line;
-  line-height: 1.5;
-  margin: 0;
-  padding: 12px 14px;
-  background: var(--color-cream);
-  border: 1px solid var(--color-line-2);
-  border-radius: var(--r-md);
-}
-
-.totals-card { margin-bottom: 14px; }
-
-/* ── Acciones ── */
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.actions-grid {
+/* Si el número y el estado no caben juntos (letra grande), el estado baja de línea. */
+.hero-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.hero-ev {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  place-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: var(--fill-quiet);
+  color: var(--ink-2);
 }
-.btn-outline {
-  height: 46px;
-  background: #fff;
-  color: var(--color-ink);
-  border: 1.5px solid var(--color-ink);
-  border-radius: var(--r-md);
-  font-family: inherit;
-  font-size: 14px;
+.hero-ev[data-estado="ENVIADA"] { background: var(--accent-soft); color: var(--accent-ink); }
+.hero-ev[data-estado="ACEPTADA"] { background: var(--success-soft); color: var(--success-ink); }
+.hero-num { flex: 1 0 auto; min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.hero-date {
+  margin: 0;
+  font-size: 1.625rem;
   font-weight: 700;
-  cursor: pointer;
+  line-height: 1.15;
+  letter-spacing: -0.024em;
+  text-wrap: balance;
+}
+.hero-date::first-letter { text-transform: uppercase; }
+.hero-sub { margin: 0; font-size: 0.9375rem; color: var(--ink-2); }
+/* El importe se ajusta al ancho de la tarjeta: con letra grande no pierde cifras. */
+.hero-total { margin-top: 14px; font-size: min(2.5rem, 13cqi, calc(160cqi / var(--cifras, 10))); overflow-wrap: anywhere; font-weight: 700; line-height: 1; letter-spacing: -0.034em; }
+
+.hero--sk { gap: 14px; }
+.sk-title { width: 70%; height: 24px; }
+.sk-total { width: 45%; height: 36px; }
+
+/* ── Respuesta del cliente ── */
+.ask {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-card), inset 0 0 0 1px var(--accent-soft);
+}
+.ask-t { margin: 0 4px; font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.012em; }
+/* Con letra grande no caben lado a lado: se apilan en vez de pisarse (QA 24). */
+.ask-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr)); gap: 10px; }
+.ask-btns .btn { min-width: 0; padding-inline: 10px; }
+.ask-note { margin: 0 4px; font-size: 0.8125rem; color: var(--ink-2); }
+
+/* ── Accesos rápidos (estilo Contactos) ── */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; }
+.tile {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  transition: background .15s, transform .12s;
-}
-.btn-outline:hover { background: var(--color-cream-2); }
-.btn-outline:active { transform: translateY(1px); }
-
-.btn-mint {
-  height: 50px;
-  background: var(--color-mint);
-  color: #1F4023;
-  border: 1.5px solid #6BB07A;
-  border-radius: var(--r-md);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 800;
+  gap: 6px;
+  min-height: 74px;
+  padding: 10px 6px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-card);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
   cursor: pointer;
-  transition: transform .12s, background .15s;
+  transition: transform var(--spring-snappy-dur) var(--spring), background-color 160ms ease;
 }
-.btn-mint:hover:not(:disabled) { background: #B0E5B8; transform: translateY(-1px); }
-.btn-mint:disabled { opacity: 0.5; cursor: not-allowed; }
+.tile:active:not(:disabled) { transform: scale(0.96); background: var(--fill-quiet); transition-duration: 90ms, 0ms; }
+.tile:disabled, .tile[aria-disabled="true"] { cursor: default; opacity: 0.7; }
+.tile-ico {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+}
+.tile--wa { color: #1E7A45; }
+.tile--wa .tile-ico { background: #E3F5E9; }
+@media (hover: hover) and (pointer: fine) {
+  .tile:hover:not(:disabled) { background: var(--fill-quiet); }
+}
 
-.btn-danger {
-  height: 50px;
-  background: #FBC4C4;
-  color: #6B1818;
-  border: 1.5px solid #E89090;
-  border-radius: var(--r-md);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: transform .12s, background .15s;
+/* ── Línea de tiempo ── */
+.timeline-block { margin-top: 12px; }
+.timeline { margin: 0; padding: 6px 0; list-style: none; }
+.tl { position: relative; display: flex; gap: 14px; padding: 10px 16px; }
+.tl + .tl::after {
+  content: "";
+  position: absolute;
+  left: 26px;
+  top: -12px;
+  height: 24px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--fill-2);
 }
-.btn-danger:hover:not(:disabled) { background: #F4A8A8; transform: translateY(-1px); }
-.btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }
+.tl[data-estado="hecho"] + .tl::after,
+.tl[data-estado="ok"] + .tl::after,
+.tl[data-estado="ko"] + .tl::after { background: var(--accent-soft); }
+.tl-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--bg-elev);
+  box-shadow: inset 0 0 0 2px var(--fill-2);
+  color: #fff;
+}
+.tl[data-estado="hecho"] .tl-dot { background: var(--accent-strong); box-shadow: none; }
+.tl[data-estado="ok"] .tl-dot { background: var(--success); box-shadow: none; }
+.tl[data-estado="ko"] .tl-dot { background: var(--danger); box-shadow: none; }
+.tl[data-estado="actual"] .tl-dot { box-shadow: inset 0 0 0 2px var(--accent-strong), 0 0 0 4px var(--accent-soft); }
+.tl[data-estado="actual"] .tl-dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-strong); }
+.tl-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tl-t { font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; }
+.tl[data-estado="pendiente"] .tl-t { color: var(--ink-2); font-weight: 500; }
+.tl[data-estado="actual"] .tl-t { color: var(--accent-ink); }
+.tl-d { font-size: 0.875rem; color: var(--ink-2); }
+.tl-d::first-letter { text-transform: uppercase; }
 
-/* ════════════════════════════════════════════════
-   Backdrop del diálogo de confirmación
-   (mismas clases que en cotizacion.component.css — mantener alineadas;
-   los estilos confirm-* son globales en styles.css)
-   ════════════════════════════════════════════════ */
-.backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(43, 29, 20, 0.45);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  z-index: 100;
-  animation: fadeIn .2s;
+/* ── Datos ── */
+.det-row { justify-content: space-between; gap: 16px; }
+.det-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.det-name { font-weight: 500; overflow-wrap: break-word; }
+.det-calc { font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.det-sub { flex-shrink: 0; font-weight: 600; white-space: nowrap; }
+/* Letra grande en el móvil (≈150 % o más): el importe pasa debajo del nombre en vez de dejarle una
+   columna tan estrecha que partía las palabras («Canchi/ta», QA 31). `em` en la consulta es el
+   tamaño de letra que eligió la persona. */
+@media (max-width: 18em) {
+  .det-row { flex-wrap: wrap; row-gap: 2px; }
+  .det-main { flex: 1 1 auto; }
+  .det-sub { margin-left: auto; }
 }
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.sep-strong::before { left: 0 !important; }
+.notas { margin: 0; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; }
 
-.grabber {
-  width: 40px;
-  height: 4px;
-  background: var(--color-ink-3);
-  opacity: 0.4;
-  border-radius: 2px;
-  margin: 0 auto 14px;
+/* ═══════════ Desktop ═══════════ */
+@media (min-width: 64em) {
+  .detail-screen { max-width: 1120px; padding-top: calc(var(--nav-h) + 16px); }
+  .detail { max-width: 680px; padding-top: 0; }
+  .hero { padding: 24px 24px 26px; }
+  .hero-date { font-size: 1.75rem; }
+  .hero-total { font-size: min(2.75rem, 13cqi, calc(160cqi / var(--cifras, 10))); }
 }
+/* Dos columnas solo cuando la derecha tiene sitio: a 1024 partía «Quinceañe/ro» y el teléfono. */
+@media (min-width: 75em) {
+  .detail {
+    display: grid;
+    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+    max-width: none;
+  }
+  /* Solo con dos columnas la primera sección de la derecha va arriba del todo; en una columna
+     (64–75em) quedaba pegada a la línea de tiempo (QA 42). */
+  .detail-main > .group-block:first-child { margin-top: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-screen { animation: fade-in 200ms ease-out backwards; }
+  .tile { transition-property: background-color; }
+  .tile:active:not(:disabled) { transform: none; }
+}
+.ask-alt { margin-top: 4px; }
+.banner-retry { display: flex; margin-top: 10px; }
+
+.no-cargo { margin-top: 16px; }
+.no-cargo-acc { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+
+/* Letra grande (QA 29): el total y el teléfono no se parten a mitad de cifra («935.0 / 0»); si no
+   caben junto a la etiqueta, bajan enteros a la línea siguiente. */
+.kv-total, .kv-tel { flex-wrap: wrap; row-gap: 4px; }
+.kv-total .kv-value, .kv-tel .kv-value { margin-left: auto; overflow-wrap: break-word; }
+/* Rechazada: el importe tachado, como en la Agenda (QA 30). */
+.hero-total.is-rechazada { color: var(--ink-2); text-decoration: line-through; text-decoration-thickness: 2px; }

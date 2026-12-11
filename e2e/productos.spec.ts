@@ -10,7 +10,7 @@ async function entrarComoInvitado(page: Page) {
   await page.goto('/login');
   await page.getByRole('button', { name: 'Entrar como invitado' }).click();
   // El guest login navega a /cotizacion; de ahí vamos a la gestión.
-  await page.waitForURL('**/cotizacion');
+  await page.waitForURL('**/historial');
   await page.goto('/productos');
   await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
 }
@@ -37,16 +37,16 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await page.getByTestId('btn-nuevo-producto').click();
     await expect(page.getByTestId('sheet-producto')).toBeVisible();
 
-    await page.getByRole('textbox', { name: 'Nombre *' }).fill('Churros E2E');
+    await page.getByRole('textbox', { name: 'Nombre', exact: true }).fill('Churros E2E');
     await page.getByLabel('Categoría').selectOption('snack');
-    await page.getByRole('button', { name: '+ Añadir escala' }).click();
+    await page.getByRole('button', { name: 'Añadir escala' }).click();
     await page.getByLabel('Cantidad de la escala 1').fill('50');
     await page.getByLabel('Precio total de la escala 1').fill('320');
 
     await page.getByTestId('btn-guardar-producto').click();
 
     await expect(page.getByTestId('sheet-producto')).toBeHidden();
-    await expect(page.getByText('Churros E2E')).toBeVisible();
+    await expect(page.getByText('Churros E2E', { exact: true })).toBeVisible();
     await expect(page.getByText('50 → S/ 320')).toBeVisible();
   });
 
@@ -54,18 +54,18 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await entrarComoInvitado(page);
 
     await page.getByTestId('btn-nuevo-producto').click();
-    await page.getByRole('textbox', { name: 'Nombre *' }).fill('Duplicado E2E');
+    await page.getByRole('textbox', { name: 'Nombre', exact: true }).fill('Duplicado E2E');
     await page.getByLabel('Categoría').selectOption('snack');
-    await page.getByRole('button', { name: '+ Añadir escala' }).click();
+    await page.getByRole('button', { name: 'Añadir escala' }).click();
     await page.getByLabel('Cantidad de la escala 1').fill('50');
     await page.getByLabel('Precio total de la escala 1').fill('100');
-    await page.getByRole('button', { name: '+ Añadir escala' }).click();
+    await page.getByRole('button', { name: 'Añadir escala' }).click();
     await page.getByLabel('Cantidad de la escala 2').fill('50');
     await page.getByLabel('Precio total de la escala 2').fill('200');
 
     await page.getByTestId('btn-guardar-producto').click();
 
-    await expect(page.getByText('Hay dos escalas con la misma cantidad.')).toBeVisible();
+    await expect(page.getByText(/^Las escalas 1 y 2 son de [0-9,]+ unidades: cambia o quita una/)).toBeVisible();
     await expect(page.getByTestId('sheet-producto')).toBeVisible(); // no se envió
   });
 
@@ -76,7 +76,7 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     await fila.getByRole('button', { name: 'Editar Canchita Demo' }).click();
     await expect(page.getByTestId('sheet-producto')).toBeVisible();
 
-    await page.getByRole('textbox', { name: 'Nombre *' }).fill('Canchita Demo Editada');
+    await page.getByRole('textbox', { name: 'Nombre', exact: true }).fill('Canchita Demo Editada');
     await page.getByTestId('btn-guardar-producto').click();
 
     await expect(page.getByTestId('sheet-producto')).toBeHidden();
@@ -107,32 +107,33 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
     // Por defecto: categoría con escalas (no Ilimitado) y sin campo de precio fijo.
     await expect(page.getByLabel('Categoría')).toHaveValue('snack');
     await expect(page.getByLabel(/Precio fijo/)).toBeHidden();
-    await page.getByRole('button', { name: '+ Añadir escala' }).click();
+    await page.getByRole('button', { name: 'Añadir escala' }).click();
     await page.getByLabel('Cantidad de la escala 1').fill('50');
 
-    // Cambiar a Ilimitado: aparece el precio fijo, desaparecen (y se descartan) las escalas.
+    // Cambiar a Ilimitado: aparece el precio fijo y las escalas se apartan (avisa que se quitarían).
     await page.getByLabel('Categoría').selectOption('ilimitado');
     await expect(page.getByLabel(/Precio fijo/)).toBeVisible();
-    await expect(page.getByRole('button', { name: '+ Añadir escala' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Añadir escala' })).toBeHidden();
     await expect(page.getByText('no llevan escalas')).toBeVisible();
+    await expect(page.getByText('se quita su escala')).toBeVisible();
 
-    // Volver a snack: se ocultó el precio fijo y el bloque de escalas vuelve vacío.
+    // Volver a snack: se oculta el precio fijo y la escala apartada reaparece intacta.
     await page.getByLabel('Categoría').selectOption('snack');
     await expect(page.getByLabel(/Precio fijo/)).toBeHidden();
-    await expect(page.getByRole('button', { name: '+ Añadir escala' })).toBeVisible();
-    await expect(page.getByLabel('Cantidad de la escala 1')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Añadir escala' })).toBeVisible();
+    await expect(page.getByLabel('Cantidad de la escala 1')).toHaveValue('50');
   });
 
-  test('PG-005 - desactiva con confirmacion y reactiva desde Desactivados', async ({ page }) => {
+  test('PG-005 - desactiva (con Deshacer) y reactiva desde Desactivados', async ({ page }) => {
     await entrarComoInvitado(page);
 
     const fila = page.locator('.prod-row', { hasText: 'Nachos con Queso Demo' });
+    // Desactivar vive en las acciones de la fila (swipe en móvil, o el botón «⋯»).
+    await fila.getByRole('button', { name: 'Acciones de Nachos con Queso Demo' }).click();
     await fila.getByRole('button', { name: 'Desactivar Nachos con Queso Demo' }).click();
 
-    // Confirmación (soft delete, reversible).
-    await expect(page.getByTestId('confirm-desactivar')).toBeVisible();
-    await expect(page.getByText('¿Desactivar “Nachos con Queso Demo”?')).toBeVisible();
-    await page.getByTestId('confirm-desactivar-btn').click();
+    // Es reversible: se desactiva al momento y el aviso ofrece «Deshacer».
+    await expect(page.getByTestId('toast-accion')).toHaveText('Deshacer');
 
     // Pasa a la sección Desactivados (se auto-expande tras desactivar).
     await expect(page.getByRole('button', { name: /Desactivados/ })).toBeVisible();
@@ -141,7 +142,7 @@ test.describe('Productos - gestion de catalogo (modo invitado)', () => {
 
     // Ya no aparece en el picker de cotización.
     await page.goto('/cotizacion');
-    await page.getByRole('button', { name: 'Agregar carrito' }).click();
+    await page.getByRole('button', { name: 'Agregar del catálogo' }).click();
     await expect(page.getByText('Nachos con Queso Demo')).toBeHidden();
 
     // Reactivar lo devuelve al catálogo con sus escalas.

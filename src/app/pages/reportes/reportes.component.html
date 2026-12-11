@@ -1,352 +1,589 @@
-<app-header />
+<app-header titulo="Reportes" [soloMovil]="true" />
 
-<div class="app-shell">
-
-  <div class="page-title">
-    <div class="eyebrow">Análisis</div>
+<main class="screen rep-screen">
+  <header class="large-title">
     <h1>Reportes</h1>
-    <div class="sub">Cotizaciones aceptadas, por fecha de evento.</div>
-  </div>
+    <p class="large-sub">Cotizaciones aceptadas, por fecha de evento.</p>
+  </header>
+  <!-- Al cambiar de periodo las cifras cambian sin mover el foco: se anuncia (QA 21). -->
+  <p class="sr-only" aria-live="polite">{{ anuncioPeriodo }}</p>
 
-  <div class="content">
+  <!-- ══════════ Periodo y comparación ══════════ -->
+  <section class="rep-bar" aria-label="Periodo">
+    <div class="seg seg--presets" role="group" aria-label="Atajos de periodo"
+         style="--n: 4"
+         [style.--i]="['mes', 'meses6', 'anio', 'todo'].indexOf(presetActivo)"
+         [class.is-none]="presetActivo === 'custom'">
+      <span class="seg-thumb" aria-hidden="true"></span>
+      <button type="button" class="seg-btn" data-testid="preset-mes"
+              [class.on]="presetActivo === 'mes'"
+              [attr.aria-pressed]="presetActivo === 'mes'"
+              (click)="aplicarPreset('mes')">Mes</button>
+      <button type="button" class="seg-btn" data-testid="preset-meses6"
+              aria-label="Últimos 6 meses"
+              [class.on]="presetActivo === 'meses6'"
+              [attr.aria-pressed]="presetActivo === 'meses6'"
+              (click)="aplicarPreset('meses6')">6 meses</button>
+      <button type="button" class="seg-btn" data-testid="preset-anio"
+              aria-label="Este año"
+              [class.on]="presetActivo === 'anio'"
+              [attr.aria-pressed]="presetActivo === 'anio'"
+              (click)="aplicarPreset('anio')">Año</button>
+      <button type="button" class="seg-btn" data-testid="preset-todo"
+              [class.on]="presetActivo === 'todo'"
+              [attr.aria-pressed]="presetActivo === 'todo'"
+              (click)="aplicarPreset('todo')">Todo</button>
+    </div>
 
-    <!-- ══════════ SECCIÓN · Periodo ══════════ -->
-    <div class="section">
-      <div class="section-title">
-        <span class="num">1</span> Periodo
-      </div>
+    <div class="rep-range">
+      <label class="range-pill" [class.is-custom]="presetActivo === 'custom'">
+        <span class="range-lbl">Desde</span>
+        <input class="range-input" type="date" data-testid="rango-desde"
+               min="1900-01-01" max="2100-12-31"
+               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'desde' || fechaVacia === 'ambas' || fechaFuera === 'desde' ? true : null"
+               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaFuera === 'desde' ? 'err-rango-fuera' : (fechaVacia === 'desde' || fechaVacia === 'ambas') ? 'err-rango-vacio' : null"
+               [value]="desde" (change)="onFechaCambiada('desde', $event)" (blur)="alSalirFecha('desde', $event)" />
+      </label>
+      <span class="range-sep" aria-hidden="true">→</span>
+      <label class="range-pill" [class.is-custom]="presetActivo === 'custom'">
+        <span class="range-lbl">Hasta</span>
+        <input class="range-input" type="date" data-testid="rango-hasta"
+               min="1900-01-01" max="2100-12-31"
+               [attr.aria-invalid]="rangoInvertido || fechaVacia === 'hasta' || fechaVacia === 'ambas' || fechaFuera === 'hasta' ? true : null"
+               [attr.aria-describedby]="rangoInvertido ? 'err-rango' : fechaFuera === 'hasta' ? 'err-rango-fuera' : (fechaVacia === 'hasta' || fechaVacia === 'ambas') ? 'err-rango-vacio' : null"
+               [value]="hasta" (change)="onFechaCambiada('hasta', $event)" (blur)="alSalirFecha('hasta', $event)" />
+      </label>
+    </div>
+    @if (rangoInvertido) {
+      <p class="field-err rango-err" role="alert" id="err-rango" data-testid="rango-invertido">
+        «Desde» es posterior a «Hasta»: cambia una de las dos fechas. Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
+      </p>
+    } @else if (fechaFuera) {
+      <p class="field-err rango-err" role="alert" id="err-rango-fuera" data-testid="rango-fuera">
+        La fecha «{{ fechaFuera === 'desde' ? 'Desde' : 'Hasta' }}» debe estar entre 1900 y 2100. Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
+      </p>
+    } @else if (fechaVacia) {
+      <p class="field-err rango-err" role="alert" id="err-rango-vacio" data-testid="rango-incompleto">
+        @if (fechaVacia === 'ambas') {Faltan las fechas «Desde» y «Hasta»: elígelas para ver ese periodo.} @else {Falta la fecha «{{ fechaVacia === 'desde' ? 'Desde' : 'Hasta' }}»: elígela para ver ese periodo.} Abajo sigues viendo {{ rangoCorto(resumen?.desde ?? '', resumen?.hasta ?? '') || 'el periodo anterior' }}.
+      </p>
+    } @else if (presetActivo === 'todo' && resumen && !cargando && resumen.desde === resumen.hasta) {
+      <p class="rango-nota" data-testid="rango-todo-un-dia">
+        «Todo» va del primer al último evento de tu agenda, y por ahora todos son del {{ formatearFecha(resumen.desde) }}.
+      </p>
+    }
 
-      <div class="chips">
-        <button type="button" class="chip" data-testid="preset-mes"
-                [class.on]="presetActivo === 'mes'"
-                (click)="aplicarPreset('mes')">Este mes</button>
-        <button type="button" class="chip" data-testid="preset-meses6"
-                [class.on]="presetActivo === 'meses6'"
-                (click)="aplicarPreset('meses6')">Últimos 6 meses</button>
-        <button type="button" class="chip" data-testid="preset-anio"
-                [class.on]="presetActivo === 'anio'"
-                (click)="aplicarPreset('anio')">Este año</button>
-        <button type="button" class="chip" data-testid="preset-todo"
-                [class.on]="presetActivo === 'todo'"
-                (click)="aplicarPreset('todo')">Todo</button>
-      </div>
-
-      <div class="row-2 rango">
-        <div class="field">
-          <label for="rep-desde">Desde</label>
-          <input id="rep-desde" class="input" type="date" data-testid="rango-desde"
-                 [value]="desde" (change)="onFechaCambiada('desde', $event)" />
-        </div>
-        <div class="field">
-          <label for="rep-hasta">Hasta</label>
-          <input id="rep-hasta" class="input" type="date" data-testid="rango-hasta"
-                 [value]="hasta" (change)="onFechaCambiada('hasta', $event)" />
-        </div>
-      </div>
-
-      <div class="comparar-lbl">Comparar con</div>
-      <div class="chips">
-        <button type="button" class="chip" data-testid="comparar-anterior"
-                [class.on]="modoComparacion === 'anterior'"
-                (click)="cambiarComparacion('anterior')">Periodo anterior</button>
-        <button type="button" class="chip" data-testid="comparar-anio"
-                [class.on]="modoComparacion === 'anio'"
+    @if (presetActivo !== 'todo') {
+    <div class="rep-compare">
+      <span class="rep-compare-lbl" id="lbl-comparar">Comparar con</span>
+      <div class="seg" role="group" aria-labelledby="lbl-comparar"
+           style="--n: 2"
+           [style.--i]="modoEfectivo === 'anterior' ? 0 : 1">
+        <span class="seg-thumb" aria-hidden="true"></span>
+        <button type="button" class="seg-btn" data-testid="comparar-anterior"
+                [class.on]="modoEfectivo === 'anterior'"
+                [attr.aria-pressed]="modoEfectivo === 'anterior'"
+                (click)="cambiarComparacion('anterior')">Periodo previo</button>
+        <button type="button" class="seg-btn" data-testid="comparar-anio"
+                [class.on]="modoEfectivo === 'anio'"
+                [attr.aria-pressed]="modoEfectivo === 'anio'"
+                [disabled]="anioSolapa"
+                [attr.aria-describedby]="anioSolapa ? 'nota-solapa' : null"
                 (click)="cambiarComparacion('anio')">Año pasado</button>
       </div>
     </div>
-
-    @if (error) {
-      <div class="error-banner" data-testid="reportes-error">{{ error }}</div>
+    @if (anioSolapa) {
+      <p class="rango-nota" id="nota-solapa" data-testid="nota-solapa">El periodo dura más de un año: se compara con el periodo previo (con el año pasado se pisarían).</p>
     }
-
-    @if (cargando) {
-      <div class="section">
-        <div class="skeleton-row">
-          <div class="sk-line w-40"></div>
-          <div class="sk-line w-full"></div>
-          <div class="sk-line w-72"></div>
-          <div class="sk-line w-56"></div>
-        </div>
-      </div>
     }
+  </section>
 
-    @if (!cargando && resumen) {
+  @if (error) {
+    <div class="error-banner" data-testid="reportes-error" role="alert">
+      {{ error }}
+      <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar(); vigilarFoco($event.currentTarget)">Reintentar</button>
+    </div>
+  }
 
-      <!-- ══════════ SECCIÓN · Resumen ══════════ -->
-      <div class="section">
-        <div class="section-title">
-          <span class="num">2</span> Resumen
-          <span class="meta">{{ rangoCorto(resumen.desde, resumen.hasta) }}</span>
-        </div>
+  @if (cargando) {
+    <div class="hgrid" aria-busy="true">
+      <div class="hcard hcard--hero"><span class="sk w-45"></span><span class="sk sk-big"></span><span class="sk w-60"></span></div>
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="hcard"><span class="sk w-60"></span><span class="sk sk-mid"></span></div>
+      }
+    </div>
+  }
 
-        <div class="kpi-hero" data-testid="kpi-ingreso">
-          <div class="lbl">Ingreso aceptado</div>
-          <div class="big">S/ {{ resumen.ingresoAceptado | number:'1.2-2' }}</div>
-          <div class="hero-foot">
+  @if (!cargando && resumen) {
+    <div class="rep-body">
+
+      <!-- ══════════ En corto (móvil): las tres respuestas que más se buscan ══════════ -->
+      @if (hayDatos) {
+        <section class="group rep-corto" aria-label="En corto">
+          <a class="cell corto-row" href="#sec-top" (click)="irA($event, 'sec-top')">
+            <span class="corto-lbl">Lo más vendido del catálogo</span>
+            <span class="corto-val">{{ masVendido }}</span>
+          </a>
+          <a class="cell corto-row" href="#sec-clientes" (click)="irA($event, 'sec-clientes')">
+            <span class="corto-lbl">Clientes que repiten</span>
+            <span class="corto-val">
+              @if (resumen.clientesRecurrentes.length === 0) { Ninguno aún }
+              @else if (resumen.clientesRecurrentes.length >= topeServidor) { {{ topeServidor }} o más clientes }
+              @else { {{ resumen.clientesRecurrentes.length }} {{ resumen.clientesRecurrentes.length === 1 ? 'cliente' : 'clientes' }} }
+            </span>
+          </a>
+        </section>
+      }
+
+      <!-- ══════════ Resumen (tarjetas tipo Salud) ══════════ -->
+      <section class="hgrid" aria-label="Resumen del periodo">
+
+        <!-- Ingreso: tarjeta principal con la tendencia mensual -->
+        <article class="hcard hcard--hero" data-testid="kpi-ingreso">
+          <header class="hcard-head">
+            <span class="hcard-ico ico-rose" aria-hidden="true">
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 20h16M7 16.5v-5M12 16.5V6.5M17 16.5v-8"/>
+              </svg>
+            </span>
+            <span class="hcard-t">Ingreso aceptado</span>
+            <span class="hcard-when">{{ rangoCorto(resumen.desde, resumen.hasta) }}</span>
+          </header>
+          <div class="hcard-val hcard-val--xl num" [attr.data-largo]="largo(resumen.ingresoAceptado)" [style.--cifras]="cifras(resumen.ingresoAceptado, true)"><span class="cur">S/</span>{{ resumen.ingresoAceptado | number:'1.2-2' }}</div>
+          <div class="hcard-foot">
             <span>{{ resumen.cotizacionesAceptadas }}
-              cotización{{ resumen.cotizacionesAceptadas !== 1 ? 'es' : '' }} aceptada{{ resumen.cotizacionesAceptadas !== 1 ? 's' : '' }}</span>
-            @if (comparado) {
-              <span class="delta" [class]="claseDelta(comparado.deltaIngreso)" data-testid="kpi-delta">
-                {{ formatearDelta(comparado.deltaIngreso) }}
-                <small>{{ etiquetaComparacion }}</small>
+              {{ resumen.cotizacionesAceptadas !== 1 ? 'cotizaciones aceptadas' : 'cotización aceptada' }}</span>
+            @if (comparado && comparado.deltaIngreso !== null) {
+              <span class="delta" [class]="'delta ' + claseDelta(comparado.deltaIngreso)" data-testid="kpi-delta">
+                {{ formatearDelta(comparado.deltaIngreso) }} <small>{{ etiquetaComparacion }}</small>
               </span>
             }
           </div>
-        </div>
 
-        @if (resumen.periodoEnCurso) {
-          <div class="nota-curso">
-            Este periodo aún no termina, así que la comparación va en desventaja.
-          </div>
-        }
-
-        <div class="kpi-grid">
-          <div class="kpi" data-testid="kpi-ticket">
-            <div class="lbl">Ticket promedio</div>
-            <div class="val">
-              @if (resumen.ticketPromedio !== null) {
-                S/ {{ resumen.ticketPromedio | number:'1.0-0' }}
-              } @else { — }
+          @if (hayDatos) {
+            <!-- Los mismos datos, en tabla, para lectores de pantalla (el gráfico es solo visual). Fuera del
+                 contenedor que se desplaza y dentro de un div: una tabla no se encoge a 1 px y
+                 hacía desplazable el gráfico por dentro, que con la rueda quedaba en blanco (QA 32). -->
+            <div class="sr-only"><table>
+              <caption>Ingresos por {{ porAnio ? 'año' : 'mes' }} de cotizaciones aceptadas</caption>
+              <thead><tr><th scope="col">{{ porAnio ? 'Año' : 'Mes' }}</th><th scope="col">Ingreso</th><th scope="col">Eventos</th></tr></thead>
+              <tbody>
+                @for (b of barras; track b.clave) {
+                  <tr>
+                    <th scope="row">{{ b.etiqueta }}{{ b.tipo === 'actual' ? (porAnio ? ' (año en curso)' : ' (mes en curso)') : b.tipo === 'futuro' ? ' (por venir)' : '' }}</th>
+                    <td>S/&nbsp;{{ b.ingreso | number:'1.2-2' }}</td>
+                    <td>{{ b.cantidad }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table></div>
+            <div class="chart-wrap" data-testid="chart-ingresos" [class.is-scroll]="minAnchoGrafico"
+                 [attr.role]="minAnchoGrafico ? 'group' : null"
+                 [attr.aria-label]="minAnchoGrafico ? 'Gráfico de ingresos: se desplaza a los lados' : null">
+              <div class="chart-inner" [style.min-width.px]="minAnchoGrafico">
+                <svg class="chart" [attr.viewBox]="'0 0 ' + anchoGrafico + ' ' + (baseY + 1)"
+                     preserveAspectRatio="none" role="img"
+                     [attr.aria-label]="'Ingresos ' + (porAnio ? 'anuales' : 'mensuales') + ' de cotizaciones aceptadas entre ' +
+                                        formatearFecha(resumen.desde) + ' y ' + formatearFecha(resumen.hasta)">
+                  <title>Ingresos por {{ porAnio ? 'año' : 'mes' }}</title>
+                  <line class="chart-base" x1="0" [attr.y1]="baseY + 0.5" [attr.x2]="anchoGrafico" [attr.y2]="baseY + 0.5"
+                        vector-effect="non-scaling-stroke" />
+                  @for (b of barras; track b.clave; let i = $index) {
+                    <rect [attr.x]="b.x" [attr.y]="b.y"
+                          [attr.width]="b.ancho" [attr.height]="b.alto"
+                          rx="2.5" [attr.class]="'bar bar-' + b.tipo"
+                          [class.sel]="barraSeleccionada?.clave === b.clave"
+                          [style.animation-delay.ms]="i * 22"
+                          (click)="seleccionarBarra(b)"><title>{{ b.etiqueta }}: S/&nbsp;{{ b.ingreso | number:'1.2-2' }}</title></rect>
+                  }
+                </svg>
+                <div class="x-labels" aria-hidden="true">
+                  @for (b of barras; track b.clave) {
+                    @if (b.mostrarEtiqueta) {
+                      <span [class]="'xl xl-' + b.tipo"
+                            [style.left.%]="(b.x + b.ancho / 2) / anchoGrafico * 100">{{ b.etiqueta }}</span>
+                    }
+                  }
+                </div>
+              </div>
             </div>
-            @if (comparado) {
-              <div class="hint">
-                <span class="delta-sm" [class]="claseDelta(comparado.deltaTicket)">
-                  {{ formatearDelta(comparado.deltaTicket) }}
-                </span> por evento
+            @if (barraSeleccionada) {
+              <div class="chart-tip">
+                <strong>{{ barraSeleccionada.etiqueta }}</strong>
+                · S/&nbsp;{{ barraSeleccionada.ingreso | number:'1.2-2' }}
+                · {{ barraSeleccionada.cantidad }} evento{{ barraSeleccionada.cantidad !== 1 ? 's' : '' }}
+              </div>
+            } @else {
+              <div class="chart-legend" aria-hidden="true">
+                <span><i class="sw sw-pasado"></i>Realizado</span>
+                <span><i class="sw sw-actual"></i>{{ porAnio ? 'Año' : 'Mes' }} en curso</span>
+                <span><i class="sw sw-futuro"></i>Por venir</span>
               </div>
             }
-          </div>
+          } @else {
+            <!-- Sin ventas, la tarjeta quedaba con un gran hueco en blanco en escritorio (QA 30). -->
+            <p class="hcard-note chart-vacio">Aún no hay eventos aceptados en este periodo. Cuando un cliente acepte, aquí verás lo vendido {{ porAnio ? 'año a año' : 'mes a mes' }}.</p>
+          }
+          @if (resumen.periodoEnCurso && periodoEmpezo && hayDatos && comparado) {
+            <p class="hcard-note">{{ presetActivo === 'anio' ? 'El año' : presetActivo === 'mes' ? 'El mes' : 'Este periodo' }} todavía no termina: se compara lo vendido hasta hoy con el periodo anterior completo.</p>
+          }
+        </article>
 
-          <div class="kpi" data-testid="kpi-conversion">
-            <div class="lbl">Conversión</div>
-            <div class="val">
-              @if (resumen.conversion.tasaAceptacion !== null) {
-                {{ resumen.conversion.tasaAceptacion * 100 | number:'1.0-0' }}%
-              } @else { — }
+        <!-- Ticket promedio -->
+        <article class="hcard" data-testid="kpi-ticket" [class.is-open]="!esDesktop && abierta === 'ticket'" [class.is-wide]="ancha('ticket')">
+          <ng-template #cab_ticket>
+            <span class="hcard-head">
+              <span class="hcard-ico ico-coral" aria-hidden="true">
+                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 7.5h16v9H4z"/><circle cx="12" cy="12" r="2.2"/>
+                </svg>
+              </span>
+              <span class="hcard-t">Promedio por evento</span>
+              <svg class="hcard-chev" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+                <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="hcard-val num" [attr.data-largo]="largo(resumen.ticketPromedio)" [style.--cifras]="cifras(resumen.ticketPromedio, false)">
+              @if (resumen.ticketPromedio !== null) { <span class="cur">S/</span>{{ resumen.ticketPromedio | number:'1.0-0' }} } @else { — }
+            </span>
+            @if (comparado) {
+              <span class="hcard-sub">@if (comparado.deltaTicket !== null) {<span class="delta-sm" [class]="'delta-sm ' + claseDelta(comparado.deltaTicket)">{{ formatearDelta(comparado.deltaTicket) }}</span> {{ etiquetaComparacion }}} @else if (resumen.ticketPromedio === null) {Sin eventos en este periodo} @else {Sin eventos {{ etiquetaComparacion.replace('vs ', 'en ') }} para comparar}</span>
+            }
+          </ng-template>
+          <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
+          @if (esDesktop) {
+            <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_ticket" /></div>
+          } @else {
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'ticket'" [attr.aria-controls]="abierta === 'ticket' ? 'mas-ticket' : null" (click)="toggle('ticket')"><ng-container *ngTemplateOutlet="cab_ticket" /></button>
+          }
+          @if (mostrar('ticket')) {
+            <div class="hcard-more" id="mas-ticket">
+              @if (comparado) {
+              <div class="cmp-bars">
+                <div class="cmp-row">
+                  <span class="cmp-lbl">Ahora</span>
+                  <span class="cmp-track"><i class="is-now" [style.width.%]="resumen.ticketPromedio && comparado.ticketPromedio ? (resumen.ticketPromedio >= comparado.ticketPromedio! ? 100 : resumen.ticketPromedio / comparado.ticketPromedio! * 100) : (resumen.ticketPromedio ? 100 : 0)"></i></span>
+                  <span class="cmp-v num">{{ resumen.ticketPromedio !== null ? 'S/ ' + (resumen.ticketPromedio | number:'1.0-0') : '—' }}</span>
+                </div>
+                <div class="cmp-row">
+                  <span class="cmp-lbl">{{ modoEfectivo === 'anterior' ? 'Antes' : 'Año pasado' }}</span>
+                  <span class="cmp-track"><i [style.width.%]="resumen.ticketPromedio && comparado.ticketPromedio ? (comparado.ticketPromedio! >= resumen.ticketPromedio ? 100 : comparado.ticketPromedio! / resumen.ticketPromedio * 100) : (comparado.ticketPromedio ? 100 : 0)"></i></span>
+                  <span class="cmp-v num">{{ comparado.ticketPromedio != null ? 'S/ ' + (comparado.ticketPromedio | number:'1.0-0') : '—' }}</span>
+                </div>
+              </div>
+              <p class="hcard-note">Lo que deja de media cada evento aceptado ({{ etiquetaComparacion }}).</p>
+              } @else {
+              <p class="hcard-note">Lo que deja de media cada evento aceptado.</p>
+              }
             </div>
-            <div class="hint">
+          }
+        </article>
+
+        <!-- Conversión -->
+        <article class="hcard" data-testid="kpi-conversion" [class.is-open]="!esDesktop && abierta === 'conversion'" [class.is-wide]="ancha('conversion')">
+          <ng-template #cab_conversion>
+            <span class="hcard-head">
+              <span class="hcard-ico ico-green" aria-hidden="true">
+                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <span class="hcard-t">Aceptadas</span>
+              <svg class="hcard-chev" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+                <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="conv-row">
+              <span class="hcard-val num">
+                @if (resumen.conversion.tasaAceptacion !== null) { {{ resumen.conversion.tasaAceptacion * 100 | number:'1.0-0' }}% } @else { — }
+              </span>
+              <svg class="conv-ring" viewBox="0 0 36 36" aria-hidden="true">
+                <circle cx="18" cy="18" r="15.9" class="ring-bg"/>
+                <!-- Al 0 % no se pinta el arco: su extremo redondeado dejaba un punto verde. -->
+                @if (arcoConversion !== '0 100') {
+                  <circle cx="18" cy="18" r="15.9" class="ring-fg" [attr.stroke-dasharray]="arcoConversion"/>
+                }
+              </svg>
+            </span>
+            <span class="hcard-sub">
+              <!-- Cuenta también las aceptadas o rechazadas sin pasar por «enviada» (QA 25). -->
               {{ resumen.conversion.aceptadas }} de
               {{ resumen.conversion.aceptadas + resumen.conversion.rechazadas + resumen.conversion.enviadas }}
-              enviadas
+              (sin borradores)
+              @if (comparado && deltaConversionPts !== null) {
+                · <span class="delta-sm" [class]="'delta-sm ' + claseNum(deltaConversionPts)">{{ formatearPts(deltaConversionPts) }}</span>
+              }
+            </span>
+          </ng-template>
+          <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
+          @if (esDesktop) {
+            <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_conversion" /></div>
+          } @else {
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'conversion'" [attr.aria-controls]="abierta === 'conversion' ? 'mas-conv' : null" (click)="toggle('conversion')"><ng-container *ngTemplateOutlet="cab_conversion" /></button>
+          }
+          @if (mostrar('conversion')) {
+            <div class="hcard-more" id="mas-conv">
+              <!-- La barra usa el mismo denominador que el porcentaje: los borradores van aparte (QA 26). -->
+              <div class="stack" aria-hidden="true">
+                <i class="s-ok" [style.width.%]="pctEstado(resumen.conversion.aceptadas)"></i>
+                <i class="s-ko" [style.width.%]="pctEstado(resumen.conversion.rechazadas)"></i>
+                <i class="s-pend" [style.width.%]="pctEstado(resumen.conversion.enviadas)"></i>
+              </div>
+              <ul class="stack-legend">
+                <li><i class="s-ok"></i>Aceptadas <b>{{ resumen.conversion.aceptadas }}</b></li>
+                <li><i class="s-ko"></i>Rechazadas <b>{{ resumen.conversion.rechazadas }}</b></li>
+                <li><i class="s-pend"></i>Esperando <b>{{ resumen.conversion.enviadas }}</b></li>
+              </ul>
+              @if (resumen.conversion.borradores > 0) {
+                <p class="hcard-note" data-testid="conv-borradores">Además, {{ resumen.conversion.borradores }} {{ resumen.conversion.borradores === 1 ? 'borrador sin enviar, que no cuenta' : 'borradores sin enviar, que no cuentan' }} en el porcentaje.</p>
+              }
             </div>
-          </div>
-        </div>
+          }
+        </article>
 
-        @if (resumen.ingresoPotencial > 0) {
-          <div class="pendientes" data-testid="kpi-pendientes">
-            <span class="dot"></span>
-            S/ {{ resumen.ingresoPotencial | number:'1.0-0' }} esperando respuesta
-            en {{ resumen.conversion.enviadas }}
-            cotización{{ resumen.conversion.enviadas !== 1 ? 'es' : '' }}
-          </div>
-        }
-
-        @if (resumen.antelacion.promedioDias !== null) {
-          <div class="micro">
-            Cotizas con {{ resumen.antelacion.promedioDias | number:'1.0-0' }} días de media
-            antes del evento@if (resumen.antelacion.minimoDias !== null) {, el más ajustado
-            {{ resumen.antelacion.minimoDias }}}.
-            @if (resumen.antelacion.descartadas > 0) {
-              <span class="micro-aviso">
-                {{ resumen.antelacion.descartadas }}
-                @if (resumen.antelacion.descartadas === 1) { cotización quedó fuera }
-                @else { cotizaciones quedaron fuera }
-                del cálculo: se registraron después de su evento.
+        <!-- Por cobrar -->
+        <article class="hcard" [class.is-open]="!esDesktop && abierta === 'potencial'" [class.is-wide]="ancha('potencial')">
+          <ng-template #cab_potencial>
+            <span class="hcard-head">
+              <span class="hcard-ico ico-ink" aria-hidden="true">
+                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>
+                </svg>
               </span>
-            }
-          </div>
-        }
-      </div>
+              <span class="hcard-t">Esperando respuesta</span>
+              <svg class="hcard-chev" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+                <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="hcard-val num" [attr.data-largo]="largo(resumen.ingresoPotencial)" [style.--cifras]="cifras(resumen.ingresoPotencial, false)"><span class="cur">S/</span>{{ resumen.ingresoPotencial | number:'1.0-0' }}</span>
+            <span class="hcard-sub">en {{ resumen.conversion.enviadas }} {{ resumen.conversion.enviadas !== 1 ? 'cotizaciones' : 'cotización' }} del periodo</span>
+          </ng-template>
+          <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
+          @if (esDesktop) {
+            <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_potencial" /></div>
+          } @else {
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'potencial'" [attr.aria-controls]="abierta === 'potencial' ? 'mas-pot' : null" (click)="toggle('potencial')"><ng-container *ngTemplateOutlet="cab_potencial" /></button>
+          }
+          @if (mostrar('potencial')) {
+            <div class="hcard-more" id="mas-pot">
+              <p class="hcard-note">Lo que entraría si se aceptan las enviadas con evento en este periodo. Márcalas en la agenda en cuanto el cliente responda.</p>
+              @if (resumen.conversion.enviadas > 0) {
+                <button type="button" class="btn btn-tinted btn-sm" (click)="irPendientes()">Ver todas las pendientes en la agenda</button>
+              }
+            </div>
+          }
+        </article>
+
+        <!-- Antelación -->
+        <article class="hcard" [class.is-open]="!esDesktop && abierta === 'antelacion'" [class.is-wide]="ancha('antelacion')">
+          <ng-template #cab_antelacion>
+            <span class="hcard-head">
+              <span class="hcard-ico ico-peach" aria-hidden="true">
+                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3.5" y="5" width="17" height="15.5" rx="3.2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>
+                </svg>
+              </span>
+              <span class="hcard-t">Cuánto antes te piden</span>
+              <svg class="hcard-chev" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+                <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="hcard-val num">
+              @if (resumen.antelacion.promedioDias !== null) { {{ resumen.antelacion.promedioDias | number:'1.0-0' }} <small>{{ (resumen.antelacion.promedioDias | number:'1.0-0') === '1' ? 'día' : 'días' }}</small> } @else { — }
+            </span>
+            <span class="hcard-sub">de media antes del evento</span>
+          </ng-template>
+          <!-- En escritorio el detalle siempre está a la vista: la cabecera no es un botón. -->
+          @if (esDesktop) {
+            <div class="hcard-btn hcard-static"><ng-container *ngTemplateOutlet="cab_antelacion" /></div>
+          } @else {
+            <button type="button" class="hcard-btn" [attr.aria-expanded]="abierta === 'antelacion'" [attr.aria-controls]="abierta === 'antelacion' ? 'mas-ant' : null" (click)="toggle('antelacion')"><ng-container *ngTemplateOutlet="cab_antelacion" /></button>
+          }
+          @if (mostrar('antelacion')) {
+            <div class="hcard-more" id="mas-ant">
+              @if (resumen.antelacion.minimoDias !== null) {
+                <p class="hcard-note">El pedido más ajustado se cotizó {{ resumen.antelacion.minimoDias === 0 ? 'el mismo día' : resumen.antelacion.minimoDias + (resumen.antelacion.minimoDias === 1 ? ' día antes' : ' días antes') }}.</p>
+              }
+              @if (resumen.antelacion.descartadas > 0) {
+                <p class="hcard-note">
+                  {{ resumen.antelacion.descartadas }}
+                  @if (resumen.antelacion.descartadas === 1) { cotización quedó fuera } @else { cotizaciones quedaron fuera }
+                  del cálculo: {{ resumen.antelacion.descartadas === 1 ? 'se registró' : 'se registraron' }} después de su evento.
+                </p>
+              }
+              @if (resumen.antelacion.minimoDias === null && resumen.antelacion.descartadas === 0) {
+                <p class="hcard-note">Aún no hay datos suficientes en este periodo.</p>
+              }
+            </div>
+          }
+        </article>
+      </section>
 
       @if (!hayDatos) {
-        <!-- ══════════ Vacío ══════════ -->
-        <div class="section">
-          <div class="empty-block" data-testid="reportes-empty">
-            <div class="empty-icon">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
-                <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor"
-                      stroke-width="1.8" stroke-linecap="round"/>
+        <div class="group rep-empty-card">
+          <div class="empty" data-testid="reportes-empty">
+            <span class="empty-icon" aria-hidden="true">
+              <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none">
+                <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
               </svg>
-            </div>
-            <div class="empty-title">Sin cotizaciones aceptadas</div>
-            <div class="empty-sub">
-              No hay eventos aceptados entre {{ formatearFecha(resumen.desde) }}
-              y {{ formatearFecha(resumen.hasta) }}. Prueba con otro periodo.
-            </div>
+            </span>
+            <span class="empty-title">Sin cotizaciones aceptadas</span>
+            <span class="empty-sub">
+              @if (resumen.desde === resumen.hasta) {
+                No hay eventos aceptados el {{ formatearFecha(resumen.desde) }}. Prueba con otro periodo.
+              } @else {
+                No hay eventos aceptados entre el {{ formatearFecha(resumen.desde) }}
+                y el {{ formatearFecha(resumen.hasta) }}. Prueba con otro periodo.
+              }
+            </span>
           </div>
         </div>
       } @else {
 
-        <!-- ══════════ SECCIÓN · Ingresos por mes ══════════ -->
-        <div class="section">
-          <div class="section-title">
-            <span class="num">3</span> Ingresos por {{ porAnio ? 'año' : 'mes' }}
-            @if (porAnio) {
-              <span class="meta">rango largo</span>
-            }
-          </div>
-
-          <div class="chart-wrap" data-testid="chart-ingresos">
-            <svg class="chart" [attr.viewBox]="'0 0 ' + anchoGrafico + ' 118'"
-                 preserveAspectRatio="none" role="img"
-                 [style.min-width.px]="minAnchoGrafico"
-                 [attr.aria-label]="'Ingresos mensuales de cotizaciones aceptadas entre ' +
-                                    formatearFecha(resumen.desde) + ' y ' + formatearFecha(resumen.hasta)">
-              <title>Ingresos por mes</title>
-
-              <line x1="0" [attr.y1]="baseY + 0.5" [attr.x2]="anchoGrafico" [attr.y2]="baseY + 0.5"
-                    stroke="#E8D5CD" stroke-width="1" />
-
-              @for (b of barras; track b.clave) {
-                <rect [attr.x]="b.x" [attr.y]="b.y"
-                      [attr.width]="b.ancho" [attr.height]="b.alto"
-                      rx="2" [attr.class]="'bar bar-' + b.tipo"
-                      [class.sel]="barraSeleccionada?.clave === b.clave"
-                      (click)="seleccionarBarra(b)" />
-              }
-
-              <g class="x-labels">
-                @for (b of barras; track b.clave) {
-                  @if (b.mostrarEtiqueta) {
-                    <text [attr.x]="b.x + b.ancho / 2" y="104"
-                          text-anchor="middle" [attr.class]="'lbl-' + b.tipo">{{ b.etiqueta }}</text>
-                  }
-                }
-              </g>
-            </svg>
-          </div>
-
-          @if (barraSeleccionada) {
-            <div class="chart-tip">
-              <strong>{{ barraSeleccionada.etiqueta }}</strong>
-              · S/ {{ barraSeleccionada.ingreso | number:'1.2-2' }}
-              · {{ barraSeleccionada.cantidad }}
-              evento{{ barraSeleccionada.cantidad !== 1 ? 's' : '' }}
+        <div class="rep-cols">
+          <!-- ══════════ Productos ══════════ -->
+          <section class="hsec" aria-labelledby="sec-top">
+            <div class="hsec-head">
+              <h2 id="sec-top">Más vendidos</h2>
+              <!-- Dice su criterio: ordena por soles y deja aparte lo hecho a medida (QA 28). -->
+              @if (resumen.topProductos.length > 0) {<span class="meta">{{ resumen.topProductos.length >= topeServidor ? 'Los ' + topeServidor + ' con más ingresos' : 'Por ingresos' }} · solo catálogo</span>}
             </div>
-          } @else {
-            <div class="chart-legend">
-              <span><i class="sw pasado"></i>Realizado</span>
-              <span><i class="sw actual"></i>{{ porAnio ? 'Año' : 'Mes' }} en curso</span>
-              <span><i class="sw futuro"></i>Por venir</span>
-            </div>
-          }
-        </div>
-
-        <!-- ══════════ SECCIÓN · Productos ══════════ -->
-        <div class="section">
-          <div class="section-title">
-            <span class="num">4</span> Productos más vendidos
-            <span class="meta">Top {{ resumen.topProductos.length }}</span>
-          </div>
-
-          @if (resumen.topProductos.length > 0) {
-            <div class="rank" data-testid="top-productos">
-              @for (p of resumen.topProductos; track p.productoId) {
-                <div class="rank-row">
-                  <div class="rank-top">
-                    <span class="rank-name">{{ p.nombre }}</span>
-                    <span class="rank-amt">S/ {{ p.ingreso | number:'1.0-0' }}</span>
-                  </div>
-                  <div class="track"><i [style.width.%]="anchoRanking(p.ingreso)"></i></div>
-                  <div class="rank-sub">
-                    en {{ p.vecesCotizado }} evento{{ p.vecesCotizado !== 1 ? 's' : '' }}
-                    @if (p.cantidadTotal > 0) { · {{ p.cantidadTotal | number }} porciones }
-                  </div>
-                </div>
-              }
-            </div>
-          } @else {
-            <div class="vacio-inline">Ningún producto del catálogo se vendió en este periodo.</div>
-          }
-
-          @if (resumen.productosSinSalida.length > 0) {
-            <button type="button" class="toggle" data-testid="sin-salida-toggle"
-                    [attr.aria-expanded]="sinSalidaOpen"
-                    (click)="sinSalidaOpen = !sinSalidaOpen">
-              <svg class="caret" [class.open]="sinSalidaOpen"
-                   width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.6"
-                      stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              Sin ventas en este periodo
-              <span class="count">({{ resumen.productosSinSalida.length }})</span>
-            </button>
-
-            @if (sinSalidaOpen) {
-              <div class="sin-salida" data-testid="sin-salida-lista">
-                @for (p of resumen.productosSinSalida; track p.productoId) {
-                  <div class="ss-row">
-                    <span class="ss-name">{{ p.nombre }}</span>
-                    <span class="ss-cat">{{ p.categoria }}</span>
-                  </div>
-                }
-              </div>
-            }
-          }
-
-          @if (resumen.itemsFueraCatalogo.total > 0) {
-            <div class="fuera">
-              <div class="fuera-head">
-                Fuera de catálogo
-                <span class="fuera-amt">S/ {{ resumen.itemsFueraCatalogo.ingreso | number:'1.0-0' }}</span>
-              </div>
-              <div class="fuera-sub">
-                {{ resumen.itemsFueraCatalogo.total }}
-                ítem{{ resumen.itemsFueraCatalogo.total !== 1 ? 's' : '' }} escrito{{ resumen.itemsFueraCatalogo.total !== 1 ? 's' : '' }} a mano.
-                Si alguno se repite, quizá deba estar en el catálogo.
-              </div>
-              @if (resumen.itemsFueraCatalogo.top.length > 0) {
-                <div class="fuera-chips">
-                  @for (i of resumen.itemsFueraCatalogo.top; track i.descripcion) {
-                    <span class="fuera-chip">{{ i.descripcion }} <b>×{{ i.veces }}</b></span>
+            <div class="group">
+              @if (resumen.topProductos.length > 0) {
+                <div class="rank" data-testid="top-productos">
+                  @for (p of topVisible; track p.productoId; let i = $index) {
+                    <div class="cell rank-row">
+                      <span class="rank-pos" aria-hidden="true">{{ i + 1 }}</span>
+                      <span class="rank-body">
+                        <span class="rank-top">
+                          <span class="rank-name">{{ p.nombre }}</span>
+                          <span class="rank-amt num">S/&nbsp;{{ p.ingreso | number:'1.0-0' }}</span>
+                        </span>
+                        <span class="track"><i [style.width.%]="anchoRanking(p.ingreso)"></i></span>
+                        <span class="rank-sub">
+                          en {{ p.vecesCotizado }} evento{{ p.vecesCotizado !== 1 ? 's' : '' }}
+                          @if (p.cantidadTotal > 0) { · {{ p.cantidadTotal | number }} porciones }
+                        </span>
+                      </span>
+                    </div>
                   }
                 </div>
+                @if (resumen.topProductos.length > 3) {
+                  <button type="button" class="cell toggle" [attr.aria-expanded]="topCompleto" (click)="topCompleto = !topCompleto">
+                    {{ topCompleto ? 'Ver menos' : 'Ver los ' + resumen.topProductos.length + (resumen.topProductos.length >= topeServidor ? ' primeros' : '') }}
+                    <svg class="chev chev-rot" [class.open]="topCompleto" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+                      <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                }
+              } @else {
+                <div class="cell vacio-inline">Ningún producto del catálogo se vendió en este periodo.</div>
               }
-            </div>
-          }
-        </div>
 
-        <!-- ══════════ SECCIÓN · Tipo de evento ══════════ -->
-        @if (resumen.porTipoEvento.length > 0) {
-          <div class="section">
-            <div class="section-title">
-              <span class="num">5</span> Por tipo de evento
-            </div>
-            <div class="tipos" data-testid="por-tipo-evento">
-              @for (t of resumen.porTipoEvento; track t.tipoEvento) {
-                <div class="tipo-row">
-                  <span class="tipo-nm">{{ t.tipoEvento || 'Sin especificar' }}</span>
-                  <span class="tipo-ct">{{ t.cantidad }}</span>
-                  <span class="tipo-mn">S/ {{ t.ingreso | number:'1.0-0' }}</span>
-                  <span class="tipo-pc">{{ porcentaje(t.ingreso) | number:'1.0-0' }}%</span>
-                </div>
-              }
-            </div>
-          </div>
-        }
-
-        <!-- ══════════ SECCIÓN · Clientes que repiten ══════════ -->
-        @if (resumen.clientesRecurrentes.length > 0) {
-          <div class="section">
-            <div class="section-title">
-              <span class="num">6</span> Clientes que repiten
-            </div>
-            <div class="clientes" data-testid="clientes-recurrentes">
-              @for (c of resumen.clientesRecurrentes; track c.telefono) {
-                <button type="button" class="cli-row" (click)="verCliente(c.telefono)">
-                  <span class="cli-tel">{{ c.telefono }}</span>
-                  <span class="cli-ev">{{ c.eventos }} eventos</span>
-                  <span class="cli-mn">S/ {{ c.ingreso | number:'1.0-0' }}</span>
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.6"
-                          stroke-linecap="round" stroke-linejoin="round"/>
+              @if (resumen.productosSinSalida.length > 0) {
+                <button type="button" class="cell toggle" data-testid="sin-salida-toggle"
+                        [attr.aria-expanded]="sinSalidaOpen"
+                        (click)="sinSalidaOpen = !sinSalidaOpen">
+                  Sin ventas en este periodo
+                  <span class="count">({{ resumen.productosSinSalida.length }})</span>
+                  <svg class="chev chev-rot" [class.open]="sinSalidaOpen" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+                    <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
                 </button>
+                @if (sinSalidaOpen) {
+                  <div class="sin-salida" data-testid="sin-salida-lista">
+                    @for (p of resumen.productosSinSalida; track p.productoId) {
+                      <div class="cell ss-row">
+                        <span class="ss-name">{{ p.nombre }}</span>
+                        <span class="ss-cat">{{ categoria(p.categoria) }}</span>
+                      </div>
+                    }
+                  </div>
+                }
               }
             </div>
-          </div>
-        }
+
+            @if (resumen.itemsFueraCatalogo.total > 0) {
+              <div class="fuera">
+                <div class="fuera-head">
+                  <span>Fuera de catálogo</span>
+                  <span class="fuera-amt num">S/&nbsp;{{ resumen.itemsFueraCatalogo.ingreso | number:'1.0-0' }}</span>
+                </div>
+                <p class="fuera-sub">
+                  {{ resumen.itemsFueraCatalogo.total }}
+                  ítem{{ resumen.itemsFueraCatalogo.total !== 1 ? 's' : '' }} escrito{{ resumen.itemsFueraCatalogo.total !== 1 ? 's' : '' }} a mano.
+                  Si alguno se repite, quizá deba estar en el catálogo.
+                </p>
+                @if (fueraTop.length > 0) {
+                  <div class="fuera-chips">
+                    @for (i of fueraTop; track i.descripcion) {
+                      <span class="fuera-chip">{{ i.descripcion }} · <b>{{ i.veces }} {{ i.veces === 1 ? 'vez' : 'veces' }}</b></span>
+                    }
+                    @if (fueraSinListar > 0) {
+                      <span class="fuera-chip">y {{ fueraSinListar }} {{ fueraSinListar === 1 ? 'ítem más' : 'ítems más' }}</span>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </section>
+
+          <!-- ══════════ Tipo de evento ══════════ -->
+          @if (resumen.porTipoEvento.length > 0) {
+            <section class="hsec" aria-labelledby="sec-tipos">
+              <div class="hsec-head"><h2 id="sec-tipos">Por tipo de evento</h2></div>
+              <div class="group tipos" data-testid="por-tipo-evento">
+                @for (t of resumen.porTipoEvento; track t.tipoEvento; let i = $index) {
+                  <div class="cell tipo-row">
+                    <span class="tipo-body">
+                      <span class="tipo-top">
+                        <span class="tipo-nm">{{ t.tipoEvento || 'Sin especificar' }}</span>
+                        <span class="tipo-mn num">S/&nbsp;{{ t.ingreso | number:'1.0-0' }}</span>
+                      </span>
+                      <span class="track track--peach"><i [style.width.%]="porcentaje(t.ingreso)"></i></span>
+                      <span class="tipo-sub">
+                        <span>{{ t.cantidad }} evento{{ t.cantidad !== 1 ? 's' : '' }}</span>
+                        <span class="tipo-pc">{{ porcentajeTipo(i) }}%</span>
+                      </span>
+                    </span>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- ══════════ Clientes que repiten ══════════ -->
+          <section class="hsec" aria-labelledby="sec-clientes">
+            <div class="hsec-head">
+              <h2 id="sec-clientes">Clientes que repiten</h2>
+              @if (resumen.clientesRecurrentes.length >= topeServidor) {<span class="meta">Los {{ topeServidor }} con más eventos</span>}
+            </div>
+            @if (resumen.clientesRecurrentes.length === 0) {
+              <div class="group">
+                <p class="cell cli-vacio">Aún ningún cliente tiene dos o más eventos aceptados en este periodo.</p>
+              </div>
+            } @else {
+              <div class="group" data-testid="clientes-recurrentes">
+                @for (c of resumen.clientesRecurrentes; track c.telefono) {
+                  <button type="button" class="cell cli-row" (click)="verCliente(c.telefono)">
+                    <span class="cli-avatar" aria-hidden="true">
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                        <circle cx="8" cy="5.5" r="2.8" stroke="currentColor" stroke-width="1.5"/>
+                        <path d="M2.8 14c.6-2.7 2.6-4.2 5.2-4.2s4.6 1.5 5.2 4.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                      </svg>
+                    </span>
+                    <span class="cli-body">
+                      <span class="cli-tel">{{ tel(c.telefono) }}</span>
+                      <span class="cli-ev">{{ c.eventos }} {{ c.eventos === 1 ? 'evento' : 'eventos' }}</span>
+                    </span>
+                    <span class="cli-mn num">S/&nbsp;{{ c.ingreso | number:'1.0-0' }}</span>
+                    <svg class="chev" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+                      <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                }
+              </div>
+            }
+          </section>
+        </div>
       }
-    }
-  </div>
-</div>
+    </div>
+  }
+</main>

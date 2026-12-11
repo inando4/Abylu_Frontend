@@ -1,5 +1,8 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
-import { authGuard } from './guards/auth.guard';
+import { ToastService } from './shared/ui/toast.service';
+import { authGuard, sinSesionGuard } from './guards/auth.guard';
+import { cambiosSinGuardarGuard } from './guards/cambios-sin-guardar.guard';
 
 /**
  * Rutas de la aplicación — equivalente a @RequestMapping en Spring.
@@ -15,49 +18,69 @@ import { authGuard } from './guards/auth.guard';
  */
 export const routes: Routes = [
   {
-    path: '',                    // URL raíz: localhost:4200/ (splash, pública)
+    path: '',
+    title: 'Abylu',                    // URL raíz: localhost:4200/ (splash, pública)
     loadComponent: () => import('./pages/splash/splash.component')
       .then(m => m.SplashComponent),
   },
   {
-    path: 'login',               // localhost:4200/login (pública)
+    path: 'login',
+    title: 'Entrar · Abylu',               // localhost:4200/login (pública)
+    canActivate: [sinSesionGuard],
     loadComponent: () => import('./pages/login/login.component')
       .then(m => m.LoginComponent),
   },
   {
-    path: 'cotizacion',          // localhost:4200/cotizacion (modo creación)
+    path: 'cotizacion',
+    title: 'Nueva cotización · Abylu',          // localhost:4200/cotizacion (modo creación)
     canActivate: [authGuard],
     loadComponent: () => import('./pages/cotizacion/cotizacion.component')
       .then(m => m.CotizacionComponent),
   },
   {
-    path: 'cotizacion/:id',      // localhost:4200/cotizacion/42 (modo edición)
+    path: 'cotizacion/:id',
+    title: 'Editar cotización · Abylu',      // localhost:4200/cotizacion/42 (modo edición)
+    data: { recrearPorId: true },
     canActivate: [authGuard],
+    canDeactivate: [cambiosSinGuardarGuard],
     loadComponent: () => import('./pages/cotizacion/cotizacion.component')
       .then(m => m.CotizacionComponent),
   },
   {
-    path: 'historial',           // localhost:4200/historial
+    path: 'historial',
+    title: 'Agenda · Abylu',           // localhost:4200/historial
     canActivate: [authGuard],
     loadComponent: () => import('./pages/historial/historial.component')
       .then(m => m.HistorialComponent),
   },
   {
-    path: 'productos',           // localhost:4200/productos (gestión de catálogo)
+    path: 'productos',
+    title: 'Productos · Abylu',           // localhost:4200/productos (gestión de catálogo)
     canActivate: [authGuard],
     loadComponent: () => import('./pages/productos/productos.component')
       .then(m => m.ProductosComponent),
   },
   {
-    path: 'reportes',            // localhost:4200/reportes (analítica, Tarea 4)
+    path: 'reportes',
+    title: 'Reportes · Abylu',            // localhost:4200/reportes (analítica, Tarea 4)
     canActivate: [authGuard],
     loadComponent: () => import('./pages/reportes/reportes.component')
       .then(m => m.ReportesComponent),
   },
   {
-    path: 'historial/:id',       // localhost:4200/historial/42
+    path: 'historial/:id',
+    title: 'Cotización · Abylu',       // localhost:4200/historial/42
     canActivate: [authGuard],
     loadComponent: () => import('./pages/detalle-cotizacion/detalle-cotizacion.component')
       .then(m => m.DetalleCotizacionComponent),
+  },
+  // Cualquier otra URL lleva a la agenda (o al login, por el guard) en vez de una pantalla en
+  // blanco, y lo dice: sin el aviso parecía que el enlace había funcionado.
+  {
+    path: '**',
+    redirectTo: () => {
+      inject(ToastService).mostrar('Esa página no existe: te llevamos a la agenda.', 'info', 4000);
+      return 'historial';
+    },
   },
 ];

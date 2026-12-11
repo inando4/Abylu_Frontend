@@ -1,412 +1,234 @@
-/* ════════════════════════════════════════════════
-   Gestión de productos — reusa los tokens globales
-   (styles.css). Aquí solo vive lo específico de la
-   página: filas del catálogo, chips de escalas,
-   sheet del formulario y desactivados.
-   ════════════════════════════════════════════════ */
+/* Productos · catálogo agrupado por categoría, sheet de formulario estilo iOS. */
 
-/* ── Buscador del catálogo (mismo lenguaje que el buscador del picker) ── */
-.search-wrap {
-  position: relative;
-  margin-bottom: 14px;
-}
-.search {
-  width: 100%;
-  background: #fff;
-  border: 1.5px solid var(--color-line);
-  border-radius: var(--r-sm);
-  padding: 11px 40px 11px 14px;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--color-ink);
-  outline: none;
-  transition: border-color .15s, box-shadow .15s;
-}
-.search::placeholder { color: var(--color-ink-3); font-weight: 500; }
-.search:focus {
-  border-color: var(--color-ink);
-  box-shadow: 0 0 0 3px rgba(51, 39, 42, 0.12);
-}
-.search::-webkit-search-cancel-button { display: none; }
-.search-clear {
+.nav-new { gap: 4px; }
+.nav-new-extra { display: none; }
+.prod-search { margin-top: 16px; }
+.catalog-meta { margin: 12px 16px 0; font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.catalog-meta > span + span::before { content: " · " / ", "; white-space: pre; }
+
+/* ── Filas ── */
+/* Fila estilo Ajustes: tocar edita; deslizar (o ⋯) revela «Desactivar». */
+.prod-row + .prod-row::before {
+  content: "";
   position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 24px;
-  height: 24px;
-  min-height: 24px;
-  padding: 0;
-  border: none;
-  background: var(--color-cream-2);
-  color: var(--color-ink-2);
-  border-radius: 50%;
-  font-size: 17px;
-  line-height: 1;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: all .15s;
+  z-index: 2;
+  top: 0;
+  left: 70px;
+  right: 0;
+  height: var(--hairline);
+  background: var(--separator);
+  pointer-events: none;
 }
-.search-clear:hover {
-  background: var(--color-ink);
-  color: var(--color-cream);
-}
-
-/* ── Grupos por categoría ── */
-.grupo { margin-bottom: 16px; }
-.grupo:last-of-type { margin-bottom: 0; }
-
-.grupo-label {
+.swipe-fg { display: flex; align-items: stretch; }
+.prod-main {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: var(--color-ink-3);
-  margin: 0 2px 8px;
-}
-.grupo-label .count { font-weight: 700; opacity: 0.75; }
-
-/* ── Filas de producto ── */
-.prod-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.prod-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: #fff;
-  border: 1.5px solid var(--color-line-2);
-  border-radius: var(--r-md);
-  padding: 12px 14px;
-}
-.prod-main { flex: 1; min-width: 0; }
-.prod-name {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--color-ink);
-  line-height: 1.25;
-  overflow-wrap: break-word;
-}
-
-/* Chips de precios: la estructura de precios visible de un vistazo.
-   Rose-soft para escalas (acento suave), crema para el precio fijo. */
-.prod-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 6px;
-}
-.chip-escala {
-  background: var(--color-terracotta-soft);
-  color: var(--color-ink);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.chip-precio {
-  background: var(--color-cream-2);
-  color: var(--color-ink-2);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.chip-inactivo {
-  background: var(--color-cream-3);
-  color: var(--color-ink-2);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-.sin-precio {
-  font-size: 11px;
-  color: var(--color-ink-3);
-  font-weight: 600;
-}
-
-/* ── Acciones por fila ── */
-.prod-actions {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.icon-btn {
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
-  padding: 0;
-  border: 1px solid var(--color-line);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--color-ink-2);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: background .15s, color .15s, border-color .15s;
-}
-.icon-btn:hover {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-  color: var(--color-cream);
-}
-.icon-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(51, 39, 42, 0.25);
-}
-
-.btn-nuevo {
-  width: 100%;
-  margin-top: 14px;
-}
-
-.empty {
-  padding: 14px 4px;
-  color: var(--color-ink-3);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-/* ── Skeleton (mismo lenguaje que historial) ── */
-.skeleton-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.skeleton-row {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px;
-  background: #fff;
-  border: 1px solid var(--color-line-2);
-  border-radius: var(--r-md);
-}
-
-/* ── Desactivados ── */
-.toggle-desactivados {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 0;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--color-ink-2);
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  min-height: 64px;
+  padding: 12px 4px 12px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   text-align: left;
+  cursor: pointer;
 }
-.toggle-desactivados .count {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--color-ink-3);
-}
-.toggle-desactivados:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(51, 39, 42, 0.18);
-  border-radius: 8px;
-}
-.caret {
-  transition: transform .15s ease;
-  color: var(--color-ink-3);
-}
-.caret.open { transform: rotate(90deg); }
-
-.desactivados-list { margin-top: 12px; }
-
-.prod-row.inactiva {
-  background: var(--color-cream);
-  opacity: 0.75;
-}
-.prod-row.inactiva .prod-name { color: var(--color-ink-2); }
-
-.btn-reactivar {
+.prod-main:active { background: var(--fill); }
+.prod-main:focus-visible { outline-offset: -3px; border-radius: 14px; }
+.prod-main .chev { margin-left: 4px; }
+.prod-ava {
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
-  min-height: 36px;
-  padding: 7px 14px;
-  background: #fff;
-  border: 1px solid var(--color-ink);
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--fill-quiet);
+  box-shadow: inset 0 0 0 0.5px rgba(64, 44, 52, 0.08);
+  font-size: 1.3125rem;
+  line-height: 1;
+}
+.prod-ava.is-off { filter: grayscale(0.8); opacity: 0.6; }
+.prod-text { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.prod-name { font-size: 1rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.012em; overflow-wrap: anywhere; }
+.prod-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.prod-more {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  margin-right: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.prod-more:active { background: var(--fill); }
+.swipe-row.is-open .prod-more { background: transparent; }
+.prod-more[aria-expanded="true"] { color: var(--accent-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .prod-main:hover { background: color-mix(in srgb, var(--fill) 40%, transparent); }
+  .prod-more:hover { background: var(--fill-quiet); color: var(--ink); }
+  /* Con ratón, «⋯» aparece al pasar por la fila o al llegar con el teclado. */
+}
+.prod-row.inactiva { gap: 12px; padding-top: 12px; padding-bottom: 12px; }
+
+.chip {
+  padding: 3px 9px;
   border-radius: 999px;
-  color: var(--color-ink);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background .15s, color .15s, opacity .12s;
+  background: var(--fill-quiet);
+  box-shadow: inset 0 0 0 0.5px rgba(64, 44, 52, 0.12);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.btn-reactivar:hover:not(:disabled) {
-  background: var(--color-ink);
-  color: var(--color-cream);
-}
-.btn-reactivar:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* ════════════════════════════════════════════════
-   Bottom-sheet del formulario (patrón del picker)
-   ════════════════════════════════════════════════ */
-.backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(43, 29, 20, 0.45);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  z-index: 100;
-  animation: fadeIn .2s;
-}
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-
-.sheet {
-  width: 100%;
-  max-width: 480px;
-  background: var(--color-cream);
-  border-top-left-radius: 28px;
-  border-top-right-radius: 28px;
-  padding: 14px 18px calc(28px + env(safe-area-inset-bottom));
-  max-height: 85vh;
-  overflow-y: auto;
-  animation: slideUp .25s cubic-bezier(.2, .8, .2, 1);
-}
-@keyframes slideUp {
-  from { transform: translateY(100%); }
-  to   { transform: translateY(0); }
-}
-.grabber {
-  width: 40px;
-  height: 4px;
-  background: var(--color-ink-3);
-  opacity: 0.4;
-  border-radius: 2px;
-  margin: 0 auto 14px;
-}
-.sheet h3 {
-  font-family: 'Manrope', sans-serif;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  font-size: 22px;
-  margin: 0 0 14px;
-  color: var(--color-ink);
-}
-
-.hint {
-  font-size: 11px;
-  color: var(--color-ink-3);
-  line-height: 1.4;
-  margin: 8px 0 14px;
-}
-
-/* El select debe leerse como desplegable: chevron propio (appearance: none
-   quita el nativo, que además el reset de @tailwindcss/forms deja inconsistente). */
-select.input {
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none'><path d='M4 6l4 4 4-4' stroke='%23594A4E' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 14px;
-  padding-right: 38px;
-  cursor: pointer;
-}
-
-.form-error {
-  font-size: 12px;
-  font-weight: 600;
-  color: #8A1F1F;
-  margin-top: 2px;
-}
-
-/* ── Escalas del formulario ── */
-.escalas-block { margin-bottom: 4px; }
-.escalas-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.escalas-head label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  color: var(--color-ink-2);
-}
-.escalas-meta {
-  font-size: 10px;
-  color: var(--color-ink-3);
-  font-weight: 600;
-}
-.escala-row {
+.chip-precio { background: var(--peach-soft); box-shadow: inset 0 0 0 0.5px rgba(158, 66, 32, 0.14); color: var(--coral-ink); font-weight: 600; }
+.chip-cat { background: var(--neutral-soft); color: var(--ink); }
+.sin-precio { font-size: 0.8125rem; font-style: italic; color: var(--ink-2); }
+.toggle-desactivados { gap: 12px; font-weight: 500; }
+.td-ico {
   display: grid;
-  grid-template-columns: 1fr 1.3fr auto;
-  gap: 8px;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: var(--neutral-soft);
+  color: var(--ink-2);
+}
+.count { margin-left: -6px; font-weight: 400; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.chev-rot { margin-left: auto; transition: transform var(--spring-dur) var(--spring); }
+.chev-rot.open { transform: rotate(90deg); }
+.prod-row.inactiva { animation: fade-in 200ms ease-out backwards; }
+.prod-row.inactiva .prod-name { color: var(--ink-2); }
+.btn-reactivar { flex-shrink: 0; }
+
+/* ── Sheet de formulario ── */
+.sheet-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.form-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  margin-bottom: 8px;
-}
-.escala-row .input { background: #fff; }
-.icon-btn.quitar {
-  border-color: var(--color-line-2);
-  color: var(--color-ink-3);
-}
-.icon-btn.quitar:hover {
-  background: #FBC4C4;
-  border-color: #FBC4C4;
-  color: #6B1818;
-}
-
-.btn-add-escala {
-  width: 100%;
-  min-height: 42px;
-  background: none;
-  border: 1.5px dashed var(--color-terracotta);
-  border-radius: var(--r-md);
-  color: var(--color-ink);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background .15s, border-color .15s;
-}
-.btn-add-escala:hover {
-  background: rgba(255, 139, 167, 0.08);
-  border-color: var(--color-terracotta-dark);
-}
-
-.sheet-actions {
-  display: grid;
-  grid-template-columns: 1fr 1.4fr;
   gap: 8px;
-  margin-top: 16px;
+  min-height: 40px;
+}
+.form-bar .sheet-title { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.016em; text-align: center; white-space: nowrap; }
+/* Sin sitio para «Cancelar · título · Guardar» en una fila (320 px o letra grande): el título
+   sube a su propia fila y los botones quedan debajo, sin pisarse. */
+.sheet-head { container-type: inline-size; }
+@container (max-width: 21rem) {
+  /* Flex con salto: si «Cancelar» y «Guardar» tampoco caben juntos (letra al 200 % en 320 px),
+     «Guardar» baja en vez de taparlo (QA 24). */
+  .form-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; row-gap: 6px; }
+  .form-bar .sheet-title { order: -1; flex: 1 0 100%; white-space: normal; text-wrap: balance; }
+  .form-bar > .bar-btn--primary { margin-left: auto; }
+}
+.bar-btn {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 1.0625rem;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+.bar-btn:active:not(:disabled) { opacity: 0.45; transition-duration: 0ms; }
+.bar-btn:disabled, .bar-btn[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
+.bar-btn--primary {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 76px;
+  min-height: 36px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 2px rgba(150, 40, 80, 0.12);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  transition: transform var(--spring-snappy-dur) var(--spring), background-color 160ms ease;
+}
+.bar-btn--primary:active:not(:disabled) { opacity: 1; transform: scale(0.95); background: var(--accent-press); transition-duration: 90ms, 0ms; transition-timing-function: ease-out; }
+@media (hover: hover) and (pointer: fine) {
+  .bar-btn--primary:hover:not(:disabled) { background: var(--accent-press); }
+  .bar-btn:not(.bar-btn--primary):hover:not(:disabled) { opacity: 0.7; }
 }
 
-/* ── Confirmación de desactivar ──
-   La marca del confirm global es mint (éxito); aquí es una acción de
-   archivo/apagado → crema, sin dramatismo (es reversible). */
-.confirm-mark.warn {
-  background: var(--color-cream-3);
-  color: var(--color-ink);
+.escala-row { gap: 12px; padding-top: 10px; padding-bottom: 10px; flex-wrap: wrap; row-gap: 8px; }
+/* Cada campo pide sitio para su valor (en ch: crece con la letra). Si cantidad y «→ precio» no
+   caben juntos, el precio baja de línea en vez de recortar el número (QA 25: «S/ 10(» por 1005). */
+.escala-row > .escala-field { flex: 1 1 calc(7ch + 8px); }
+.escala-dest { display: flex; gap: 12px; flex: 2 1 calc(11ch + 44px); min-width: 0; }
+.escala-quitar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: -6px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.escala-quitar { position: relative; }
+/* Se ve de 32 px, pero se toca en 44 (QA 26). */
+.escala-quitar::before { content: ""; position: absolute; inset: -6px; }
+/* Gris, no rojo: el rojo queda para los errores de la fila (QA 26). */
+.escala-quitar span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink-3)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M6.5 11h9' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+  transition: transform 160ms var(--ease-out);
+}
+.escala-quitar:active span { transform: scale(0.88); }
+.escala-field { display: flex; flex-direction: column; flex: 1; min-width: 0; cursor: text; }
+.escala-lbl { font-size: 0.75rem; font-weight: 500; color: var(--ink-2); }
+.escala-field:focus-within .escala-lbl { color: var(--accent-ink); }
+.escala-arrow { padding-top: 14px; color: var(--ink-3); }
+
+/* ── Desktop: catálogo a dos columnas (cada categoría no se parte) ── */
+@media (min-width: 64em) {
+  .prod-screen { max-width: 1120px; }
+  .nav-new { padding: 0 16px; background: var(--accent-soft); font-size: 0.9375rem; font-weight: 600; min-height: 38px; }
+  .nav-new-extra { display: inline; }
+  .prod-tools { display: flex; align-items: center; gap: 20px; margin-top: 16px; }
+  .prod-search { flex: 0 1 420px; margin-top: 0; }
+  .catalog-meta { margin: 0; }
+  .catalog { columns: 2 400px; column-gap: 28px; padding-top: 28px; }
+  .catalog > .cat { break-inside: avoid; margin-top: 0; margin-bottom: 28px; }
+  .off-block { max-width: calc(50% - 14px); margin-top: 4px; }
 }
 
-/* Inputs inválidos tocados: mismo rojo suave del error-banner */
-.input.ng-invalid.ng-touched {
-  border-color: #F5B5B5;
+@media (prefers-reduced-motion: reduce) {
+  .chev-rot { transition: none; }
+  .bar-btn--primary:active:not(:disabled), .escala-quitar:active span { transform: none; }
 }
+
+/* Recién creado o reactivado: un destello suave para encontrarlo. */
+.prod-row .swipe-fg { transition: background-color 700ms ease; }
+.prod-row.is-new .swipe-fg { background: var(--accent-wash); }
+
+
+.nota-apartadas { display: block; margin-top: 4px; color: var(--coral-ink); font-weight: 600; }
+.escala-aviso { color: var(--coral-ink); font-weight: 600; }
+
+/* Con foco, el anillo de 2 px iba pegado al texto de «Nombre» (QA 42): aire a los lados, sin mover
+   el texto (el margen negativo lo compensa). Igual que las notas de la cotización (QA 36). */
+.cell.field > input.field-input { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; }

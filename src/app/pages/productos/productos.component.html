@@ -1,330 +1,422 @@
-<app-header />
+<app-header titulo="Productos">
+  @if (!cargando && !error) {
+    <button navTrail type="button" class="nav-btn nav-new"
+            data-testid="btn-nuevo-producto"
+            aria-label="Nuevo producto"
+            (click)="abrirNuevo()">
+      <svg width="18" height="18" viewBox="0 0 14 14" aria-hidden="true">
+        <path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="nav-new-lbl">Nuevo<span class="nav-new-extra"> producto</span></span>
+    </button>
+  }
+</app-header>
 
-<div class="app-shell">
+<main class="screen prod-screen">
+  <header class="large-title">
+    <h1 tabindex="-1">Productos</h1>
+    <p class="large-sub"><span class="solo-tactil">Toca</span><span class="solo-raton">Haz clic en</span> un producto para editarlo. <span class="solo-tactil">Desliza o usa</span><span class="solo-raton">Usa</span> ⋯ para desactivarlo (se puede deshacer).</p>
+  </header>
 
-  <div class="page-title">
-    <div class="eyebrow">Gestión</div>
-    <h1>Productos</h1>
-    <div class="sub">Crea, edita y organiza tu catálogo.</div>
-  </div>
-
-  <div class="content">
-
-    <!-- ══════════ SECCIÓN · Catálogo ══════════ -->
-    <div class="section">
-      <div class="section-title">
-        <span class="num">1</span> Catálogo
-        @if (!cargando && activos.length > 0) {
-          <span class="meta">
-            {{ activos.length }} producto{{ activos.length !== 1 ? 's' : '' }}
-          </span>
+  @if (!cargando && activos.length > 0) {
+    <div class="prod-tools">
+      <div class="search-field prod-search">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <circle cx="8.5" cy="8.5" r="6" stroke="currentColor" stroke-width="2"/>
+          <path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <input type="search" enterkeyhint="search"
+               placeholder="Buscar producto…"
+               aria-label="Buscar producto por nombre"
+               data-testid="buscar-producto"
+               [value]="busqueda"
+               (input)="onBusquedaCambiada($event)" />
+        @if (busqueda) {
+          <button type="button" class="search-clear"
+                  aria-label="Limpiar búsqueda"
+                  (click)="limpiarBusqueda()"></button>
         }
       </div>
-
-      @if (cargando) {
-        <div class="skeleton-list">
-          @for (i of [1, 2, 3]; track i) {
-            <div class="skeleton-row">
-              <div class="sk-line w-56"></div>
-              <div class="sk-line w-40"></div>
-            </div>
-          }
-        </div>
-      }
-
-      @if (error) {
-        <div class="error-banner">{{ error }}</div>
-      }
-
-      @if (!cargando && !error && activos.length === 0) {
-        <div class="empty">
-          Tu catálogo está vacío. Crea tu primer producto para empezar a cotizar con él.
-        </div>
-      }
-
-      @if (!cargando && activos.length > 0) {
-        <div class="search-wrap">
-          <input class="search" type="search"
-                 placeholder="Buscar producto…"
-                 aria-label="Buscar producto por nombre"
-                 data-testid="buscar-producto"
-                 [value]="busqueda"
-                 (input)="onBusquedaCambiada($event)" />
-          @if (busqueda) {
-            <button type="button" class="search-clear"
-                    aria-label="Limpiar búsqueda"
-                    (click)="limpiarBusqueda()">×</button>
-          }
-        </div>
-
-        @if (busqueda && grupos.length === 0) {
-          <div class="empty">
-            No hay productos que coincidan con “{{ busqueda }}”.
-          </div>
-        }
-
-        @for (grupo of grupos; track grupo.categoria) {
-          <div class="grupo">
-            <div class="grupo-label">
-              {{ formatCategoria(grupo.categoria) }}
-              <span class="count">· {{ grupo.productos.length }}</span>
-            </div>
-            <div class="prod-list">
-              @for (p of grupo.productos; track p.id) {
-                <div class="prod-row" [attr.data-testid]="'producto-' + p.id">
-                  <div class="prod-main">
-                    <div class="prod-name">{{ p.nombre }}</div>
-                    <div class="prod-chips">
-                      @if (p.precioUnitario > 0) {
-                        <span class="chip-precio">S/ {{ p.precioUnitario | number:'1.0-2' }}</span>
-                      }
-                      @for (e of p.escalas; track e.id) {
-                        <span class="chip-escala">{{ e.cantidad }} → S/ {{ e.precioTotal | number:'1.0-2' }}</span>
-                      }
-                      @if (p.precioUnitario === 0 && p.escalas.length === 0) {
-                        <span class="sin-precio">Sin precios definidos</span>
-                      }
-                    </div>
-                  </div>
-                  <div class="prod-actions">
-                    <button type="button" class="icon-btn"
-                            [attr.aria-label]="'Editar ' + p.nombre"
-                            (click)="abrirEditar(p)">
-                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                        <path d="M11.3 2.6a1.7 1.7 0 0 1 2.4 2.4L5.6 13 2.5 13.8l.8-3.1 8-8.1z"
-                              stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-                      </svg>
-                    </button>
-                    <button type="button" class="icon-btn"
-                            [attr.aria-label]="'Desactivar ' + p.nombre"
-                            (click)="pedirDesactivar(p)">
-                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                        <path d="M8 2v5.5 M4.4 4.8a5.1 5.1 0 1 0 7.2 0"
-                              stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              }
-            </div>
-          </div>
-        }
-      }
-
-      @if (!cargando && !error) {
-        <button type="button" class="btn-primary btn-nuevo"
-                data-testid="btn-nuevo-producto"
-                (click)="abrirNuevo()">
-          + Nuevo producto
-        </button>
-      }
+      <p class="catalog-meta">
+        <!-- El separador lo pone el CSS (se ve «·», se lee «,»): con un trozo oculto aparte el lector
+             leía «6 productos , 3 categorías» (QA 42). -->
+        <span>{{ activosFiltrados.length }} producto{{ activosFiltrados.length !== 1 ? 's' : '' }}</span><span>{{ grupos.length }} {{ grupos.length === 1 ? 'categoría' : 'categorías' }}</span>
+      </p>
     </div>
+  }
 
-    <!-- ══════════ SECCIÓN · Desactivados ══════════ -->
-    @if (!cargando && desactivados.length > 0) {
-      <div class="section">
-        <button type="button" class="toggle-desactivados"
-                [attr.aria-expanded]="desactivadosOpen"
-                (click)="desactivadosOpen = !desactivadosOpen">
-          <svg class="caret" [class.open]="desactivadosOpen"
-               width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.6"
-                  stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Desactivados
-          <span class="count">({{ desactivados.length }})</span>
-        </button>
-
-        @if (desactivadosOpen) {
-          <div class="prod-list desactivados-list">
-            @for (p of desactivados; track p.id) {
-              <div class="prod-row inactiva">
-                <div class="prod-main">
-                  <div class="prod-name">{{ p.nombre }}</div>
-                  <div class="prod-chips">
-                    <span class="chip-inactivo">{{ formatCategoria(p.categoria) }}</span>
-                    @for (e of p.escalas; track e.id) {
-                      <span class="chip-escala">{{ e.cantidad }} → S/ {{ e.precioTotal | number:'1.0-2' }}</span>
-                    }
-                  </div>
-                </div>
-                <button type="button" class="btn-reactivar"
-                        [disabled]="reactivandoId === p.id"
-                        (click)="reactivar(p)">
-                  {{ reactivandoId === p.id ? 'Reactivando…' : 'Reactivar' }}
-                </button>
-              </div>
-            }
+  @if (cargando) {
+    <div class="group-block">
+      <div class="group" aria-busy="true">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="cell sk-row">
+            <span class="sk w-60"></span>
+            <span class="sk w-45"></span>
           </div>
         }
+      </div>
+    </div>
+  }
+
+  @if (error) {
+    <div class="error-banner" role="alert">
+      {{ error }}
+      <button type="button" class="btn btn-tinted btn-sm banner-retry" (click)="cargar(); vigilarFoco($event.currentTarget)">Reintentar</button>
+    </div>
+  }
+
+  @if (!cargando && !error && activos.length === 0) {
+    <div class="group-block">
+      <div class="group">
+        <div class="empty">
+          <span class="empty-icon" aria-hidden="true">
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5.5 8h13l-1 11.2a2 2 0 0 1-2 1.8h-7a2 2 0 0 1-2-1.8z"/>
+              <path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>
+            </svg>
+          </span>
+          @if (desactivados.length > 0) {
+            <span class="empty-title">No tienes productos activos</span>
+            <span class="empty-sub">Reactiva alguno de los desactivados (más abajo) o crea uno nuevo para cotizar con él.</span>
+          } @else {
+            <span class="empty-title">Tu catálogo está vacío</span>
+            <span class="empty-sub">Crea tu primer producto para empezar a cotizar con él.</span>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <p class="sr-only" aria-live="polite">{{ anuncioBusqueda }}</p>
+  @if (!cargando && activos.length > 0) {
+    @if (busqueda && grupos.length === 0) {
+      <div class="group-block">
+        <div class="group">
+          <div class="empty">
+            <span class="empty-icon" aria-hidden="true">
+              <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.7" stroke-linecap="round">
+                <circle cx="11" cy="11" r="6.5"/>
+                <path d="M16 16l4 4"/>
+              </svg>
+            </span>
+            <span class="empty-sub">
+              @if (desactivadosFiltrados.length > 0) {
+                Ningún producto activo coincide con «{{ busqueda }}»; {{ desactivadosFiltrados.length === 1 ? 'hay 1 desactivado' : 'hay ' + desactivadosFiltrados.length + ' desactivados' }} abajo.
+              } @else {
+                No hay productos que coincidan con «{{ busqueda }}».
+              }
+            </span>
+          </div>
+        </div>
       </div>
     }
 
-  </div>
-</div>
-
-<!-- ══════════ BOTTOM-SHEET · Formulario crear/editar ══════════ -->
-@if (sheetOpen) {
-  <div class="backdrop" (click)="cerrarSheet()">
-    <section class="sheet" role="dialog" aria-modal="true"
-             aria-labelledby="sheet-title"
-             data-testid="sheet-producto"
-             (click)="$event.stopPropagation()">
-      <div class="grabber"></div>
-      <h3 id="sheet-title">{{ editando ? 'Editar producto' : 'Nuevo producto' }}</h3>
-
-      <form [formGroup]="form" (ngSubmit)="guardar()">
-
-        <div class="field">
-          <label for="prod-nombre">Nombre <span class="required-mark">*</span></label>
-          <input id="prod-nombre" class="input" type="text"
-                 placeholder="Ej. Estación de nachos"
-                 formControlName="nombre" />
-          @if (form.get('nombre')?.touched && form.get('nombre')?.invalid) {
-            <div class="form-error">El nombre es obligatorio.</div>
-          }
-        </div>
-
-        <div [class.row-2]="esIlimitado">
-          <div class="field">
-            <label for="prod-categoria">Categoría <span class="required-mark">*</span></label>
-            <select id="prod-categoria" class="input" formControlName="categoria">
-              @if (!form.get('categoria')?.value) {
-                <option value="" disabled>Selecciona…</option>
-              }
-              @for (c of categorias; track c) {
-                <option [value]="c">{{ formatCategoria(c) }}</option>
-              }
-            </select>
+    <div class="catalog">
+      @for (grupo of grupos; track grupo.categoria) {
+        <section class="group-block cat">
+          <div class="group-title">
+            <h2>{{ formatCategoria(grupo.categoria) }}</h2>
+            <span class="meta">{{ grupo.productos.length }}</span>
           </div>
-          @if (esIlimitado) {
-            <div class="field">
-              <label for="prod-precio">Precio fijo (S/) <span class="required-mark">*</span></label>
-              <input id="prod-precio" class="input" type="number"
-                     min="0" step="0.5" inputmode="decimal"
-                     formControlName="precioUnitario" />
-            </div>
-          }
-        </div>
-        @if (esIlimitado && form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid) {
-          <div class="form-error">El precio fijo debe ser mayor a 0.</div>
-        }
-        <div class="hint">
-          @if (esIlimitado) {
-            Los ilimitados cobran solo el precio fijo — no llevan escalas.
-          } @else {
-            El precio se define por las escalas, según la cantidad.
-          }
-        </div>
-
-        @if (!esIlimitado) {
-        <div class="escalas-block" formArrayName="escalas">
-          <div class="escalas-head">
-            <label>Escalas de precio</label>
-            @if (escalas.length > 0) {
-              <span class="escalas-meta">cantidad → precio del paquete</span>
+          <div class="group">
+            @for (p of grupo.productos; track p.id) {
+              <div class="swipe-row prod-row" appSwipeRow #sw="swipeRow" [attr.data-testid]="'producto-' + p.id"
+                   [class.is-new]="resaltadoId === p.id">
+                <div class="swipe-actions" data-swipe-actions>
+                  <button type="button" class="swipe-act act-off"
+                          [attr.aria-label]="'Desactivar ' + p.nombre"
+                          [disabled]="desactivando.has(p.id)"
+                          (click)="sw.cerrar(); desactivar(p)">
+                    <svg width="20" height="20" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M8 2v5.5 M4.4 4.8a5.1 5.1 0 1 0 7.2 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                    Desactivar
+                  </button>
+                </div>
+                <div class="swipe-fg" data-swipe-fg>
+                  <button type="button" class="prod-main"
+                          [attr.aria-label]="'Editar ' + p.nombre"
+                          [attr.aria-describedby]="'precios-' + p.id"
+                          (click)="abrirEditar(p)">
+                    <span class="prod-ava" aria-hidden="true">{{ emoji(p) }}</span>
+                    <span class="prod-text">
+                      <span class="prod-name">{{ p.nombre }}</span>
+                      <span class="prod-chips" [id]="'precios-' + p.id">
+                        @if (desactivando.has(p.id)) {
+                          <span class="sin-precio">Desactivando…</span>
+                        }
+                        @if (p.precioUnitario > 0) {
+                          <span class="chip chip-precio">S/&nbsp;{{ p.precioUnitario | number:formatoFila(p) }}</span>
+                        }
+                        @for (e of p.escalas; track e.id) {
+                          <span class="chip">{{ e.cantidad | number }} → S/&nbsp;{{ e.precioTotal | number:formatoFila(p) }}</span>
+                        }
+                        @if (p.precioUnitario === 0 && p.escalas.length === 0) {
+                          <span class="sin-precio">Sin precios definidos</span>
+                        }
+                      </span>
+                    </span>
+                    <svg class="chev" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+                      <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                  <button type="button" class="prod-more"
+                          [attr.aria-label]="'Acciones de ' + p.nombre"
+                          [attr.aria-expanded]="sw.abierta"
+                          (click)="sw.toggle($event)">
+                    <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+                      <circle cx="4.5" cy="10" r="1.6" fill="currentColor"/>
+                      <circle cx="10" cy="10" r="1.6" fill="currentColor"/>
+                      <circle cx="15.5" cy="10" r="1.6" fill="currentColor"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
             }
           </div>
+        </section>
+      }
+    </div>
+  }
 
-          @for (grupo of escalas.controls; track grupo; let i = $index) {
-            <div class="escala-row" [formGroupName]="i">
-              <input class="input" type="number" min="1" step="1"
-                     inputmode="numeric" placeholder="Cantidad"
-                     [attr.aria-label]="'Cantidad de la escala ' + (i + 1)"
-                     formControlName="cantidad" />
-              <input class="input" type="number" min="0" step="0.5"
-                     inputmode="decimal" placeholder="Precio total S/"
-                     [attr.aria-label]="'Precio total de la escala ' + (i + 1)"
-                     formControlName="precioTotal" />
-              <button type="button" class="icon-btn quitar"
-                      [attr.aria-label]="'Quitar escala ' + (i + 1)"
-                      (click)="quitarEscala(i)">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                </svg>
+  <!-- ══════════ Desactivados ══════════ -->
+  @if (!cargando && desactivadosFiltrados.length > 0) {
+    <section class="group-block off-block">
+      <div class="group">
+        <button type="button" class="cell toggle-desactivados"
+                [attr.aria-expanded]="desactivadosOpen"
+                (click)="desactivadosOpen = !desactivadosOpen">
+          <span class="td-ico" aria-hidden="true">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <path d="M8 2v5.5 M4.4 4.8a5.1 5.1 0 1 0 7.2 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </span>
+          Desactivados
+          <span class="count">({{ desactivadosFiltrados.length }})</span>
+          <svg class="chev chev-rot" [class.open]="desactivadosOpen"
+               width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
+            <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        @if (desactivadosOpen) {
+          @for (p of desactivadosFiltrados; track p.id) {
+            <div class="cell prod-row inactiva">
+              <span class="prod-ava is-off" aria-hidden="true">{{ emoji(p) }}</span>
+              <div class="prod-text">
+                <div class="prod-name">{{ p.nombre }}</div>
+                <div class="prod-chips">
+                  <span class="chip chip-cat">{{ formatCategoria(p.categoria) }}</span>
+                  @if (p.precioUnitario > 0) {
+                    <span class="chip chip-precio">S/&nbsp;{{ p.precioUnitario | number:formatoFila(p) }}</span>
+                  }
+                  @for (e of p.escalas; track e.id) {
+                    <span class="chip">{{ e.cantidad | number }} → S/&nbsp;{{ e.precioTotal | number:formatoFila(p) }}</span>
+                  }
+                </div>
+              </div>
+              <button type="button" class="btn btn-tinted btn-sm btn-reactivar"
+                      [attr.aria-label]="'Reactivar ' + p.nombre"
+                      [disabled]="reactivandoId === p.id"
+                      (click)="reactivar(p)">
+                {{ reactivandoId === p.id ? 'Reactivando…' : 'Reactivar' }}
               </button>
             </div>
           }
+        }
+      </div>
+      <p class="group-note">No aparecen al cotizar; las cotizaciones que ya los usan no cambian.</p>
+    </section>
+  }
+</main>
 
-          @if (escalas.hasError('cantidadesDuplicadas')) {
-            <div class="form-error">Hay dos escalas con la misma cantidad.</div>
+<!-- ══════════ Sheet · Crear / editar ══════════ -->
+@if (sheetOpen) {
+  <div class="sheet-layer" appSheet (sheetDismiss)="cerrarSheet()">
+    <div class="sheet-scrim" (click)="cerrarSheet()"></div>
+    <section class="sheet" data-sheet-panel tabindex="-1"
+             role="dialog" aria-modal="true"
+             aria-labelledby="sheet-title"
+             data-testid="sheet-producto">
+      <form class="sheet-form" [formGroup]="form" (ngSubmit)="guardar()">
+        <div class="sheet-head" data-sheet-handle>
+          <span class="grabber" aria-hidden="true"></span>
+          <div class="form-bar">
+            <button type="button" class="bar-btn"
+                    [disabled]="guardando"
+                    (click)="cerrarSheet()">
+              Cancelar
+            </button>
+            <h2 id="sheet-title" class="sheet-title">{{ editando ? 'Editar producto' : 'Nuevo producto' }}</h2>
+            <p class="sr-only" role="status">{{ guardando ? 'Guardando…' : '' }}</p>
+            <button type="submit" class="bar-btn bar-btn--primary"
+                    data-testid="btn-guardar-producto"
+                    [attr.aria-disabled]="guardando || null">
+              @if (guardando) {
+                <!-- Con el foco aquí mientras guarda: el botón no se queda sin nombre (QA 27). -->
+                <span class="spinner" aria-hidden="true"></span><span class="sr-only">Guardando…</span>
+              } @else {
+                {{ editando ? 'Guardar' : 'Crear' }}
+              }
+            </button>
+          </div>
+        </div>
+
+        <div class="sheet-body">
+          <div class="group">
+            <div class="cell field">
+              <label class="field-label" for="prod-nombre">Nombre <span class="req" aria-hidden="true">*</span></label>
+              <input id="prod-nombre" aria-required="true" class="field-input" type="text" maxlength="255"
+                     [attr.data-sheet-autofocus]="editando ? null : ''"
+                     placeholder="Ej. Estación de nachos"
+                     [attr.aria-invalid]="!!errorNombre"
+                     [attr.aria-describedby]="errorNombre ? 'err-prod-nombre' : null"
+                     formControlName="nombre" />
+              <!-- Cada error va dentro de su campo: debajo del grupo, el de Nombre quedaba bajo
+                   Categoría (QA 22). -->
+              @if (errorNombre; as e) {
+                <span class="field-err" role="alert" id="err-prod-nombre">{{ e }}</span>
+              }
+            </div>
+            <div class="cell field">
+              <label class="field-label" for="prod-categoria">Categoría <span class="req" aria-hidden="true">*</span></label>
+              <select id="prod-categoria" aria-required="true" class="field-input" formControlName="categoria"
+                      [attr.aria-invalid]="!!errorCategoria"
+                      [attr.aria-describedby]="errorCategoria ? 'err-prod-categoria' : null">
+                @if (!form.get('categoria')?.value) {
+                  <option value="" disabled>Selecciona…</option>
+                }
+                @for (c of opcionesCategoria; track c) {
+                  <option [value]="c">{{ formatCategoria(c) }}</option>
+                }
+              </select>
+              @if (errorCategoria; as e) {
+                <span class="field-err" role="alert" id="err-prod-categoria">{{ e }}</span>
+              }
+              @if (errorCategorias && !cargandoCategorias) {
+                <p class="group-note" role="status" data-testid="error-categorias">
+                  No se pudieron cargar las categorías.
+                  <button type="button" class="btn btn-tinted btn-sm" (click)="cargarCategorias()">Reintentar</button>
+                </p>
+              }
+            </div>
+            @if (esIlimitado) {
+              <div class="cell field">
+                <label class="field-label" for="prod-precio">Precio fijo (S/) <span class="req" aria-hidden="true">*</span></label>
+                <div class="field-row">
+                  <span class="field-prefix">S/</span>
+                  <input id="prod-precio" aria-required="true" class="field-input" type="number"
+                         min="0" step="0.01" inputmode="decimal" placeholder="Ej. 300"
+                         [attr.aria-invalid]="form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid"
+                         [attr.aria-describedby]="form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid ? 'err-prod-precio' : null"
+                         formControlName="precioUnitario" />
+                </div>
+                @if (form.get('precioUnitario')?.touched && form.get('precioUnitario')?.invalid) {
+                  <span class="field-err" role="alert" id="err-prod-precio">{{ form.get('precioUnitario')?.hasError('decimales') ? 'Usa como máximo 2 decimales.' : form.get('precioUnitario')?.hasError('max') ? 'El precio fijo no puede pasar de S/ 100,000: revisa que no sobre un cero.' : 'El precio fijo debe ser mayor a 0.' }}</span>
+                }
+              </div>
+            }
+          </div>
+          <p class="group-note">
+            @if (esIlimitado) {
+              Los ilimitados cobran solo el precio fijo — no llevan escalas.
+              @if (escalasApartadas?.length) {
+                <strong class="nota-apartadas">@if (escalasApartadas!.length === 1) {Si guardas así, se quita su escala; si antes de guardar vuelves a otra categoría, reaparece.} @else {Si guardas así, se quitan sus {{ escalasApartadas!.length }} escalas; si antes de guardar vuelves a otra categoría, reaparecen.}</strong>
+              }
+            } @else if (escalas.length === 0) {
+              El precio se define por las escalas, según la cantidad.
+              <!-- En un producto nuevo es solo una explicación; se resalta si se quitaron escalas o al guardar (QA 27). -->
+              <span data-testid="nota-sin-escalas" [class.nota-apartadas]="intentoGuardar || !!editando?.escalas?.length">Sin escalas, tendrás que poner el precio a mano en cada cotización.</span>
+            } @else {
+              El precio se define por las escalas, según la cantidad.
+            }
+            <!-- Igual que al pasar a Ilimitado con escalas: se avisa de lo que se aparta (QA 26). -->
+            @if (!esIlimitado && precioApartado != null) {
+              <strong class="nota-apartadas" data-testid="nota-precio-apartado">Si guardas así, se quita su precio fijo de S/&nbsp;{{ precioApartado | number:'1.2-2' }}; si vuelves a Ilimitado, reaparece.</strong>
+            }
+          </p>
+
+          @if (!esIlimitado) {
+            <section class="group-block" formArrayName="escalas">
+              <div class="group-title">
+                <h3>Escalas de precio</h3>
+                @if (escalas.length > 0) {
+                  <span class="meta">{{ escalas.length }}</span>
+                }
+              </div>
+              <div class="group">
+                @for (grupo of escalas.controls; track grupo; let i = $index) {
+                  <div class="cell escala-row" [formGroupName]="i">
+                    <button type="button" class="escala-quitar"
+                            [attr.aria-label]="'Quitar escala ' + (i + 1)"
+                            (click)="quitarEscala(i)">
+                      <span aria-hidden="true"></span>
+                    </button>
+                    <label class="escala-field">
+                      <span class="escala-lbl" aria-hidden="true">Cantidad</span>
+                      <input class="field-input" type="number" min="1" step="1"
+                             inputmode="numeric"
+                             [attr.aria-invalid]="verErrorEscala(i, 'cantidad')"
+                             [attr.aria-describedby]="cantidadRepetida(i) ? 'err-escalas-rep' : (verErrorEscala(i, 'cantidad') ? 'err-escalas' : null)"
+                             [attr.aria-label]="'Cantidad de la escala ' + (i + 1)"
+                             formControlName="cantidad" />
+                    </label>
+                    <!-- «→ precio» va junto: si no cabe en la fila, baja entero a la siguiente línea. -->
+                    <span class="escala-dest">
+                    <span class="escala-arrow" aria-hidden="true">→</span>
+                    <label class="escala-field">
+                      <span class="escala-lbl" aria-hidden="true">Precio total</span>
+                      <span class="field-row">
+                        <span class="field-prefix">S/</span>
+                        <input class="field-input" type="number" min="0" step="0.01"
+                               inputmode="decimal"
+                               [attr.aria-invalid]="verErrorEscala(i, 'precioTotal')"
+                             [attr.aria-describedby]="verErrorEscala(i, 'precioTotal') ? 'err-escalas' : null"
+                               [attr.aria-label]="'Precio total de la escala ' + (i + 1)"
+                               formControlName="precioTotal" />
+                      </span>
+                    </label>
+                    </span>
+                  </div>
+                }
+                <button type="button" class="cell add-row add-escala" (click)="agregarEscala()">
+                  <span class="add-ico" aria-hidden="true">+</span> Añadir escala
+                </button>
+              </div>
+
+              @if (escalas.length > 0) {
+                <p class="group-note">Cada fila es cantidad → precio del paquete.</p>
+              }
+              @if (errorEscalas; as e) {
+                <div class="form-error" role="alert" id="err-escalas" data-testid="error-escalas">{{ e }}</div>
+              }
+              @if (escalas.hasError('cantidadesDuplicadas')) {
+                <div class="form-error" role="alert" id="err-escalas-rep">{{ filasDuplicadas }} son de {{ cantidadDuplicada | number }} unidades: cambia o quita una.</div>
+              } @else if (!errorEscalas && avisoEscalas) {
+                <p class="group-note escala-aviso" role="status" data-testid="aviso-escalas">{{ avisoEscalas }}</p>
+              }
+            </section>
           }
 
-          <button type="button" class="btn-add-escala" (click)="agregarEscala()">
-            + Añadir escala
-          </button>
-        </div>
-        }
-
-        @if (errorGuardar) {
-          <div class="error-banner">{{ errorGuardar }}</div>
-        }
-
-        <div class="sheet-actions">
-          <button type="button" class="confirm-cancel"
-                  [disabled]="guardando"
-                  (click)="cerrarSheet()">
-            Cancelar
-          </button>
-          <button type="submit" class="btn-primary"
-                  data-testid="btn-guardar-producto"
-                  [disabled]="guardando">
-            @if (guardando) {
-              <span class="spinner"></span> Guardando…
+          @if (editando) {
+            @if (esIlimitado && editando.categoria !== 'ilimitado') {
+              <!-- Pasar a «Ilimitado» no convierte las líneas ya cotizadas por cantidad (QA 20). -->
+              <p class="group-note">Si cambias el nombre, también cambia en las cotizaciones que ya lo incluyen. Las que ya lo tienen lo siguen cobrando por cantidad; las nuevas lo cobran como ilimitado.</p>
+            } @else if (esIlimitado) {
+              <p class="group-note">Si cambias el nombre, también cambia en las cotizaciones que ya lo incluyen. Su precio fijo no cambia en ellas hasta que edites una: al guardarla, toma el precio nuevo.</p>
             } @else {
-              {{ editando ? 'Guardar cambios' : 'Crear producto' }}
+              <p class="group-note">Si cambias el nombre, también cambia en las cotizaciones que ya lo incluyen; sus precios no cambian.</p>
             }
-          </button>
+          }
+          @if (errorGuardar) {
+            <div class="error-banner" role="alert" data-testid="error-guardar-producto">{{ errorGuardar }}</div>
+          }
         </div>
       </form>
-    </section>
-  </div>
-}
-
-<!-- ══════════ CONFIRMACIÓN · Desactivar ══════════ -->
-@if (confirmProducto; as producto) {
-  <div class="backdrop confirm-backdrop" (click)="cancelarDesactivar()">
-    <section class="confirm-dialog" role="alertdialog" aria-modal="true"
-             aria-labelledby="confirm-desactivar-title"
-             data-testid="confirm-desactivar"
-             (click)="$event.stopPropagation()">
-      <div class="grabber confirm-grabber"></div>
-
-      <div class="confirm-head">
-        <div class="confirm-mark warn">
-          <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M8 2v5.5 M4.4 4.8a5.1 5.1 0 1 0 7.2 0"
-                  stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-        </div>
-        <div>
-          <div class="confirm-eyebrow">Catálogo</div>
-          <h3 id="confirm-desactivar-title">¿Desactivar “{{ producto.nombre }}”?</h3>
-        </div>
-      </div>
-
-      <p class="confirm-copy">
-        Dejará de aparecer al crear cotizaciones. Las cotizaciones existentes no cambian,
-        y podrás reactivarlo cuando quieras desde la sección Desactivados.
-      </p>
-
-      <div class="confirm-actions">
-        <button type="button" class="confirm-cancel"
-                [disabled]="desactivando"
-                (click)="cancelarDesactivar()">
-          Cancelar
-        </button>
-        <button type="button" class="btn-primary confirm-primary"
-                data-testid="confirm-desactivar-btn"
-                [disabled]="desactivando"
-                (click)="confirmarDesactivar()">
-          @if (desactivando) {
-            <span class="spinner"></span> Desactivando…
-          } @else {
-            Desactivar
-          }
-        </button>
-      </div>
     </section>
   </div>
 }

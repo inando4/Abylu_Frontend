@@ -1,50 +1,64 @@
-import { Component, HostListener, PLATFORM_ID, inject } from '@angular/core';
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Input,
+  NgZone,
+  OnDestroy,
+  PLATFORM_ID,
+  ViewChild,
+  inject,
+} from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { AuthService } from '../../core/services/auth.service';
+import { RouterLink } from '@angular/router';
 
+/**
+ * Barra de navegación de cada pantalla (la navegación entre secciones vive en el shell).
+ *
+ * Móvil: translúcida y fija arriba; el título compacto aparece cuando el título
+ * grande sale de pantalla. Lleva «‹ Atrás» o el logo, y acciones a la derecha
+ * (contenido proyectado con el atributo `navTrail`).
+ * Desktop: misma barra, alineada al contenido (a la derecha de la barra lateral).
+ */
 @Component({
   selector: 'app-header',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './header.component.html',
   styleUrl: './header.component.css'
 })
-export class HeaderComponent {
+export class HeaderComponent implements AfterViewInit, OnDestroy {
 
-  private auth = inject(AuthService);
-  private router = inject(Router);
   private platformId = inject(PLATFORM_ID);
+  private zone = inject(NgZone);
 
-  /** Username en sesión (reactivo), para mostrarlo en la barra. */
-  readonly usuario = this.auth.usuario;
+  /** Título compacto que aparece en la barra al hacer scroll. */
+  @Input() titulo = '';
+  /** Si se indica, la barra muestra «‹ volverLabel» en lugar del logo. */
+  @Input() volverA: string | null = null;
+  @Input() volverLabel = 'Atrás';
+  /** En desktop la pantalla tiene su propia cabecera (split view): no se pinta la barra. */
+  @Input() soloMovil = false;
 
-  /** true si la sesión es de modo invitado, para rotular la barra. */
-  readonly esInvitado = this.auth.esInvitado;
+  @ViewChild('barra') barra?: ElementRef<HTMLElement>;
 
-  menuAbierto = false;
+  private quitarScroll?: () => void;
 
-  toggleMenu(): void {
-    this.menuAbierto = !this.menuAbierto;
+  ngAfterViewInit(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const alScroll = () => {
+      const y = Math.max(0, window.scrollY);
+      const barra = this.barra?.nativeElement;
+      barra?.classList.toggle('is-scrolled', y > 2);
+      barra?.classList.toggle('show-title', y > 44);
+    };
+    this.zone.runOutsideAngular(() => window.addEventListener('scroll', alScroll, { passive: true }));
+    this.quitarScroll = () => window.removeEventListener('scroll', alScroll);
+    alScroll();
   }
 
-  cerrarMenu(): void {
-    this.menuAbierto = false;
-  }
-
-  cerrarSesion(): void {
-    this.cerrarMenu();
-    this.auth.logout();
-    this.router.navigate(['/login']);
-  }
-
-  /** Cierra el menú móvil cuando la ventana pasa a tamaño desktop. */
-  @HostListener('window:resize')
-  onResize(): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
-    }
-    if (window.innerWidth >= 768 && this.menuAbierto) {
-      this.menuAbierto = false;
-    }
+  ngOnDestroy(): void {
+    this.quitarScroll?.();
   }
 }

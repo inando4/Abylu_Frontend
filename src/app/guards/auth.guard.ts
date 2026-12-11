@@ -10,7 +10,7 @@ import { AuthService } from '../core/services/auth.service';
  * así que si el guard corriera en prerender no hallaría token y "quemaría" un redirect a
  * /login en el HTML. Al hidratar en el cliente, el guard vuelve a correr y sí redirige.
  */
-export const authGuard: CanActivateFn = () => {
+export const authGuard: CanActivateFn = (_route, state) => {
   const platformId = inject(PLATFORM_ID);
   if (!isPlatformBrowser(platformId)) {
     return true;
@@ -19,5 +19,15 @@ export const authGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  return auth.isAuthenticated() ? true : router.createUrlTree(['/login']);
+  // Se recuerda adónde iba (un enlace directo a un reporte o una cotización) para volver ahí
+  // después de entrar. La agenda es el destino por defecto: no hace falta anotarla.
+  const volver = state.url && state.url !== '/historial' ? { volver: state.url } : {};
+  return auth.isAuthenticated() ? true : router.createUrlTree(['/login'], { queryParams: volver });
+};
+
+/** /login con la sesión abierta (p. ej. al volver con Atrás) lleva directo a la agenda. */
+export const sinSesionGuard: CanActivateFn = () => {
+  if (!isPlatformBrowser(inject(PLATFORM_ID))) return true;
+  const auth = inject(AuthService);
+  return auth.isAuthenticated() ? inject(Router).createUrlTree(['/historial']) : true;
 };

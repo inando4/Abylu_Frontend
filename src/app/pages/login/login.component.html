@@ -1,94 +1,109 @@
-<div class="app-shell">
+<main class="login">
+  <div class="login-glow" aria-hidden="true"></div>
 
-  <div class="content login-content">
-
+  <div class="login-col">
     <div class="login-brand">
       <img src="Abylu-Logo.webp" alt="Abylu" class="login-logo"
            width="851" height="381" decoding="async" />
     </div>
 
-    <header class="page-title login-head">
-      <p class="eyebrow">Cotizador de eventos</p>
+    <header class="login-head">
+      <p class="login-eyebrow">Cotizador de eventos</p>
       <h1>Iniciar sesión</h1>
-      <p class="sub">Ingresa tus credenciales para gestionar tus cotizaciones.</p>
+      <p>Ingresa tus credenciales para gestionar tus cotizaciones.</p>
     </header>
 
-    <form class="section login-card" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+    @if (sesionCaducada && !error()) {
+      <div class="warn-banner login-aviso" role="status" data-testid="aviso-sesion">{{ caducoInvitado ? 'Tu sesión de prueba caducó. Al volver a entrar como invitado, los datos de prueba empiezan de cero.' : 'Tu sesión caducó: vuelve a entrar para seguir donde estabas.' }}</div>
+    }
+    <form class="login-form" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
 
-      <div class="field">
-        <label for="username">Usuario</label>
-        <input id="username"
-               class="input"
-               type="text"
-               formControlName="username"
-               autocomplete="username"
-               autocapitalize="none"
-               placeholder="Tu usuario" />
-        @if (form.controls.username.touched && form.controls.username.invalid) {
-          <small class="hint-error">El usuario es obligatorio.</small>
-        }
-      </div>
-
-      <div class="field">
-        <label for="password">Contraseña</label>
-        <div class="password-wrap">
-          <input id="password"
-                 class="input"
-                 [type]="mostrarPassword() ? 'text' : 'password'"
-                 formControlName="password"
-                 autocomplete="current-password"
-                 placeholder="Tu contraseña" />
-          <button type="button"
-                  class="toggle-password"
-                  (click)="togglePassword()"
-                  [attr.aria-label]="mostrarPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
-                  [attr.aria-pressed]="mostrarPassword()">
-            @if (mostrarPassword()) {
-              <!-- Ojo tachado: la contraseña está visible -->
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                   stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
-                <line x1="1" y1="1" x2="23" y2="23" />
-              </svg>
-            } @else {
-              <!-- Ojo: la contraseña está oculta -->
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-                   stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            }
-          </button>
+      <div class="group login-group">
+        <div class="cell field">
+          <label class="field-label" for="username">Usuario</label>
+          <input id="username"
+                 class="field-input"
+                 type="text"
+                 formControlName="username"
+                 autocomplete="username"
+                 autocapitalize="none"
+                 spellcheck="false"
+                 [attr.aria-invalid]="intentado() && form.controls.username.invalid"
+                 [attr.aria-describedby]="intentado() && form.controls.username.invalid ? 'err-usuario' : null"
+                 placeholder="Tu usuario" />
         </div>
-        @if (form.controls.password.touched && form.controls.password.invalid) {
-          <small class="hint-error">La contraseña es obligatoria.</small>
-        }
+
+        <div class="cell field">
+          <label class="field-label" for="password">Contraseña</label>
+          <div class="field-row">
+            <input id="password"
+                   class="field-input"
+                   [type]="mostrarPassword() ? 'text' : 'password'"
+                   formControlName="password"
+                   autocomplete="current-password"
+                   [attr.aria-invalid]="intentado() && form.controls.password.invalid"
+                   [attr.aria-describedby]="intentado() && form.controls.password.invalid ? 'err-password' : null"
+                   placeholder="Tu contraseña" />
+            <button type="button"
+                    class="toggle-password"
+                    (click)="togglePassword()"
+                    aria-label="Mostrar contraseña"
+                    [attr.aria-pressed]="mostrarPassword()">
+              @if (mostrarPassword()) {
+                <!-- Ojo tachado: la contraseña está visible -->
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+                     stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                  <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                  <line x1="1" y1="1" x2="23" y2="23" />
+                </svg>
+              } @else {
+                <!-- Ojo: la contraseña está oculta -->
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+                     stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              }
+            </button>
+          </div>
+        </div>
       </div>
 
-      @if (error()) {
-        <div class="error-banner">{{ error() }}</div>
+      @if (intentado() && form.controls.username.invalid) {
+        <p class="form-error" id="err-usuario">El usuario es obligatorio.</p>
+      }
+      @if (intentado() && form.controls.password.invalid) {
+        <p class="form-error" id="err-password">La contraseña es obligatoria.</p>
       }
 
-      <button type="submit" class="btn-primary login-btn" [disabled]="cargando()">
-        @if (cargando()) {
+      @if (error()) {
+        <div class="error-banner" role="alert">{{ error() }}</div>
+      }
+
+      <!-- aria-disabled, no disabled: deshabilitar el botón con el foco lo tiraba a <body> (QA 27).
+           enviar() y entrarComoInvitado() ya ignoran el segundo toque. -->
+      <p class="sr-only" role="status">{{ cargando() ? 'Entrando…' : '' }}</p>
+      <button type="submit" class="btn btn-primary btn-block login-btn" data-testid="btn-entrar" [attr.aria-disabled]="cargando() || null">
+        @if (entrandoComo() === 'cuenta') {
           <span class="spinner"></span>
         }
-        {{ cargando() ? 'Entrando…' : 'Entrar' }}
+        {{ entrandoComo() === 'cuenta' ? 'Entrando…' : 'Entrar' }}
       </button>
 
       <div class="login-divider" aria-hidden="true"><span>o</span></div>
 
-      <button type="button" class="btn-guest login-btn"
-              (click)="entrarComoInvitado()" [disabled]="cargando()">
-        Entrar como invitado
+      <button type="button" class="btn btn-tinted btn-block"
+              data-testid="btn-invitado"
+              (click)="entrarComoInvitado()" [attr.aria-disabled]="cargando() || null">
+        @if (entrandoComo() === 'invitado') {
+          <span class="spinner"></span> Entrando…
+        } @else {
+          Entrar como invitado
+        }
       </button>
-
     </form>
 
-    <p class="login-foot">Snacks &amp; eventos · Abylu</p>
-
   </div>
-
-</div>
+</main>

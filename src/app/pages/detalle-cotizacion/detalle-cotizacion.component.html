@@ -1,288 +1,272 @@
-<app-header />
+<app-header [titulo]="cotizacion?.numeroCotizacion ?? ''" volverA="/historial" volverLabel="Agenda">
+  @if (cotizacion && editable) {
+    <button navTrail type="button" class="nav-btn" (click)="editar()">Editar</button>
+  }
+</app-header>
 
-<div class="app-shell">
-
-  <div class="back-bar">
-    <button type="button" class="back-link" (click)="volver()">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-        <path d="M10 4l-4 4 4 4" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      Volver al historial
-    </button>
-  </div>
+<main class="screen detail-screen">
 
   @if (cargando) {
-    <div class="content">
-      <div class="section">
-        <div class="sk-line w-40" style="height: 18px; margin-bottom: 12px;"></div>
-        <div class="sk-line w-72" style="margin-bottom: 8px;"></div>
-        <div class="sk-line w-56"></div>
+    <div class="detail" aria-busy="true">
+      <!-- El esqueleto no dice nada a un lector de pantalla (QA 27). -->
+      <p class="sr-only" role="status">Cargando cotización…</p>
+      <div class="detail-lead">
+        <div class="hero hero--sk">
+          <span class="sk w-30"></span>
+          <span class="sk sk-title"></span>
+          <span class="sk sk-total"></span>
+        </div>
       </div>
-      <div class="section">
-        <div class="sk-line w-40" style="height: 14px; margin-bottom: 10px;"></div>
-        <div class="sk-line w-full"></div>
+      <div class="detail-main">
+        <div class="group">
+          @for (i of [1, 2, 3]; track i) {
+            <div class="cell sk-row"><span class="sk w-60"></span></div>
+          }
+        </div>
       </div>
     </div>
   }
 
-  @if (!cargando && cotizacion) {
-    <div class="page-title">
-      <div class="eyebrow">{{ cotizacion.numeroCotizacion }}</div>
-      <h1>Detalle de cotización</h1>
-      <div class="sub">Revisa los datos del evento y los productos cotizados.</div>
-    </div>
+  @if (!cargando && cotizacion; as c) {
+    <div class="detail">
 
-    <div class="content">
-
-      <!-- ══════════ SECCIÓN 1 · Cliente y evento ══════════ -->
-      <div class="section">
-        <div class="section-title">
-          <span class="num">1</span> Cliente y evento
-          <span class="estado-badge"
-                [class]="'estado-' + cotizacion.estado.toLowerCase()"
-                style="margin-left: auto;">
-            {{ cotizacion.estado }}
-          </span>
-        </div>
-
-        <div class="info-list">
-          <div class="info-row">
-            <span class="info-lbl">Teléfono</span>
-            <span class="info-val">{{ cotizacion.clienteTelefono }}</span>
+      <!-- ══════════ Columna principal: estado, respuesta, accesos, línea de tiempo ══════════ -->
+      <div class="detail-lead">
+        <section class="hero" aria-labelledby="det-fecha" tabindex="-1">
+          <div class="hero-top">
+            <span class="hero-ev" [attr.data-estado]="c.estado" aria-hidden="true">
+              <app-evento-icono [tipo]="c.tipoEvento" [size]="26" />
+            </span>
+            <span class="hero-num">{{ c.numeroCotizacion }}</span>
+            <span class="estado-badge" [class]="'estado-badge estado-' + c.estado.toLowerCase()">{{ c.estado }}</span>
           </div>
-          @if (cotizacion.fechaEvento) {
-            <div class="info-row">
-              <span class="info-lbl">Fecha del evento</span>
-              <span class="info-val">{{ formatearFecha(cotizacion.fechaEvento) }}</span>
-            </div>
-          }
-          @if (cotizacion.tipoEvento) {
-            <div class="info-row">
-              <span class="info-lbl">Tipo de evento</span>
-              <span class="info-val">{{ cotizacion.tipoEvento }}</span>
-            </div>
-          }
-          @if (cotizacion.lugarEvento) {
-            <div class="info-row">
-              <span class="info-lbl">Lugar</span>
-              <span class="info-val">{{ cotizacion.lugarEvento }}</span>
-            </div>
-          }
-          @if (cotizacion.horasServicio) {
-            <div class="info-row">
-              <span class="info-lbl">Horas de servicio</span>
-              <span class="info-val">{{ cotizacion.horasServicio }} h</span>
-            </div>
-          }
-        </div>
-      </div>
+          <h1 class="hero-date" id="det-fecha">{{ larga(c.fechaEvento) }}</h1>
+          <p class="hero-sub">{{ c.tipoEvento || 'Evento' }} · {{ cuando(c) }}</p>
+          <div class="hero-total num" [class.is-rechazada]="c.estado === 'RECHAZADA'" [style.--cifras]="(c.total | number:'1.2-2')!.length + 2"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</div>
+        </section>
 
-      <!-- ══════════ SECCIÓN 2 · Productos y servicios ══════════ -->
-      <div class="section">
-        <div class="section-title">
-          <span class="num">2</span> Productos y servicios
-          <span class="meta">{{ cotizacion.detalles.length }} ítem(s)</span>
-        </div>
-
-        <div class="detalle-list">
-          @for (detalle of cotizacion.detalles; track $index) {
-            <div class="detalle-row">
-              <div class="detalle-head">
-                <div class="detalle-nombre">{{ detalle.productoNombre }}</div>
-                @if (detalle.esIlimitado) {
-                  <span class="ilimitado-pill">⚡ Ilimitado</span>
+        @if (pdfViejo) {
+          <div class="warn-banner" data-testid="aviso-pdf-viejo">
+            <span>La editaste después de enviarla: tu cliente tiene la versión anterior. Descarga el PDF nuevo y reenvíaselo.</span>
+            <div class="banner-acciones">
+              <button type="button" class="btn btn-tinted btn-sm" [attr.aria-disabled]="descargandoPdf || null" (click)="descargarPdf()">{{ descargandoPdf ? 'Generando…' : 'Descargar PDF nuevo' }}</button>
+            </div>
+          </div>
+        }
+        @if (c.estado === 'ENVIADA') {
+          <section class="ask" aria-labelledby="ask-t">
+            <h2 class="ask-t" id="ask-t">¿Qué respondió el cliente?</h2>
+            <div class="ask-btns">
+              <button type="button" class="btn btn-success" [attr.aria-disabled]="cambiandoEstado || null" (click)="cambiarEstado('ACEPTADA')">
+                @if (cambiandoEstado && pedido === 'ACEPTADA') { <span class="spinner" aria-hidden="true"></span> Guardando… } @else {
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Aceptó
                 }
-              </div>
-              <div class="detalle-foot">
-                @if (!detalle.esIlimitado && detalle.cantidad) {
-                  <span class="detalle-calc">
-                    {{ detalle.cantidad }} × S/ {{ detalle.precioUnitario | number:'1.2-2' }}
-                  </span>
-                } @else {
-                  <span class="detalle-calc">Precio fijo</span>
+              </button>
+              <button type="button" class="btn btn-danger" [attr.aria-disabled]="cambiandoEstado || null" (click)="cambiarEstado('RECHAZADA')">
+                @if (cambiandoEstado && pedido === 'RECHAZADA') { <span class="spinner" aria-hidden="true"></span> Guardando… } @else {
+                <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true">
+                  <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                Rechazó
                 }
-                <span class="detalle-sub">S/ {{ detalle.subtotal | number:'1.2-2' }}</span>
-              </div>
+              </button>
             </div>
-          }
-        </div>
-      </div>
-
-      <!-- ══════════ SECCIÓN 3 · Notas ══════════ -->
-      @if (cotizacion.notas) {
-        <div class="section">
-          <div class="section-title">
-            <span class="num">3</span> Notas
-          </div>
-          <p class="notas">{{ cotizacion.notas }}</p>
-        </div>
-      }
-
-      <!-- ══════════ Tarjeta de totales ══════════ -->
-      <div class="totals-card">
-        <div class="t-row">
-          <span class="lbl">Subtotal</span>
-          <span class="val">S/ {{ cotizacion.subtotal | number:'1.2-2' }}</span>
-        </div>
-        @if (cotizacion.movilidad && cotizacion.movilidad > 0) {
-          <div class="t-row">
-            <span class="lbl">Movilidad</span>
-            <span class="val">S/ {{ cotizacion.movilidad | number:'1.2-2' }}</span>
-          </div>
+            <p class="ask-note">Te pediremos confirmarlo: después ya no se puede cambiar.</p>
+          </section>
         }
-        @if (cotizacion.descuento && cotizacion.descuento > 0) {
-          <div class="t-row discount">
-            <span class="lbl">Descuento</span>
-            <span class="val">− S/ {{ cotizacion.descuento | number:'1.2-2' }}</span>
-          </div>
-        }
-        <hr />
-        <div class="total">
-          <span class="lbl">Total</span>
-          <span class="val">S/ {{ cotizacion.total | number:'1.2-2' }}</span>
-        </div>
-      </div>
-
-      <!-- ══════════ Acciones ══════════ -->
-      <div class="actions">
-        <button type="button" class="btn-outline" (click)="descargarPdf()">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M8 2v8m0 0l-3-3m3 3l3-3M3 13h10"
-                  stroke="currentColor" stroke-width="1.6"
-                  stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Descargar PDF
-        </button>
-
-        @if (cotizacion.estado === 'BORRADOR' || cotizacion.estado === 'ENVIADA') {
-          <button type="button" class="btn-outline" (click)="editar()">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path d="M11 2.5l2.5 2.5M2.5 13.5l1-3.5 7-7 2.5 2.5-7 7-3.5 1z"
-                    stroke="currentColor" stroke-width="1.6"
-                    stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            Editar
-          </button>
+        @if (c.estado === 'BORRADOR') {
+          <section class="ask" aria-labelledby="ask-t">
+            <h2 class="ask-t" id="ask-t">¿Ya se la enviaste al cliente?</h2>
+            <button type="button" class="btn btn-primary btn-block" [attr.aria-disabled]="cambiandoEstado || null" (click)="cambiarEstado('ENVIADA')">
+              @if (cambiandoEstado && pedido === 'ENVIADA') {
+                <span class="spinner" aria-hidden="true"></span> Actualizando…
+              } @else {
+                Marcar como enviada
+              }
+            </button>
+            <button type="button" class="btn btn-plain btn-block ask-alt" [attr.aria-disabled]="cambiandoEstado || null" (click)="aceptarDesdeBorrador()">
+              @if (cambiandoEstado && pedido === 'BORRADOR_ACEPTADA') { <span class="spinner" aria-hidden="true"></span> Guardando… } @else { El cliente ya aceptó }
+            </button>
+          </section>
         }
 
-        @if (cotizacion.estado === 'BORRADOR') {
-          <button type="button" class="btn-primary"
-                  [disabled]="cambiandoEstado"
-                  (click)="cambiarEstado('ENVIADA')">
-            @if (cambiandoEstado) {
-              <span class="spinner"></span> Actualizando...
-            } @else {
-              Marcar como enviada
+        <!-- El botón pulsado muestra «Guardando…», pero cambiar su nombre no siempre se lee: se anuncia aparte (QA 41). -->
+        <p class="sr-only" role="status">{{ cambiandoEstado ? 'Guardando el cambio de ' + c.numeroCotizacion + '…' : '' }}</p>
+        @if (error) {
+          <div class="error-banner" role="alert">
+            {{ error }}
+            @if (errorPdf) {
+              <button type="button" class="btn btn-tinted btn-sm banner-retry" [attr.aria-disabled]="descargandoPdf || null" (click)="descargarPdf()">Reintentar</button>
+            } @else if (reintentoEstado) {
+              <button type="button" class="btn btn-tinted btn-sm banner-retry" [attr.aria-disabled]="cambiandoEstado || null" (click)="cambiandoEstado || reintentoEstado()">Reintentar</button>
             }
+          </div>
+        }
+
+        <div class="tiles" role="group" aria-label="Acciones">
+          <!-- aria-disabled (no disabled): mientras se genera, el foco se queda en el botón. -->
+          <button type="button" class="tile" [attr.aria-disabled]="descargandoPdf || null" (click)="descargarPdf()">
+            <span class="tile-ico" aria-hidden="true">
+              @if (descargandoPdf) {
+                <span class="spinner"></span>
+              } @else {
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <path d="M10 3v9.5m0 0l-3.5-3.5M10 12.5l3.5-3.5M4 16.5h12" stroke="currentColor"
+                        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              }
+            </span>
+            {{ descargandoPdf ? 'Generando…' : 'Descargar PDF' }}
           </button>
-        }
-
-        @if (cotizacion.estado === 'ENVIADA') {
-          <div class="actions-grid">
-            <button type="button" class="btn-mint"
-                    [disabled]="cambiandoEstado"
-                    (click)="cambiarEstado('ACEPTADA')">
-              ✓ Aceptada
-            </button>
-            <button type="button" class="btn-danger"
-                    [disabled]="cambiandoEstado"
-                    (click)="cambiarEstado('RECHAZADA')">
-              ✕ Rechazada
-            </button>
-          </div>
-        }
-      </div>
-
-      @if (error) {
-        <div class="error-banner">{{ error }}</div>
-      }
-    </div>
-  }
-
-  @if (error && !cotizacion) {
-    <div class="content">
-      <div class="error-banner">{{ error }}</div>
-    </div>
-  }
-</div>
-
-<!-- ══════════════ Confirmación de descarga de PDF ══════════════ -->
-@if (confirmPdfOpen && cotizacion) {
-  <div class="backdrop confirm-backdrop" (click)="cerrarConfirmacionPdf()">
-    <section class="confirm-dialog"
-             data-testid="confirm-pdf-dialog"
-             role="dialog"
-             aria-modal="true"
-             aria-labelledby="confirm-pdf-title"
-             (click)="$event.stopPropagation()">
-      <div class="grabber confirm-grabber"></div>
-
-      <div class="confirm-head">
-        <div class="confirm-mark">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <path d="M5 9.4l2.4 2.4L13 6.2"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"/>
-          </svg>
-        </div>
-        <div>
-          <div class="confirm-eyebrow">Confirmación</div>
-          <h3 id="confirm-pdf-title">Descargar PDF</h3>
-        </div>
-      </div>
-
-      <p class="confirm-copy">
-        Se descargará el PDF de la cotización {{ cotizacion.numeroCotizacion }}.
-      </p>
-
-      <div class="confirm-summary">
-        <div class="confirm-row">
-          <span>Cliente</span>
-          <strong>{{ cotizacion.clienteTelefono }}</strong>
-        </div>
-        @if (cotizacion.fechaEvento) {
-          <div class="confirm-row">
-            <span>Fecha</span>
-            <strong>{{ formatearFecha(cotizacion.fechaEvento) }}</strong>
-          </div>
-        }
-        <div class="confirm-row">
-          <span>Productos</span>
-          <strong>{{ cotizacion.detalles.length }}</strong>
-        </div>
-        <div class="confirm-row">
-          <span>Estado</span>
-          <strong>{{ cotizacion.estado }}</strong>
-        </div>
-      </div>
-
-      <div class="confirm-total">
-        <span>Total</span>
-        <strong>S/ {{ cotizacion.total | number:'1.2-2' }}</strong>
-      </div>
-
-      <div class="confirm-actions">
-        <button type="button"
-                class="confirm-cancel"
-                [disabled]="descargandoPdf"
-                (click)="cerrarConfirmacionPdf()">
-          Cancelar
-        </button>
-        <button type="button"
-                class="btn-primary confirm-primary"
-                data-testid="confirm-download-pdf"
-                [disabled]="descargandoPdf"
-                (click)="confirmarDescargaPdf()">
-          @if (descargandoPdf) {
-            <span class="spinner"></span> Descargando...
-          } @else {
-            Descargar PDF
+          @if (whatsapp; as link) {
+            <a class="tile tile--wa" [href]="link" target="_blank" rel="noopener">
+              <span class="tile-ico" aria-hidden="true">
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5zm0 17.3a7.8 7.8 0 0 1-4-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A7.8 7.8 0 1 1 12 19.8zm4.3-5.8c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.8.9-.3.2-.5 0a6.4 6.4 0 0 1-3.2-2.8c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.7-1.7c-.2-.4-.4-.4-.5-.4h-.5a.9.9 0 0 0-.6.3 2.7 2.7 0 0 0-.9 2 4.7 4.7 0 0 0 1 2.5 10.7 10.7 0 0 0 4.1 3.6c1.5.7 2.1.7 2.9.6a2.4 2.4 0 0 0 1.6-1.1 2 2 0 0 0 .1-1.1c0-.2-.2-.2-.4-.3z"/>
+                </svg>
+              </span>
+              WhatsApp<span class="sr-only"> (se abre en otra pestaña)</span>
+            </a>
           }
-        </button>
+          <button type="button" class="tile" (click)="cotizarDeNuevo()">
+            <span class="tile-ico" aria-hidden="true">
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 3H7.5A2.5 2.5 0 0 0 5 5.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8z"/>
+                <path d="M14 3v5h5M12 11v6M9 14h6"/>
+              </svg>
+            </span>
+            Otra para este cliente
+          </button>
+        </div>
+
+        <section class="group-block timeline-block" aria-labelledby="sec-linea">
+          <h2 class="group-title" id="sec-linea">Línea de tiempo</h2>
+          <ol class="group timeline">
+            @for (p of pasos; track p.titulo) {
+              <li class="tl" [attr.data-estado]="p.estado">
+                <span class="tl-dot" aria-hidden="true">
+                  @if (p.estado === 'hecho' || p.estado === 'ok') {
+                    <svg aria-hidden="true" width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M3.5 8.4l2.8 2.8L12.5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  } @else if (p.estado === 'ko') {
+                    <svg aria-hidden="true" width="9" height="9" viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+                  }
+                </span>
+                <span class="tl-body">
+                  <span class="tl-t">{{ p.titulo }}</span>
+                  <span class="tl-d">{{ p.detalle }}</span>
+                </span>
+              </li>
+            }
+          </ol>
+        </section>
       </div>
-    </section>
-  </div>
-}
+
+      <!-- ══════════ Datos del evento y documento ══════════ -->
+      <div class="detail-main">
+        <section class="group-block" aria-labelledby="sec-evento">
+          <h2 class="group-title" id="sec-evento">Cliente y evento</h2>
+          <div class="group">
+            <div class="cell kv kv-tel">
+              <span class="kv-label">Teléfono</span>
+              <span class="kv-value">+51 {{ tel(c.clienteTelefono) }}</span>
+            </div>
+            @if (c.lugarEvento) {
+              <div class="cell kv" [class.kv--largo]="c.lugarEvento.length > 32">
+                <span class="kv-label">Lugar</span>
+                <span class="kv-value">{{ c.lugarEvento }}</span>
+              </div>
+            }
+            @if (c.tipoEvento) {
+              <div class="cell kv">
+                <span class="kv-label">Tipo de evento</span>
+                <span class="kv-value">{{ c.tipoEvento }}</span>
+              </div>
+            }
+            @if (c.horasServicio) {
+              <div class="cell kv">
+                <span class="kv-label">Horas de servicio</span>
+                <span class="kv-value">{{ c.horasServicio }}&nbsp;h</span>
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="group-block" aria-labelledby="sec-productos">
+          <div class="group-title">
+            <h2 id="sec-productos">Productos y servicios</h2>
+            <span class="meta">{{ c.detalles.length }} {{ c.detalles.length === 1 ? 'ítem' : 'ítems' }}</span>
+          </div>
+          <div class="group">
+            @for (detalle of c.detalles; track $index) {
+              <div class="cell det-row">
+                <span class="det-main">
+                  <span class="det-name">{{ detalle.productoNombre }}</span>
+                  <span class="det-calc">
+                    @if (!detalle.esIlimitado && detalle.cantidad) {
+                      {{ detalle.cantidad | number }} × {{ aprox(detalle.precioUnitario) ? '≈ ' : '' }}S/&nbsp;{{ detalle.precioUnitario | number:'1.2-2' }}
+                    } @else {
+                      Ilimitado · precio fijo
+                    }
+                  </span>
+                </span>
+                <span class="det-sub num">S/&nbsp;{{ detalle.subtotal | number:'1.2-2' }}</span>
+              </div>
+            }
+            <div class="cell kv sep-strong">
+              <span class="kv-label">Subtotal</span>
+              <span class="kv-value">S/&nbsp;{{ c.subtotal | number:'1.2-2' }}</span>
+            </div>
+            @if (c.movilidad && c.movilidad > 0) {
+              <div class="cell kv">
+                <span class="kv-label">Movilidad</span>
+                <span class="kv-value">S/&nbsp;{{ c.movilidad | number:'1.2-2' }}</span>
+              </div>
+            }
+            @if (c.descuento && c.descuento > 0) {
+              <div class="cell kv kv-discount">
+                <span class="kv-label">Descuento</span>
+                <span class="kv-value">−&nbsp;S/&nbsp;{{ c.descuento | number:'1.2-2' }}</span>
+              </div>
+            }
+            <div class="cell kv kv-total">
+              <span class="kv-label">Total</span>
+              <span class="kv-value" [attr.data-largo]="largo(c.total)"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</span>
+            </div>
+          </div>
+        </section>
+
+        @if (c.notas) {
+          <section class="group-block" aria-labelledby="sec-notas">
+            <h2 class="group-title" id="sec-notas">Notas</h2>
+            <div class="group">
+              <p class="cell notas">{{ c.notas }}</p>
+            </div>
+          </section>
+        }
+      </div>
+    </div>
+  }
+
+  @if (!cargando && !cotizacion && noCargo) {
+    <div class="group no-cargo" role="alert">
+      <div class="empty">
+        <h1 class="empty-title">{{ noCargo === 'no-existe' ? 'Esta cotización no existe' : 'No se pudo abrir esta cotización' }}</h1>
+        <span class="empty-sub">
+          {{ noCargo === 'no-existe'
+              ? 'Puede que el enlace esté mal escrito. Búscala en tu agenda.'
+              : cargaSinRed ? 'No hay conexión: revisa tu red y vuelve a intentarlo.' : 'Puede que ya no exista o que el servidor haya fallado.' }}
+        </span>
+        <div class="no-cargo-acc">
+          @if (noCargo === 'fallo') {
+            <button type="button" class="btn btn-tinted btn-sm" (click)="reintentarCarga(); vigilarFoco($event.currentTarget)">Reintentar</button>
+          }
+          <a routerLink="/historial" class="btn btn-gray btn-sm">Ir a la agenda</a>
+        </div>
+      </div>
+    </div>
+  }
+</main>
