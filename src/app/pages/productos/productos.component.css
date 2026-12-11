@@ -88,6 +88,8 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* Con la letra al 200 % un chip más ancho que la columna invadía «›» y «⋯»: se parte dentro (QA 44). */
+.prod-chips .chip { max-width: 100%; white-space: normal; }
 .chip-precio { background: var(--peach-soft); box-shadow: inset 0 0 0 0.5px rgba(158, 66, 32, 0.14); color: var(--coral-ink); font-weight: 600; }
 .chip-cat { background: var(--neutral-soft); color: var(--ink); }
 .sin-precio { font-size: 0.8125rem; font-style: italic; color: var(--ink-2); }

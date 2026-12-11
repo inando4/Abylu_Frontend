@@ -748,7 +748,9 @@ export class ProductosComponent implements OnInit {
           ? `No se pudo deshacer: «${recortar(producto.nombre)}» sigue en Desactivados. Revisa tu conexión.`
           : 'No se pudo reactivar el producto. Revisa tu conexión.', 'error', 6000,
           { etiqueta: 'Reintentar', ejecutar: () => this.reactivar(producto, deshaciendo) });
-        rescatarFoco('h1');
+        // A su «Reactivar» (sigue en Desactivados), no al título: en móvil además subía la página
+        // y la fila se perdía de vista (QA 44).
+        rescatarFoco(`[data-testid="reactivar-${producto.id}"]`, '.toggle-desactivados', '.pr-page h1', 'h1');
       }
     });
   }

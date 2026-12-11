@@ -1547,7 +1547,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.cotizacionService.buscarPorId(id).pipe(catchError(e => of(e?.status > 0 && e?.status !== 401 ? 'fallo' as const : null))).subscribe(async actual => {
       if (actual === 'fallo') { this.comprobarSiExiste(id, seguir); return; }
       this.comprobandoPrecios = false;
-      if (!actual || actual.estado === 'ACEPTADA' || actual.estado === 'RECHAZADA' || this.huella(actual) === this.huellaEdicion) {
+      if (!actual || actual.estado === 'ACEPTADA' || actual.estado === 'RECHAZADA' || this.huella(actual) === this.huellaEdicion || this.edicionDudosa) {
         seguir();
         return;
       }
@@ -1844,8 +1844,10 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         : 'La cantidad mínima es 1');
     }
     if (ver('precioUnitarioManual')) {
+      // El mensaje habla del campo marcado: si se escribió el subtotal, de él (QA 44).
+      const tope = MAX_PRECIO_UNITARIO.toLocaleString('es-PE');
       errores.push(item.get('precioUnitarioManual')!.hasError('max')
-        ? `El precio por unidad no puede pasar de S/ ${MAX_PRECIO_UNITARIO.toLocaleString('es-PE')}`
+        ? (this.errorEnSubtotal(item) ? `El subtotal da más de S/ ${tope} por unidad: bájalo` : `El precio por unidad no puede pasar de S/ ${tope}`)
         : 'Ponle un precio mayor a 0');
     }
     if (errores.length === 0) return null;
@@ -1908,7 +1910,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (e?.status === 0 && !this.modoEdicion) {
       return 'Se cortó la conexión con el servidor y puede que sí se haya guardado: al volver a guardar lo comprobamos antes, para no duplicarla. Lo que escribiste sigue aquí.';
     }
-    if (e?.status === 0) return 'No hay conexión con el servidor. Lo que escribiste sigue aquí: inténtalo de nuevo.';
+    if (e?.status === 0) return 'Se cortó la conexión con el servidor y puede que los cambios sí se hayan guardado. Vuelve a guardar para asegurarte (no se duplica); lo que escribiste sigue aquí.';
     return porDefecto;
   }
 
@@ -1927,6 +1929,13 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   get hayEnvioDudoso(): boolean { return this.envioDudoso != null; }
 
+  /**
+   * Se cortó al guardar una edición: el servidor pudo guardarla igual. Volver a guardar es seguro
+   * (reemplaza, no duplica), así que el reintento no pregunta «cambió mientras la editabas» por
+   * sus propios cambios, y al salir no se afirma que se pierden (QA 44).
+   */
+  edicionDudosa = false;
+
   /** Hay ilimitados del catálogo: su precio de hoy es el que guarda el servidor. */
   get hayIlimitadoDelCatalogo(): boolean {
     return this.items.controls.some(g => { const v = g.getRawValue(); return v.productoId != null && !v.esPersonalizado && v.esIlimitado; });
@@ -1941,7 +1950,14 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   }
 
   private anotarEnvioDudoso(err: unknown, enVuelo: EnvioDudoso | null): void {
-    if (this.modoEdicion || (err as HttpErrorResponse)?.status !== 0 || !enVuelo) return;
+    if ((err as HttpErrorResponse)?.status !== 0) return;
+    if (this.modoEdicion) {
+      this.edicionDudosa = true;
+      // Si llegó a guardarse, el cliente tiene la versión anterior: el detalle lo recuerda.
+      if (this.editandoEnviada && this.cotizacionId != null) this.cotizacionService.marcarPdfDesactualizado(this.cotizacionId);
+      return;
+    }
+    if (!enVuelo) return;
     this.envioDudoso = enVuelo;
     this.corteSinAvisar = true;
     this.guardarBorradorLocal();
@@ -1976,7 +1992,10 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       this.comprobandoPara = null;
       this.error = '';
       this.otraPestana = { tipo: 'guardada', id: ya.id, numero: ya.numeroCotizacion, conexion: true };
-      setTimeout(() => this.mostrarAvisoOtraPestana());
+      // Se pinta ya: con la detección agrupada, un setTimeout llegaba antes que el aviso y este
+      // quedaba fuera de la pantalla, sin foco: parecía que no había pasado nada (QA 44).
+      this.cdr.detectChanges();
+      this.mostrarAvisoOtraPestana();
     });
   }
 
@@ -2284,9 +2303,20 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       if (!msg) return;
       const zona = msg.closest<HTMLElement>('.cell') ?? msg.closest<HTMLElement>('.group-block') ?? msg;
       const objetivo = msg.dataset['error'];
-      const campo = objetivo
+      let campo = objetivo
         ? this.host.querySelector<HTMLElement>(objetivo)
         : zona.querySelector<HTMLElement>('.ng-invalid[formcontrolname]');
+      // Un producto del catálogo sin precio: su campo está en «Ajustar precio», cerrado. Se abre y
+      // el foco va al precio; se quedaba en el botón de guardar (QA 44).
+      if (!campo && zona.matches('.it')) {
+        const i = [...this.host.querySelectorAll('.composer .cell.it')].indexOf(zona);
+        const item = i >= 0 ? this.items.at(i) : null;
+        if (item?.get('precioUnitarioManual')?.invalid && !item.get('esPersonalizado')?.value) {
+          this.abierto = item;
+          this.cdr.detectChanges();
+          campo = zona.querySelector<HTMLElement>('.it-edit-fields input[formcontrolname="precioUnitarioManual"]');
+        }
+      }
       // El foco va ya (la fecha abre su selector al enfocarla en móvil: ahí solo se lleva la
       // vista). Seleccionar el importe espera a que acabe el desplazamiento: `select()` mueve la
       // página lo justo para mostrar el campo, cortaba el desplazamiento suave y el error quedaba
@@ -3312,6 +3342,12 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   empezarDeCero(): void {
     const { items: itemsAntes, ...camposAntes } = this.cotizacionForm.getRawValue();
     const telAntes = this.telefonoOriginal;
+    const dudosoAntes = this.envioDudoso;
+    // La del corte era la de antes: con una nueva, no se avisa ni se la busca al guardar (QA 44).
+    this.envioDudoso = null;
+    this.corteSinAvisar = false;
+    this.envioInterrumpido = false;
+    if (this.otraPestana?.tipo === 'guardada') this.otraPestana = null;
     this.vaciarFormulario();
     this.telefonoOriginal = '';
     // El aviso con el botón desaparece: el foco va al título del formulario (sin abrir el teclado).
@@ -3320,6 +3356,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       etiqueta: 'Deshacer',
       ejecutar: () => {
         this.telefonoOriginal = telAntes;
+        this.envioDudoso = dudosoAntes;
         this.cotizacionForm.patchValue(camposAntes);
         (itemsAntes ?? []).forEach((item: Record<string, unknown>) => this.items.push(this.grupoItem(item as ValoresItem)));
         this.cotizacionForm.markAsDirty();
@@ -3406,7 +3443,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   private get opcionesSalida() {
     return {
       titulo: '¿Salir sin guardar?',
-      texto: `Los cambios en ${this.numeroCotizacion} se perderán.`,
+      texto: this.edicionDudosa
+        ? `Se cortó la conexión al guardar ${this.numeroCotizacion}: puede que los cambios ya estén guardados. Si sales, revísala en la Agenda.`
+        : `Los cambios en ${this.numeroCotizacion} se perderán.`,
       confirmar: 'Salir sin guardar',
       cancelar: 'Seguir editando',
       tono: 'peligro' as const,

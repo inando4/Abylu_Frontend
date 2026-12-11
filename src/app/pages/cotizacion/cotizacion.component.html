@@ -427,6 +427,8 @@
                   } @else {
                     <button type="button" class="it-price"
                             [attr.aria-expanded]="estaAbierto(item)"
+                            [attr.aria-invalid]="(!estaAbierto(item) && campoConError(item, 'precioUnitarioManual')) || null"
+                            [attr.aria-describedby]="!estaAbierto(item) && campoConError(item, 'precioUnitarioManual') ? 'err-item-' + i : null"
                             [attr.aria-label]="(unitarioAprox(item) ? '≈ ' : '') + 'S/ ' + ((+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2') + ' c/u. Ajustar precio de ' + nombreItem(item)"
                             (click)="toggleAbierto(item, $event)" (keydown.escape)="cerrarAjuste($event)">
                       {{ unitarioAprox(item) ? '≈ ' : '' }}S/&nbsp;{{ (+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2' }} c/u

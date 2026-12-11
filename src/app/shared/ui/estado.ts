@@ -36,6 +36,8 @@ export function esEditable(estado: EstadoCotizacion | null | undefined): boolean
 
 /** Datos mínimos de una cotización para confirmar la respuesta del cliente. */
 interface ResumenParaConfirmar {
+  /** Se editó después de enviarla y aún no se descargó el PDF nuevo (QA 44). */
+  pdfViejo?: boolean;
   numeroCotizacion: string;
   clienteTelefono: string;
   fechaEvento: string;
@@ -56,7 +58,9 @@ export function confirmarRespuesta(
   const total = (c.total ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return confirm.pedir({
     titulo: acepta ? '¿El cliente aceptó?' : '¿El cliente la rechazó?',
-    texto: (aviso ? aviso + ' ' : '') + (acepta
+    texto: (aviso ? aviso + ' ' : '')
+      + (acepta && c.pdfViejo ? 'Ojo: la editaste después de enviarla y aún no descargaste el PDF nuevo, así que tu cliente tiene la versión anterior. ' : '')
+      + (acepta
       ? 'Quedará como aceptada y contará en tus ventas. Es definitivo: después ya no se puede editar ni cambiar.'
       : 'Quedará como rechazada. Es definitivo: después ya no se puede editar ni cambiar.'),
     confirmar: acepta ? 'Sí, aceptó' : 'Sí, la rechazó',
@@ -99,5 +103,5 @@ export async function confirmarRespuestaVigente(
   const aviso = actual.total !== c.total
     ? `Se editó en otra pestaña o dispositivo: el total ahora es S/ ${soles(actual.total)} (antes S/ ${soles(c.total)}).`
     : 'Se editó en otra pestaña o dispositivo mientras la mirabas: revisa los datos.';
-  return { ok: await confirmarRespuesta(confirm, actual, estado, aviso), actual };
+  return { ok: await confirmarRespuesta(confirm, { ...actual, pdfViejo: c.pdfViejo }, estado, aviso), actual };
 }
