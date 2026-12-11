@@ -46,7 +46,8 @@
 /* ═══════════ Tarjetas resumen ═══════════ */
 .hgrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* En em: con la letra al 200 % las tarjetas pasan a una por fila en vez de salirse (QA 44). */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr));
   gap: 12px;
   margin-top: 20px;
 }

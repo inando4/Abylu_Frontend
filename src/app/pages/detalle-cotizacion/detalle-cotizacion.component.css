@@ -64,7 +64,8 @@
 .ask-note { margin: 0 4px; font-size: 0.8125rem; color: var(--ink-2); }
 
 /* ── Accesos rápidos (estilo Contactos) ── */
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; }
+/* Columnas en em: con la letra al 200 % los mosaicos pasan a 2 o 1 por fila en vez de pisarse (QA 44). */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5em), 1fr)); gap: 10px; }
 .tile {
   display: flex;
   flex-direction: column;
@@ -83,6 +84,9 @@
   font-weight: 600;
   text-align: center;
   text-decoration: none;
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
   cursor: pointer;
   transition: transform var(--spring-snappy-dur) var(--spring), background-color 160ms ease;
 }
