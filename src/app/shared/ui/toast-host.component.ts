@@ -12,7 +12,7 @@ import { trozosSinCorte } from './texto';
       @for (t of toasts(); track t.id) {
         <div class="toast" [class]="'toast toast--' + t.tipo" [class.has-action]="!!t.accion"
              (focusin)="entrar(t.id, $event)" (focusout)="salir(t.id, $event)"
-             (mouseenter)="servicio.pausar(t.id)" (mouseleave)="dentroConFoco(t.id) || servicio.reanudar(t.id)">
+             (pointerenter)="conRaton($event) && servicio.pausar(t.id)" (pointerleave)="conRaton($event) && !dentroConFoco(t.id) && servicio.reanudar(t.id)">
           @if (t.enCurso) {
             <span class="spinner toast-spin" aria-hidden="true"></span>
           } @else if (t.tipo === 'error') {
@@ -89,6 +89,12 @@ export class ToastHostComponent {
       if (this.conFoco === id) this.conFoco = null;
       this.servicio.reanudar(id);
     });
+  }
+
+  /** Solo el ratón pausa al pasar por encima: en táctil el «hover» se queda pegado tras un toque y
+   *  el aviso no se cerraba nunca (QA 44). */
+  conRaton(e: PointerEvent): boolean {
+    return e.pointerType === 'mouse';
   }
 
   dentroConFoco(id: number): boolean {
