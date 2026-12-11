@@ -124,7 +124,7 @@
     }
     @if (envioInterrumpido) {
       <div class="warn-banner" role="status" data-testid="aviso-envio-interrumpido">
-        <span>La pestaña se cerró o recargó mientras se guardaba esta cotización: puede que ya esté en tu Agenda. Revísalo antes de guardarla otra vez.</span>
+        <span>{{ motivoInterrupcion === 'corte' ? 'Se cortó la conexión' : 'La pestaña se cerró o recargó' }} mientras se guardaba esta cotización: puede que ya esté en tu Agenda. {{ hayEnvioDudoso ? 'Al guardarla otra vez lo comprobamos antes, para no duplicarla.' : 'Revísalo antes de guardarla otra vez.' }}</span>
         <div class="banner-acciones">
           <a class="btn btn-tinted btn-sm" routerLink="/historial">Ver la Agenda</a>
           <button type="button" class="btn btn-gray btn-sm" (click)="envioInterrumpido = false">Entendido</button>
@@ -478,8 +478,8 @@
                           <input type="number" inputmode="decimal" formControlName="precioUnitarioManual"
                                  step="0.01" (keydown.arrowup)="flechaImporte($event, 0.1)" (keydown.arrowdown)="flechaImporte($event, -0.1)" min="0" placeholder="0.00"
                                  [attr.aria-label]="'Precio unitario de ' + nombreItem(item)"
-                                 [attr.aria-invalid]="campoConError(item, 'precioUnitarioManual')"
-                                 [attr.aria-describedby]="campoConError(item, 'precioUnitarioManual') ? 'err-item-' + i : null"
+                                 [attr.aria-invalid]="errorEnUnitario(item)"
+                                 [attr.aria-describedby]="errorEnUnitario(item) ? 'err-item-' + i : null"
                                  (input)="onPrecioManualCambiado(i)" (focus)="alEnfocarPrecio(i)" (blur)="normalizarPrecio(i)" />
                         </span>
                       </label>
@@ -490,6 +490,8 @@
                           <input type="number" inputmode="decimal" formControlName="subtotalItem"
                                  step="0.01" (keydown.arrowup)="flechaImporte($event, 0.1)" (keydown.arrowdown)="flechaImporte($event, -0.1)" min="0" placeholder="0.00"
                                  [attr.aria-label]="'Subtotal de ' + nombreItem(item)"
+                                 [attr.aria-invalid]="errorEnSubtotal(item)"
+                                 [attr.aria-describedby]="errorEnSubtotal(item) ? 'err-item-' + i : null"
                                  (input)="onSubtotalCambiado(i)" (blur)="normalizarSubtotal(i)" />
                         </span>
                       </label>
@@ -544,7 +546,7 @@
           } @else {
           <span role="alert">
           @if (errorCatalogo) {
-            No se pudo cargar tu catálogo: {{ modoEdicion ? 'los productos guardados conservan su precio, pero por ahora no puedes agregar otros del catálogo.' : 'por ahora solo puedes agregar productos a medida.' }}
+            No se pudo cargar tu catálogo: {{ modoEdicion ? (hayIlimitadoDelCatalogo ? 'los productos guardados conservan su precio salvo los ilimitados, que se guardan con el de hoy y hay que comprobarlo. Por ahora no puedes agregar otros del catálogo.' : 'los productos guardados conservan su precio, pero por ahora no puedes agregar otros del catálogo.') : 'por ahora solo puedes agregar productos a medida.' }}
           } @else {
             No se pudieron cargar los precios por cantidad: {{ modoEdicion ? 'los productos guardados conservan su precio; los que agregues salen sin precio.' : 'los productos con escalas salen sin precio.' }}
           }

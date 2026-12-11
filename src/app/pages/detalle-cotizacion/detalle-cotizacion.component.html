@@ -45,6 +45,14 @@
           <div class="hero-total num" [class.is-rechazada]="c.estado === 'RECHAZADA'" [style.--cifras]="(c.total | number:'1.2-2')!.length + 2"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</div>
         </section>
 
+        @if (pdfViejo) {
+          <div class="warn-banner" data-testid="aviso-pdf-viejo">
+            <span>La editaste después de enviarla: tu cliente tiene la versión anterior. Descarga el PDF nuevo y reenvíaselo.</span>
+            <div class="banner-acciones">
+              <button type="button" class="btn btn-tinted btn-sm" [attr.aria-disabled]="descargandoPdf || null" (click)="descargarPdf()">{{ descargandoPdf ? 'Generando…' : 'Descargar PDF nuevo' }}</button>
+            </div>
+          </div>
+        }
         @if (c.estado === 'ENVIADA') {
           <section class="ask" aria-labelledby="ask-t">
             <h2 class="ask-t" id="ask-t">¿Qué respondió el cliente?</h2>
@@ -74,7 +82,7 @@
             <h2 class="ask-t" id="ask-t">¿Ya se la enviaste al cliente?</h2>
             <button type="button" class="btn btn-primary btn-block" [attr.aria-disabled]="cambiandoEstado || null" (click)="cambiarEstado('ENVIADA')">
               @if (cambiandoEstado && pedido === 'ENVIADA') {
-                <span class="spinner" aria-hidden="true"></span> Actualizando...
+                <span class="spinner" aria-hidden="true"></span> Actualizando…
               } @else {
                 Marcar como enviada
               }

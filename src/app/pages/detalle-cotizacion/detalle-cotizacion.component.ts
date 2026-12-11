@@ -204,8 +204,15 @@ export class DetalleCotizacionComponent implements OnInit {
   /** El último error fue del PDF: el aviso ofrece «Reintentar». */
   errorPdf = false;
 
+  /** La editaron después de enviarla y aún no se descargó el PDF nuevo (QA 43). */
+  get pdfViejo(): boolean {
+    return this.cotizacion?.estado === 'ENVIADA' && this.cotizacionService.pdfDesactualizado(this.cotizacion.id);
+  }
+
   descargarPdf(): void {
     if (!this.cotizacion || this.descargandoPdf) return;
+    // Desde el aviso: al desaparecer, el foco pasa al botón de descarga en vez de perderse.
+    const desdeAviso = typeof document !== 'undefined' && !!document.activeElement?.closest('[data-testid="aviso-pdf-viejo"]');
     this.error = '';
     this.reintentoEstado = null;
     this.errorPdf = false;
@@ -217,6 +224,7 @@ export class DetalleCotizacionComponent implements OnInit {
       next: (blob) => {
         guardarBlob(blob, `Cotizacion-${numero}.pdf`);
         this.descargandoPdf = false;
+        if (desdeAviso) setTimeout(() => document.querySelector<HTMLElement>('.tiles .tile')?.focus());
         // Un borrador recién descargado suele ser para mandarlo: se ofrece marcarlo como enviado.
         if (this.cotizacion?.estado === 'BORRADOR') {
           this.toast.actualizar(aviso, `${numero} · PDF descargado`, 'ok', 7000,

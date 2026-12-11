@@ -905,6 +905,11 @@ export class HistorialComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** La editaron después de enviarla y aún no se descargó el PDF nuevo (QA 43). */
+  pdfViejo(c: CotizacionSummaryResponse | CotizacionResponse): boolean {
+    return c.estado === 'ENVIADA' && this.cotizacionService.pdfDesactualizado(c.id);
+  }
+
   descargarPdf(c: CotizacionSummaryResponse | CotizacionResponse, fila?: SwipeRowDirective): void {
     if (this.ocupados.has(c.id)) return;
     this.ocupados.set(c.id, '');

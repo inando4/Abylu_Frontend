@@ -90,6 +90,7 @@ const MAX_CANTIDAD = 10_000;
  * Si se vuelve a «Nueva cotización» antes de que termine, la pantalla nueva lo espera y termina
  * como él, en vez de presentarla «a medias» con un aviso falso y dejar guardarla dos veces (QA 41).
  */
+interface EnvioDudoso { tel: string; fecha: string; lugar: string; desde: number }
 interface EnvioNueva { clave: string; pdf: boolean; adoptante: CotizacionComponent | null; latido?: ReturnType<typeof setInterval> }
 let envioNueva: EnvioNueva | null = null;
 
@@ -401,7 +402,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       .subscribe(() => this.guardarBorradorLocal());
     // Lo anunciado («Corrige 1 dato en rojo») ya se leyó: al seguir editando no queda un texto
     // oculto que contradiga la barra.
-    const limpiarAnuncio = this.cotizacionForm.valueChanges.subscribe(() => { if (this.anuncio) this.anuncio = ''; });
+    const limpiarAnuncio = this.cotizacionForm.valueChanges.subscribe(() => { if (this.anuncio) this.anuncio = ''; this.revisarErrorSinPrecio(); });
     this.destroyRef.onDestroy(() => limpiarAnuncio.unsubscribe());
     // Al salir (Atrás, otra pestaña de la app) se guarda lo último aunque no haya pasado el debounce.
     this.destroyRef.onDestroy(() => {
@@ -717,6 +718,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       next: (data) => {
         this.escalas = data; this.errorEscalas = false; this.cargandoEscalas = false;
         const recalculadas = this.revisarSinEscalas();
+        this.revisarErrorSinPrecio();
         if (recalculadas.length) this.anunciar(`Ya cargaron los precios por cantidad: se recalculó ${recalculadas.join(', ')}.`);
         // Lo agregado mientras no había escalas («Sin precio: lo pones tú») toma ahora el
         // precio de su escala; lo que se cambió a mano se respeta.
@@ -733,7 +735,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         this.escalasListas.next();
         this.repasarPreciosRecuperados();
       },
-      error: () => { this.errorEscalas = true; this.cargandoEscalas = false; this.escalasListas.next(); }
+      error: () => { this.errorEscalas = true; this.cargandoEscalas = false; this.escalasListas.next(); this.repasarPreciosRecuperados(); }
     });
   }
 
@@ -820,6 +822,26 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     return v.productoId != null && !v.esPersonalizado && !v.esIlimitado && ref.cantidad !== String(v.cantidad ?? '');
   }
 
+  /** El error que bloquea por filas sin precio conocido: se quita solo al resolverse. */
+  private errorSinPrecio = false;
+
+  private bloquearSinPrecio(): boolean {
+    const sinPrecio = this.items.controls.filter(g => this.precioDesconocido(g)).map(g => `«${this.nombreItem(g)}»`);
+    if (!sinPrecio.length) return false;
+    this.error = `No se pudieron cargar los precios por cantidad, así que no se sabe cuánto ${sinPrecio.length === 1 ? 'cuesta' : 'cuestan'} ${sinPrecio.join(', ')} con la cantidad nueva. Vuelve a intentarlo o pon su precio a mano.`;
+    this.errorSinPrecio = true;
+    rescatarFoco('[data-testid="guardar-borrador"]');
+    return true;
+  }
+
+  /** Ya no queda ninguna fila sin precio conocido (llegaron las escalas o se puso a mano). */
+  private revisarErrorSinPrecio(): void {
+    if (this.errorSinPrecio && !this.items.controls.some(g => this.precioDesconocido(g))) {
+      this.errorSinPrecio = false;
+      if (this.error.startsWith('No se pudieron cargar los precios por cantidad')) this.error = '';
+    }
+  }
+
   /**
    * Llegaron las escalas: las filas de una edición abiertas sin ellas se tomaron como «a mano»; las
    * que en realidad tenían el precio de su escala vuelven a calcularse con ella. Devuelve sus nombres
@@ -851,7 +873,11 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
    * Si cambió desde que se cotizó, el total ya no es el guardado: se avisa arriba, con el total
    * nuevo, y no solo en su línea (en el móvil quedaba fuera de la vista, QA 42).
    */
+  /** Total guardado de la edición: el aviso de ilimitados se rehace tras «Mantener» (QA 43). */
+  private totalGuardado = 0;
+
   private avisarIlimitadosConOtroPrecio(totalGuardado: number): void {
+    this.totalGuardado = totalGuardado;
     const nombres = this.items.controls.filter(g => this.precioAnterior.has(g)).map(g => `«${g.getRawValue().nombreProducto}»`);
     if (nombres.length === 0) return;
     const uno = nombres.length === 1;
@@ -873,6 +899,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     g.patchValue({ subtotalItem: antes, precioUnitarioVista: antes });
     this.pasarAMedida(index);
     if (!this.items.controls.some(x => this.precioAnterior.has(x))) this.avisoPreciosRecuperados = '';
+    // Quedan otras: el aviso nombra solo esas y el total que de verdad se guardaría.
+    else this.avisarIlimitadosConOtroPrecio(this.totalGuardado);
     this.anunciar(`«${nombre}» se queda en S/ ${soles2(antes)}, como producto a medida.`);
     // El botón desaparece con la línea vieja: el foco va al importe de la nueva.
     if (this.browser) setTimeout(() => {
@@ -953,8 +981,10 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   private repasarPreciosRecuperados(): void {
     const r = this.repasoRecuperado;
-    if (!r || this.modoEdicion || this.cargandoCatalogo || this.cargandoEscalas || this.errorCatalogo
-      || this.errorEscalas || !this.catalogoCargado) return;
+    if (!r || this.modoEdicion || this.cargandoCatalogo || this.cargandoEscalas || this.errorCatalogo || !this.catalogoCargado) return;
+    // Sin escalas, los ilimitados (que no dependen de ellas) ya se pueden repasar: se veían con el
+    // precio viejo y se guardaban con el nuevo, sin aviso (QA 43). El resto espera a las escalas.
+    if (this.errorEscalas) { this.repasarIlimitadosRecuperados(r); return; }
     this.repasoRecuperado = null;
     const cambiados: string[] = [];
     const sinPrecio: string[] = [];
@@ -995,6 +1025,27 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.avisoPreciosRecuperados = `${quien} ${cambiados.length === 1 ? 'cambió' : 'cambiaron'} en tu catálogo desde que la dejaste`
       + (!cantidadTocada && Math.abs(r.total - this.total) > 0.004 ? `: el total pasó de S/ ${soles2(r.total)} a S/ ${soles2(this.total)}.` : '.')
       + (faltan ? ' ' + faltan : '');
+  }
+
+  private repasarIlimitadosRecuperados(r: NonNullable<typeof this.repasoRecuperado>): void {
+    const cambiados: string[] = [];
+    const totalAntes = this.total;
+    this.items.controls.forEach(g => {
+      if (!r.filas.has(g)) return;
+      const v = g.getRawValue();
+      if (v.productoId == null || v.esPersonalizado || v.precioManual || !v.esIlimitado) return;
+      r.filas.delete(g);
+      const p = this.productos.find(x => x.id === v.productoId);
+      if (p && Math.abs(p.precioUnitario - (+v.subtotalItem || 0)) > 0.004) {
+        g.patchValue({ subtotalItem: p.precioUnitario, precioUnitarioVista: p.precioUnitario });
+        cambiados.push(`«${v.nombreProducto}»`);
+      }
+    });
+    if (cambiados.length === 0) return;
+    // El repaso de las demás (al llegar las escalas) compara desde aquí.
+    r.total = this.total;
+    const quien = cambiados.length === 1 ? `El precio de ${cambiados[0]}` : `Los precios de ${cambiados.slice(0, -1).join(', ')} y ${cambiados[cambiados.length - 1]}`;
+    this.avisoPreciosRecuperados = `${quien} ${cambiados.length === 1 ? 'cambió' : 'cambiaron'} en tu catálogo desde que la dejaste: el total pasó de S/ ${soles2(totalAntes)} a S/ ${soles2(this.total)}.`;
   }
 
   /** «3 productos» / «No se encontraron productos con «x»» al buscar en el catálogo. */
@@ -1407,6 +1458,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   /** Subtotal editado → recalcular precio unitario. */
   onSubtotalCambiado(index: number): void {
     const itemGroup = this.items.at(index) as FormGroup;
+    this.campoEditado.set(itemGroup, 'subtotal');
     this.precioDeCotizacion.delete(itemGroup);
     this.sinEscalas.delete(itemGroup);
     itemGroup.patchValue({ precioManual: true, cobroEscala: null, importeSinCantidad: false, importeBase: null, cantidadBase: null });
@@ -1440,6 +1492,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   /** Precio unitario editado → recalcular subtotal. */
   onPrecioManualCambiado(index: number): void {
     const itemGroup = this.items.at(index) as FormGroup;
+    this.campoEditado.set(itemGroup, 'unitario');
     this.precioDeCotizacion.delete(itemGroup);
     this.sinEscalas.delete(itemGroup);
     itemGroup.patchValue({ precioManual: true, subtotalFijo: null, cobroEscala: null, importeSinCantidad: false, importeBase: null, cantidadBase: null });
@@ -1579,15 +1632,21 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     // antes de esta respuesta: se compara con lo que se veía al pulsar, no con eso (se guardaba
     // otro total que el que se veía, sin dejar revisarlo, QA 41).
     const alPulsar = this.escalas.length === 0 ? { total: this.total, filas: new Map(this.items.controls.map(g => [g, importeDeFila(g)])) } : null;
-    forkJoin([this.productoService.listarActivos(), this.productoService.listarEscalas()]).subscribe({
+    // Sin escalas todavía se puede comprobar lo demás: el precio de hoy de los ilimitados no depende
+    // de ellas (se guardaban con otro precio que el que se veía, QA 43).
+    forkJoin([this.productoService.listarActivos(), this.productoService.listarEscalas().pipe(catchError(() => of(null)))]).subscribe({
       next: ([productos, escalas]) => {
         this.comprobandoPrecios = false;
         this.comprobandoPara = null;
         const totalAntes = alPulsar?.total ?? this.total;
         const cambiados: string[] = [];
+        let porEstimacion = false;
         this.productos = productos;
-        this.escalas = escalas;
-        const recalculadas = this.revisarSinEscalas();
+        this.catalogoCargado = true;
+        this.errorCatalogo = false;
+        if (escalas) this.escalas = escalas;
+        const recalculadas = escalas ? this.revisarSinEscalas() : [];
+        if (recalculadas.length) porEstimacion = true;
         this.items.controls.forEach((g, i) => {
           if (!delCatalogo(g)) return;
           const v = g.getRawValue();
@@ -1595,14 +1654,18 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
           // unidad redondeado (725 → 724.50) y se culpaba a un cambio de precio. Su importe se
           // conserva y el validador pide pasarlo a medida o quitarlo (QA 27).
           if (!productos.some(p => p.id === +v.productoId)) return;
+          if (!escalas && !v.esIlimitado) return;
           const antes = alPulsar?.filas.has(g) ? alPulsar.filas.get(g) : importeDeFila(g);
           if (v.esIlimitado) {
             const p = productos.find(x => x.id === v.productoId);
             if (p && Math.abs(p.precioUnitario - (+v.subtotalItem || 0)) > 0.004) {
+              // En una edición se puede seguir cobrando el de antes («Mantener»).
+              if (this.modoEdicion && !this.precioAnterior.has(g)) this.precioAnterior.set(g, +v.subtotalItem || 0);
               g.patchValue({ subtotalItem: p.precioUnitario, precioUnitarioVista: p.precioUnitario });
             }
           } else {
             this.onCantidadCambiada(i);
+            if (alPulsar && antes !== importeDeFila(g)) porEstimacion = true;
           }
           if (antes !== importeDeFila(g)) cambiados.push(`«${v.nombreProducto}»`);
         });
@@ -1615,11 +1678,12 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
           const soles = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
           const totalNuevo = Math.abs(totalAntes - this.total) > 0.004 ? `: el total pasó de S/ ${soles(totalAntes)} a S/ ${soles(this.total)}` : '';
           // Lo que cambió fue la estimación, no el catálogo: no se culpa a un cambio de precios.
-          this.error = alPulsar
+          this.error = alPulsar && porEstimacion
             ? `Ya cargaron los precios del catálogo y se recalculó ${cambiados.length === 1 ? cambiados[0] : `${cambiados.slice(0, -1).join(', ')} y ${cambiados[cambiados.length - 1]}`}${totalNuevo}. Revísalo y vuelve a guardar.`
             : `${quien} ${cambiados.length === 1 ? 'cambió' : 'cambiaron'} en el catálogo mientras armabas la cotización${totalNuevo}. Revísalo y vuelve a guardar.`;
           return;
         }
+        if (!escalas && this.bloquearSinPrecio()) return;
         if (!this.validarFormulario()) return;
         seguir();
       },
@@ -1627,9 +1691,13 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         this.comprobandoPrecios = false;
         this.comprobandoPara = null;
         // Sin escalas no se sabe cuánto cuestan con su cantidad nueva: no se guarda una suposición.
-        const sinPrecio = this.items.controls.filter(g => this.precioDesconocido(g)).map(g => `«${this.nombreItem(g)}»`);
-        if (sinPrecio.length) {
-          this.error = `No se pudieron cargar los precios por cantidad, así que no se sabe cuánto ${sinPrecio.length === 1 ? 'cuesta' : 'cuestan'} ${sinPrecio.join(', ')} con la cantidad nueva. Vuelve a intentarlo o pon su precio a mano.`;
+        if (this.bloquearSinPrecio()) return;
+        // Sin catálogo no se puede saber el precio de hoy de un ilimitado, y el servidor lo cobra a
+        // ese precio: se guardaba otro total que el que se veía, sin aviso (QA 43).
+        const ilimitados = this.items.controls.filter(g => { const v = g.getRawValue(); return v.productoId != null && !v.esPersonalizado && v.esIlimitado; })
+          .map(g => `«${this.nombreItem(g)}»`);
+        if (ilimitados.length) {
+          this.error = `No se pudo cargar tu catálogo, así que no se puede comprobar el precio de hoy de ${ilimitados.join(', ')}: un ilimitado se guarda con el precio que tenga en tu catálogo. Vuelve a intentarlo.`;
           rescatarFoco('[data-testid="guardar-borrador"]');
           return;
         }
@@ -1731,6 +1799,21 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   }
 
   /**
+   * Qué campo del panel «Ajustar precio» se escribió por última vez: el precio por unidad sale del
+   * subtotal escrito, y su error («Ponle un precio mayor a 0») quedaba en el campo que no se tocó
+   * (QA 43). Se marca el que se escribió.
+   */
+  private campoEditado = new WeakMap<AbstractControl, 'subtotal' | 'unitario'>();
+
+  errorEnSubtotal(item: AbstractControl): boolean {
+    return this.campoEditado.get(item) === 'subtotal' && this.campoConError(item, 'precioUnitarioManual');
+  }
+
+  errorEnUnitario(item: AbstractControl): boolean {
+    return this.campoConError(item, 'precioUnitarioManual') && !this.errorEnSubtotal(item);
+  }
+
+  /**
    * Un campo vacío que solo se enfocó y se dejó no regaña hasta intentar guardar: al ir a
    * «Agregar del catálogo» sin poner aún el precio salía «Ponle un precio» en rojo mientras la
    * barra decía «Falta: precio» (QA 28). Lo escrito se juzga al salir del campo, como siempre.
@@ -1829,17 +1912,45 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     return porDefecto;
   }
 
-  /** Una nueva cuyo guardado se cortó sin respuesta: con qué buscarla antes de volver a crearla. */
-  private envioDudoso: { tel: string; fecha: string; lugar: string; total: number } | null = null;
+  /**
+   * Una nueva cuyo guardado quedó en duda (se cortó la conexión, o se recargó o cerró a mitad): con
+   * qué buscarla antes de volver a crearla. Va también en la copia del dispositivo: se perdía al
+   * recargar o salir y volver, y el siguiente «Guardar» la duplicaba (QA 43).
+   */
+  private envioDudoso: EnvioDudoso | null = null;
+  /** Lo que se está mandando ahora (se apunta en la marca de «guardándose»). */
+  private envioEnVuelo: EnvioDudoso | null = null;
+  /** Por qué quedó en duda, para el aviso al recuperarla. */
+  motivoInterrupcion: 'recarga' | 'corte' = 'recarga';
+  /** Se cortó y aún no se avisó al recuperarla: el aviso sale una sola vez, como el de recarga (QA 35). */
+  private corteSinAvisar = false;
 
-  private anotarEnvioDudoso(err: unknown, request: CrearCotizacionRequest): void {
-    if (this.modoEdicion || (err as HttpErrorResponse)?.status !== 0) return;
-    this.envioDudoso = { tel: request.clienteTelefono, fecha: request.fechaEvento, lugar: request.lugarEvento, total: this.total };
+  get hayEnvioDudoso(): boolean { return this.envioDudoso != null; }
+
+  /** Hay ilimitados del catálogo: su precio de hoy es el que guarda el servidor. */
+  get hayIlimitadoDelCatalogo(): boolean {
+    return this.items.controls.some(g => { const v = g.getRawValue(); return v.productoId != null && !v.esPersonalizado && v.esIlimitado; });
+  }
+
+  private datosEnvio(): EnvioDudoso {
+    const v = this.cotizacionForm.getRawValue();
+    return {
+      tel: this.telefonoSinCambios(v.clienteTelefono) ? this.telefonoOriginal : normalizarTelefono(v.clienteTelefono),
+      fecha: v.fechaEvento, lugar: (v.lugarEvento ?? '').trim(), desde: Date.now(),
+    };
+  }
+
+  private anotarEnvioDudoso(err: unknown, enVuelo: EnvioDudoso | null): void {
+    if (this.modoEdicion || (err as HttpErrorResponse)?.status !== 0 || !enVuelo) return;
+    this.envioDudoso = enVuelo;
+    this.corteSinAvisar = true;
+    this.guardarBorradorLocal();
   }
 
   /**
-   * Antes de volver a crear una cuyo guardado se cortó, se busca si el servidor sí la guardó (mismo
-   * cliente, fecha, lugar y total): reintentar la duplicaba (QA 42). Si está, se ofrece verla.
+   * Antes de volver a crear una cuyo guardado quedó en duda, se busca si el servidor sí la guardó
+   * (mismo cliente, fecha y lugar, creada desde que se mandó): reintentar la duplicaba (QA 42). Si
+   * está, se ofrece verla. Si no se puede comprobar, no se guarda a ciegas (QA 43).
    */
   private comprobarEnvioDudoso(seguir: () => void): void {
     const d = this.envioDudoso;
@@ -1847,10 +1958,21 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     this.comprobandoPrecios = true;
     this.cotizacionService.listar(d.tel, 0, 50).pipe(catchError(() => of(null))).subscribe(pagina => {
       this.comprobandoPrecios = false;
-      if (!pagina) { seguir(); return; }
+      if (!pagina) {
+        this.comprobandoPara = null;
+        this.error = 'No se pudo comprobar si ya se había guardado (sigue sin conexión con el servidor). Vuelve a intentarlo, o búscala en la Agenda: guardarla ahora podría duplicarla.';
+        rescatarFoco('[data-testid="guardar-borrador"]');
+        return;
+      }
       this.envioDudoso = null;
-      const ya = pagina.content.find(c => c.fechaEvento === d.fecha && c.lugarEvento === d.lugar && Math.abs(c.total - d.total) < 0.005);
-      if (!ya) { seguir(); return; }
+      this.corteSinAvisar = false;
+      this.envioInterrumpido = false;
+      const digitos = (t: string) => String(t ?? '').replace(/\D/g, '');
+      // La hora de creación llega en hora de Lima, sin zona (Perú no cambia de hora: UTC−5).
+      const creada = (c: { fechaCreacion: string }) => Date.parse(String(c.fechaCreacion).slice(0, 23) + '-05:00');
+      const ya = pagina.content.find(c => digitos(c.clienteTelefono) === digitos(d.tel) && c.fechaEvento === d.fecha
+        && (c.lugarEvento ?? '').trim() === d.lugar && !(creada(c) < d.desde - 5 * 60_000));
+      if (!ya) { this.guardarBorradorLocal(); seguir(); return; }
       this.comprobandoPara = null;
       this.error = '';
       this.otraPestana = { tipo: 'guardada', id: ya.id, numero: ya.numeroCotizacion, conexion: true };
@@ -1882,6 +2004,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (this.saltarGuardado(() => this.ejecutarGuardarBorrador())) return;
     this.guardarBorradorLocal();
     this.guardandoBorrador = true;
+    this.envioEnVuelo = this.modoEdicion ? null : this.envioDudoso ?? this.datosEnvio();
     this.marcarEnvioLocal();
     const envio = this.empezarEnvio(false);
     this.anunciar('Guardando…');
@@ -1908,13 +2031,15 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
           : sinCambios ? `${cotizacion.numeroCotizacion} · no había cambios que guardar`
           : reenviar ? `${cotizacion.numeroCotizacion} · cambios guardados. Tu cliente tiene la versión anterior: reenvíale el PDF.`
           : `${cotizacion.numeroCotizacion} · cambios guardados`;
+        // El detalle lo sigue recordando hasta que se descargue el PDF nuevo (QA 43).
+        if (reenviar) this.cotizacionService.marcarPdfDesactualizado(cotizacion.id);
         this.terminarEnvio(envio, cotizacion.id, texto, reenviar ? 'info' : 'ok', reenviar ? 7000 : 2600);
       },
       error: (err) => {
         this.guardandoBorrador = false;
         this.guardarBorradorLocal();
         const quien = this.soltarEnvio(envio)?.envioCortado() ?? this;
-        quien.anotarEnvioDudoso(err, request);
+        quien.anotarEnvioDudoso(err, this.envioEnVuelo);
         quien.desmarcarEnvioLocal();
         if (err?.status === 401) return;
         quien.explicarFallo(err, 'No se pudo guardar. Inténtalo de nuevo; lo que escribiste sigue aquí.', '[data-testid="guardar-borrador"]');
@@ -1932,6 +2057,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     if (this.saltarGuardado(() => this.guardarYDescargarPdf())) return;
     this.guardarBorradorLocal();
     this.cargando = true;
+    this.envioEnVuelo = this.modoEdicion ? null : this.envioDudoso ?? this.datosEnvio();
     this.marcarEnvioLocal();
     const envio = this.empezarEnvio(true);
     this.error = '';
@@ -1978,6 +2104,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
           error: () => {
             this.cargando = false;
             this.toast.cerrar(aviso);
+            if (this.editandoEnviada) this.cotizacionService.marcarPdfDesactualizado(cotizacion.id);
             const como = cotizacion.estado === 'BORRADOR' ? ' como borrador' : '';
             this.terminarEnvio(envio, cotizacion.id, `${cotizacion.numeroCotizacion} se guardó${como}, pero el PDF falló: vuelve a intentarlo con «Descargar PDF».`, 'error', 7000);
           }
@@ -1987,7 +2114,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         this.cargando = false;
         this.guardarBorradorLocal();
         const quien = this.soltarEnvio(envio)?.envioCortado() ?? this;
-        quien.anotarEnvioDudoso(err, request);
+        quien.anotarEnvioDudoso(err, this.envioEnVuelo);
         quien.desmarcarEnvioLocal();
         if (err?.status === 401) return;
         quien.explicarFallo(err, this.modoEdicion
@@ -2864,7 +2991,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       || this.guardandoBorrador || this.cargando || this.otraPestana) return;
     const v = this.cotizacionForm.getRawValue();
     const vacio = !v.clienteTelefono && !v.lugarEvento && !v.fechaEvento && this.items.length === 0;
-    const copia = JSON.stringify({ t: Date.now(), v, o: this.telefonoOriginal || undefined });
+    const copia = JSON.stringify({ t: Date.now(), v, o: this.telefonoOriginal || undefined, dd: this.envioDudoso ?? undefined, dc: this.corteSinAvisar ? 1 : undefined });
     try {
       sessionStorage.removeItem(this.claveLocal);
       if (vacio) localStorage.removeItem(this.claveLocal);
@@ -2920,10 +3047,19 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       if (fecha.hasError('pasada') || fecha.hasError('invalida')) { fecha.markAsDirty(); fecha.markAsTouched(); }
       this.borradorRecuperado = !soloAtajo;
       // Se recargó o cerró mientras se guardaba: puede que ya esté guardada (QA 35).
-      const marca = JSON.parse(raw) as { e?: number; p?: string };
+      const marca = JSON.parse(raw) as { e?: number; p?: string; dd?: EnvioDudoso; dc?: number };
       const e = marca.e;
       // La está guardando otra pestaña ahora: no hubo recarga ni cierre (lo resuelve esperarEnvioAjeno).
       this.envioInterrumpido = !this.modoEdicion && typeof e === 'number' && Date.now() - e < 30 * 60_000 && !this.esEnvioAjeno(marca);
+      this.motivoInterrupcion = 'recarga';
+      // Quedó en duda (corte o recarga a mitad): al guardar se comprueba antes si ya está (QA 43).
+      const dd = marca.dd;
+      if (!this.modoEdicion && !soloAtajo && !this.esEnvioAjeno(marca) && dd && typeof dd.tel === 'string' && typeof dd.desde === 'number'
+        && Date.now() - dd.desde < 3 * 86_400_000 && (this.envioInterrumpido || e == null)) {
+        this.envioDudoso = dd;
+        // Sin aviso pendiente (ya se mostró una vez) la comprobación al guardar sigue, en silencio.
+        if (!this.envioInterrumpido && marca.dc) { this.envioInterrumpido = true; this.motivoInterrupcion = 'corte'; }
+      }
       if (soloAtajo) {
         this.valorAtajo = JSON.stringify(this.cotizacionForm.getRawValue());
         this.idAtajo = (history.state?.atajo?.id as string | undefined) ?? null;
@@ -3008,7 +3144,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       if (this.eraInvitado && !this.auth.usuario()) return;
       // Guardándose: no se promete la copia del dispositivo (decía «quedó guardada en este
       // dispositivo» de una que en ese momento se estaba guardando en el servidor, QA 35).
-      if (localStorage.getItem(this.claveLocal) && !this.guardandoBorrador && !this.cargando) {
+      // Lo mismo si «Guardar borrador» aún está comprobando (precios, si ya se guardó): al terminar
+      // se guarda igual (QA 43).
+      if (localStorage.getItem(this.claveLocal) && !this.guardandoBorrador && !this.cargando && this.comprobandoPara !== 'borrador') {
         this.toast.mostrar('Tu cotización a medias quedó guardada en este dispositivo', 'info', 3600);
       }
     } catch { /* sin almacenamiento */ }
@@ -3106,7 +3244,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     try {
       const raw = localStorage.getItem(this.claveLocal);
       if (!raw) return;
-      localStorage.setItem(this.claveLocal, JSON.stringify({ ...JSON.parse(raw), e: Date.now(), p: idPestana() }));
+      localStorage.setItem(this.claveLocal, JSON.stringify({ ...JSON.parse(raw), e: Date.now(), p: idPestana(), dd: this.envioEnVuelo ?? undefined }));
     } catch { /* sin almacenamiento */ }
   }
 
@@ -3119,8 +3257,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     try {
       const raw = localStorage.getItem(this.claveLocal);
       if (!raw) return;
-      const { e: _e, p: _p, ...resto } = JSON.parse(raw) as { e?: number; p?: string };
-      if (_e != null) localStorage.setItem(this.claveLocal, JSON.stringify(resto));
+      const { e: _e, p: _p, dd, ...resto } = JSON.parse(raw) as { e?: number; p?: string; dd?: unknown };
+      if (_e != null || (dd && !this.envioDudoso)) localStorage.setItem(this.claveLocal, JSON.stringify({ ...resto, dd: this.envioDudoso ?? undefined }));
     } catch { /* sin almacenamiento */ }
   }
 

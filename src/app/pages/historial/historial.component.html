@@ -390,6 +390,14 @@
           <!-- Rechazada: como en el detalle, «no se hará» y el total tachado (QA 31). -->
           <div class="pv-total num" [class.is-rechazada]="p.estado === 'RECHAZADA'"><span class="cur">S/</span>{{ p.total | number:'1.2-2' }}</div>
 
+          @if (pdfViejo(p)) {
+            <div class="warn-banner" data-testid="aviso-pdf-viejo">
+              <span>La editaste después de enviarla: tu cliente tiene la versión anterior. Descarga el PDF nuevo y reenvíaselo.</span>
+              <div class="banner-acciones">
+                <button type="button" class="btn btn-tinted btn-sm" [attr.aria-disabled]="ocupados.has(p.id) || null" (click)="descargarPdf(p)">Descargar PDF nuevo</button>
+              </div>
+            </div>
+          }
           @if (p.estado === 'ENVIADA') {
             <div class="pv-ask">
               <span>¿Qué respondió el cliente?</span>

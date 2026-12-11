@@ -76,14 +76,52 @@ export class CotizacionService {
    * sino bytes crudos (un archivo). Es como recibir un byte[] en Java.
    */
   descargarPdf(id: number): Observable<Blob> {
-    return this.http.get(`${this.url}/${id}/pdf`, { responseType: 'blob' });
+    return this.http.get(`${this.url}/${id}/pdf`, { responseType: 'blob' }).pipe(tap(() => this.olvidarPdfDesactualizado(id)));
+  }
+
+  /**
+   * Enviadas que se editaron después y cuyo PDF nuevo aún no se descargó: el cliente tiene la versión
+   * anterior. El aviso al guardar duraba unos segundos y luego el detalle seguía «esperando respuesta»
+   * a un precio que el cliente nunca vio (QA 43). El servidor no guarda cuándo se editó, así que se
+   * recuerda en este dispositivo (se lee cada vez: otra pestaña puede haberlo cambiado).
+   */
+  private static readonly CLAVE_PDF_VIEJO = 'abylu_pdf_desactualizado';
+
+  private leerPdfViejo(): number[] {
+    try {
+      const v = JSON.parse(localStorage.getItem(CotizacionService.CLAVE_PDF_VIEJO) ?? '[]');
+      return Array.isArray(v) ? v.filter((n): n is number => typeof n === 'number') : [];
+    } catch { return []; }
+  }
+
+  private escribirPdfViejo(ids: number[]): void {
+    try {
+      if (ids.length) localStorage.setItem(CotizacionService.CLAVE_PDF_VIEJO, JSON.stringify(ids.slice(-50)));
+      else localStorage.removeItem(CotizacionService.CLAVE_PDF_VIEJO);
+    } catch { /* sin almacenamiento: solo se pierde el recordatorio */ }
+  }
+
+  pdfDesactualizado(id: number): boolean { return this.leerPdfViejo().includes(id); }
+
+  marcarPdfDesactualizado(id: number): void {
+    const ids = this.leerPdfViejo();
+    if (!ids.includes(id)) this.escribirPdfViejo([...ids, id]);
+  }
+
+  private olvidarPdfDesactualizado(id: number): void {
+    const ids = this.leerPdfViejo();
+    if (ids.includes(id)) this.escribirPdfViejo(ids.filter(x => x !== id));
   }
 
   /**
    * PATCH /api/cotizaciones/{id}/estado — Cambia el estado de una cotización.
    */
   cambiarEstado(id: number, estado: EstadoCotizacion): Observable<CotizacionResponse> {
-    return this.http.patch<CotizacionResponse>(`${this.url}/${id}/estado`, { estado }).pipe(tap(c => this._cambios.next(c)));
+    return this.http.patch<CotizacionResponse>(`${this.url}/${id}/estado`, { estado }).pipe(tap(c => {
+      // Con respuesta del cliente ya no hay nada que reenviar.
+      if (c.estado === 'ACEPTADA' || c.estado === 'RECHAZADA') this.olvidarPdfDesactualizado(c.id);
+      this._cambios.next(c);
+    }));
   }
 
   /**

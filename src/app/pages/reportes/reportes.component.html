@@ -127,6 +127,7 @@
             <span class="corto-lbl">Clientes que repiten</span>
             <span class="corto-val">
               @if (resumen.clientesRecurrentes.length === 0) { Ninguno aún }
+              @else if (resumen.clientesRecurrentes.length >= topeServidor) { {{ topeServidor }} o más clientes }
               @else { {{ resumen.clientesRecurrentes.length }} {{ resumen.clientesRecurrentes.length === 1 ? 'cliente' : 'clientes' }} }
             </span>
           </a>
@@ -442,7 +443,7 @@
             <div class="hsec-head">
               <h2 id="sec-top">Más vendidos</h2>
               <!-- Dice su criterio: ordena por soles y deja aparte lo hecho a medida (QA 28). -->
-              @if (resumen.topProductos.length > 0) {<span class="meta">Por ingresos · solo catálogo</span>}
+              @if (resumen.topProductos.length > 0) {<span class="meta">{{ resumen.topProductos.length >= topeServidor ? 'Los ' + topeServidor + ' con más ingresos' : 'Por ingresos' }} · solo catálogo</span>}
             </div>
             <div class="group">
               @if (resumen.topProductos.length > 0) {
@@ -466,7 +467,7 @@
                 </div>
                 @if (resumen.topProductos.length > 3) {
                   <button type="button" class="cell toggle" [attr.aria-expanded]="topCompleto" (click)="topCompleto = !topCompleto">
-                    {{ topCompleto ? 'Ver menos' : 'Ver los ' + resumen.topProductos.length }}
+                    {{ topCompleto ? 'Ver menos' : 'Ver los ' + resumen.topProductos.length + (resumen.topProductos.length >= topeServidor ? ' primeros' : '') }}
                     <svg class="chev chev-rot" [class.open]="topCompleto" width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">
                       <path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
@@ -515,6 +516,9 @@
                     @for (i of fueraTop; track i.descripcion) {
                       <span class="fuera-chip">{{ i.descripcion }} · <b>{{ i.veces }} {{ i.veces === 1 ? 'vez' : 'veces' }}</b></span>
                     }
+                    @if (fueraSinListar > 0) {
+                      <span class="fuera-chip">y {{ fueraSinListar }} {{ fueraSinListar === 1 ? 'ítem más' : 'ítems más' }}</span>
+                    }
                   </div>
                 }
               </div>
@@ -547,7 +551,10 @@
 
           <!-- ══════════ Clientes que repiten ══════════ -->
           <section class="hsec" aria-labelledby="sec-clientes">
-            <div class="hsec-head"><h2 id="sec-clientes">Clientes que repiten</h2></div>
+            <div class="hsec-head">
+              <h2 id="sec-clientes">Clientes que repiten</h2>
+              @if (resumen.clientesRecurrentes.length >= topeServidor) {<span class="meta">Los {{ topeServidor }} con más eventos</span>}
+            </div>
             @if (resumen.clientesRecurrentes.length === 0) {
               <div class="group">
                 <p class="cell cli-vacio">Aún ningún cliente tiene dos o más eventos aceptados en este periodo.</p>

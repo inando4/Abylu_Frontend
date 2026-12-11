@@ -603,6 +603,19 @@ export class ReportesComponent implements OnInit {
    * chips idénticos (QA 28). Se suman y se queda el nombre de la variante más usada.
    */
   private fueraDe: { de: unknown; v: { descripcion: string; veces: number }[] } = { de: null, v: [] };
+  /**
+   * El servidor manda solo los 5 primeros de cada ranking: con 5 puede haber más, y se presentaban
+   * como la lista entera (faltaba un producto vendido y «5 clientes» era un conteo falso, QA 43).
+   */
+  readonly topeServidor = 5;
+
+  /** Ítems a medida que no salen en los chips (el servidor solo manda los más repetidos). */
+  get fueraSinListar(): number {
+    const f = this.resumen?.itemsFueraCatalogo;
+    if (!f) return 0;
+    return Math.max(0, f.total - (f.top ?? []).reduce((s, i) => s + i.veces, 0));
+  }
+
   get fueraTop(): { descripcion: string; veces: number }[] {
     const top = this.resumen?.itemsFueraCatalogo?.top ?? [];
     if (this.fueraDe.de === top) return this.fueraDe.v;
