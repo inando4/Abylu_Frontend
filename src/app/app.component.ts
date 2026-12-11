@@ -1,5 +1,5 @@
 import { Component, PLATFORM_ID, inject } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
+import { Location, isPlatformBrowser } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationError, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -19,6 +19,7 @@ const SIN_SHELL = ['/', '/login'];
 })
 export class AppComponent {
   private router = inject(Router);
+  private ubicacion = inject(Location);
 
   /** URL actual sin query ni fragmento. */
   readonly url = toSignal(
@@ -68,7 +69,7 @@ export class AppComponent {
         const msg = String((e.error as Error | undefined)?.message ?? e.error ?? '');
         if (!/dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk/i.test(msg)) return;
         // El módulo que falló (o la raíz) dice si el servidor ya responde.
-        const sonda = msg.match(/https?:\/\/\S+?\.js/)?.[0] ?? location.origin + '/';
+        const sonda = msg.match(/https?:\/\/\S+?\.js/)?.[0] ?? document.baseURI;
         const avisar = () => toast.mostrar(navigator.onLine === false
           ? 'Sin conexión: no se pudo abrir esa pantalla.'
           : 'No se pudo abrir esa pantalla. Revisa tu conexión e inténtalo de nuevo.', 'error', 8000,
@@ -89,7 +90,9 @@ export class AppComponent {
     );
   }
 
-  private recargarUnaVez(url: string, aPedido: boolean): boolean {
+  private recargarUnaVez(ruta: string, aPedido: boolean): boolean {
+    // La ruta del router no lleva la base (en GitHub Pages, /Abylu_Frontend/): se le añade.
+    const url = this.ubicacion.prepareExternalUrl(ruta);
     if (aPedido) { location.assign(url); return true; }
     try {
       const clave = 'abylu_recarga_pantalla';

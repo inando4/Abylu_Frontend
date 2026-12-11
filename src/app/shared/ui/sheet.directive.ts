@@ -11,7 +11,7 @@ import {
   PLATFORM_ID,
   inject,
 } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
+import { Location, isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
 import { muelle, rubber } from './springs';
 
@@ -95,6 +95,7 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
   private readonly zone = inject(NgZone);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly router = inject(Router);
+  private readonly ubicacion = inject(Location);
 
   /** Marca de su entrada en el historial; 0 si no tiene (o ya se consumió con Atrás). */
   private entrada = 0;
@@ -124,7 +125,7 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
     this.scrim = this.el.querySelector<HTMLElement>('.sheet-scrim');
     this.host = this.el.parentNode;
 
-    SheetDirective.instalarRebote(this.router);
+    SheetDirective.instalarRebote(this.router, this.ubicacion);
     pila.push(this);
     document.documentElement.classList.add('sheet-open');
 
@@ -199,7 +200,7 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
    * Si Adelante llega a ella sin cambiar de pantalla, no hay nada que mostrar: se vuelve atrás
    * en el acto, así Adelante «no hace nada» y el siguiente Atrás no se gasta en vacío.
    */
-  private static instalarRebote(router: Router): void {
+  private static instalarRebote(router: Router, ubicacion: Location): void {
     if (SheetDirective.reboteInstalado) return;
     SheetDirective.reboteInstalado = true;
     window.addEventListener('popstate', () => {
@@ -209,7 +210,8 @@ export class SheetDirective implements AfterViewInit, OnDestroy {
       marcaVista = marca;
       if (!adelante || pila.some(s => s.entrada === marca)) return;
       // Solo en la misma pantalla: volver Atrás a otra pantalla nunca rebota.
-      if (location.pathname + location.search + location.hash !== router.url) return;
+      // Sin la ruta base (en GitHub Pages la app vive bajo /Abylu_Frontend/).
+      if (ubicacion.path(true) !== router.url) return;
       atrasPropio = true;
       history.back();
     });
