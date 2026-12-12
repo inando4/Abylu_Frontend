@@ -88,6 +88,8 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* Con la letra al 200 % un chip más ancho que la columna invadía «›» y «⋯»: se parte dentro (QA 44). */
+.prod-chips .chip { max-width: 100%; white-space: normal; }
 .chip-precio { background: var(--peach-soft); box-shadow: inset 0 0 0 0.5px rgba(158, 66, 32, 0.14); color: var(--coral-ink); font-weight: 600; }
 .chip-cat { background: var(--neutral-soft); color: var(--ink); }
 .sin-precio { font-size: 0.8125rem; font-style: italic; color: var(--ink-2); }
@@ -107,7 +109,10 @@
 .chev-rot.open { transform: rotate(90deg); }
 .prod-row.inactiva { animation: fade-in 200ms ease-out backwards; }
 .prod-row.inactiva .prod-name { color: var(--ink-2); }
-.btn-reactivar { flex-shrink: 0; }
+/* Con letra grande «Reactivar» baja: al lado dejaba el nombre en una letra por línea (QA 45). */
+.prod-row.inactiva { flex-wrap: wrap; }
+.prod-row.inactiva .prod-text { flex: 1 1 4.5em; }
+.btn-reactivar { flex-shrink: 0; margin-left: auto; }
 
 /* ── Sheet de formulario ── */
 .sheet-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }

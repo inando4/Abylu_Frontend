@@ -423,8 +423,11 @@ button.cell:active:not(:disabled, [aria-disabled="true"]), a.cell:active {
 }
 .kv-total { min-height: 64px; padding-top: 16px; padding-bottom: 16px; }
 .kv-total .kv-label { color: var(--ink); font-weight: 600; }
+/* La cifra se mide también contra su fila (cqi): con la letra al 200 % se partía «1,370.0 / 0» (QA 45). */
+.kv-total { container-type: inline-size; }
 .kv-total .kv-value {
-  font-size: 1.75rem;
+  font-size: min(1.75rem, 13.5cqi);
+  white-space: nowrap;
   line-height: 1.1;
   font-weight: 700;
   letter-spacing: -0.028em;
@@ -432,8 +435,8 @@ button.cell:active:not(:disabled, [aria-disabled="true"]), a.cell:active {
 .kv-discount .kv-value { color: var(--success-ink); }
 /* Totales de 7+ cifras (QA 18): en una línea y con letra menor, sin partir «…998.0 / 0». */
 .kv-total .kv-value[data-largo] { white-space: nowrap; overflow-wrap: normal; }
-.kv-total .kv-value[data-largo="l"] { font-size: 1.375rem; }
-.kv-total .kv-value[data-largo="xl"] { font-size: 1.125rem; }
+.kv-total .kv-value[data-largo="l"] { font-size: min(1.375rem, 12cqi); }
+.kv-total .kv-value[data-largo="xl"] { font-size: min(1.125rem, 10cqi); }
 /* Valor largo (una dirección): debajo de la etiqueta y alineado a la izquierda, fácil de leer. */
 .kv.kv--largo { flex-direction: column; align-items: stretch; gap: 2px; }
 .kv.kv--largo .kv-value { text-align: left; }
@@ -1309,6 +1312,11 @@ html.sheet-open .tabbar, html.sheet-open .edge-fade { opacity: 0; visibility: hi
   overflow-wrap: anywhere;
 }
 .toast.has-action { pointer-events: auto; padding-right: 6px; }
+/* Con letra grande el botón baja bajo el texto: al lado le dejaba una columna de media palabra y el
+   aviso tapaba casi toda la pantalla (QA 45). */
+.toast.has-action { flex-wrap: wrap; row-gap: 4px; }
+.toast.has-action .toast-txt { flex: 1 1 7em; }
+.toast.has-action .toast-act { margin-left: auto; }
 /* Con un diálogo abierto los avisos se apartan: no tapan lo que se está confirmando. */
 .toast-stack { transition: opacity 160ms ease; }
 html.sheet-open .toast-stack { opacity: 0; visibility: hidden; }
@@ -1586,14 +1594,23 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus { outline: none; }
   .sheet--picker .picker-search { order: 0; flex: 1 1 0; }
   .sheet-layer .sheet--picker .picker-foot { padding-block: 4px calc(4px + var(--safe-b)); }
   .sheet--picker .picker-count { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.8125rem; }
-  /* El pie fijo con el total y los botones tapaba todo el resumen (solo se veía el pie): aquí
-     se desplaza con el resto. */
+}
+/* El pie fijo con el total y los botones tapaba todo el resumen (solo se veía el pie): aquí se
+   desplaza con el resto. Además en px: un móvil de 640 px con la letra al 200 % también mide 20rem
+   y sí tiene sitio; sin el pie fijo el foco quedaba en un botón fuera de la vista (QA 45). */
+@media (max-height: 20rem) and (max-height: 400px) {
   .sheet-body > :is(.confirm-pie, .confirm-actions) { position: static; box-shadow: none; }
 }
 
 /* Los iconos de los botones conservan su tamaño cuando el texto no cabe (letra grande). */
 .btn > svg { flex-shrink: 0; }
 
+/* Letra al 200 % en un móvil estrecho: la escala se parte dentro en vez de salirse (QA 45). Aquí por
+   el presupuesto de cotizacion.component.css; repetida la clase para ganar al estilo encapsulado. */
+@media (max-width: 18em) { :is(.it-escalas, .pk-escalas) .esc.esc { max-width: 100%; white-space: normal; } }
+
+/* En em: con letra grande, un campo debajo del otro (se leía «120» en vez de «1205», QA 45). */
+.it-edit-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr)); gap: 8px; }
 /* «Ajustar precio»: el campo con el error se ve marcado, no solo el texto rojo de abajo (QA 43). Va
    aquí por el presupuesto de cotizacion.component.css; el prefijo gana a su estilo con encapsulado. */
 .it-edit-fields .it-ef:has(input[aria-invalid="true"]) > span:first-child { color: var(--danger-ink); }

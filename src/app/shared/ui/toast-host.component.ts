@@ -68,6 +68,24 @@ export class ToastHostComponent {
         else rescatarFoco('#contenido h1', 'main h1', 'h1');
       }, 120);
     });
+    effect(() => {
+      const t = this.toasts().at(-1);
+      // Se espera a que el foco llegue a su sitio (rescatarFoco) y a que el aviso termine de entrar.
+      if (t?.tipo === 'error' && t.accion) setTimeout(() => this.destaparFoco(), 400);
+    });
+  }
+
+  /**
+   * Un error con «Reintentar» devuelve el foco al control que falló, que puede quedar justo debajo
+   * del aviso: se desplaza la página lo necesario para que se vea (QA 45).
+   */
+  private destaparFoco(): void {
+    const aviso = document.querySelector('.toast-stack .toast.has-action')?.getBoundingClientRect();
+    const a = document.activeElement;
+    if (!aviso || !a || a === document.body || a.closest('.toast-stack, .sheet-layer')) return;
+    const r = a.getBoundingClientRect();
+    const tapado = r.height > 0 && r.bottom > aviso.top - 8 && r.top < aviso.bottom && r.right > aviso.left && r.left < aviso.right;
+    if (tapado) scrollBy({ top: r.bottom - aviso.top + 16 });
   }
 
   entrar(id: number, e: FocusEvent): void {
@@ -92,9 +110,10 @@ export class ToastHostComponent {
   }
 
   /** Solo el ratón pausa al pasar por encima: en táctil el «hover» se queda pegado tras un toque y
-   *  el aviso no se cerraba nunca (QA 44). */
+   *  el aviso no se cerraba nunca (QA 44). Además se mira si el equipo tiene ratón: tras tocar
+   *  «Deshacer», Chrome simula uno sobre el aviso siguiente, que se quedaba fijo (QA 45). */
   conRaton(e: PointerEvent): boolean {
-    return e.pointerType === 'mouse';
+    return e.pointerType === 'mouse' && matchMedia('(hover: hover)').matches;
   }
 
   dentroConFoco(id: number): boolean {
