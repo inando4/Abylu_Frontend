@@ -292,7 +292,6 @@
 @media (hover: hover) and (pointer: fine) {
   .esc:not(.on):hover { background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent-soft); }
 }
-.it-edit-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .it-ef { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 0.75rem; font-weight: 600; color: var(--ink-2); }
 .it-ef .it-money { background: var(--bg-elev); box-shadow: inset 0 0 0 1px var(--separator); }
 .it-ef .it-money input { width: 100%; field-sizing: fixed; }

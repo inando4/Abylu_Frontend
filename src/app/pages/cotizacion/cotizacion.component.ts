@@ -90,7 +90,7 @@ const MAX_CANTIDAD = 10_000;
  * Si se vuelve a «Nueva cotización» antes de que termine, la pantalla nueva lo espera y termina
  * como él, en vez de presentarla «a medias» con un aviso falso y dejar guardarla dos veces (QA 41).
  */
-interface EnvioDudoso { tel: string; fecha: string; lugar: string; desde: number }
+interface EnvioDudoso { tel: string; fecha: string; lugar: string; desde: number; /** Lo que se mandó, para saber si después cambió. */ v?: string }
 interface EnvioNueva { clave: string; pdf: boolean; adoptante: CotizacionComponent | null; latido?: ReturnType<typeof setInterval> }
 let envioNueva: EnvioNueva | null = null;
 
@@ -1945,8 +1945,21 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     const v = this.cotizacionForm.getRawValue();
     return {
       tel: this.telefonoSinCambios(v.clienteTelefono) ? this.telefonoOriginal : normalizarTelefono(v.clienteTelefono),
-      fecha: v.fechaEvento, lugar: (v.lugarEvento ?? '').trim(), desde: Date.now(),
+      fecha: v.fechaEvento, lugar: (v.lugarEvento ?? '').trim(), desde: Date.now(), v: this.huellaEnvio(),
     };
+  }
+
+  private huellaEnvio(): string {
+    return JSON.stringify(this.crearCotizacionRequest(this.cotizacionForm.value as CotizacionFormValue));
+  }
+
+  /**
+   * La que se guardó antes del corte no tiene lo que se cambió después: abrirla sin decirlo hacía
+   * creer que esos cambios estaban guardados, y se perdían (QA 45).
+   */
+  get cambioTrasCorte(): boolean {
+    const enviado = this.otraPestana?.enviado;
+    return !!enviado && enviado !== this.huellaEnvio();
   }
 
   private anotarEnvioDudoso(err: unknown, enVuelo: EnvioDudoso | null): void {
@@ -1989,9 +2002,10 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       const ya = pagina.content.find(c => digitos(c.clienteTelefono) === digitos(d.tel) && c.fechaEvento === d.fecha
         && (c.lugarEvento ?? '').trim() === d.lugar && !(creada(c) < d.desde - 5 * 60_000));
       if (!ya) { this.guardarBorradorLocal(); seguir(); return; }
+      const accion = this.comprobandoPara;
       this.comprobandoPara = null;
       this.error = '';
-      this.otraPestana = { tipo: 'guardada', id: ya.id, numero: ya.numeroCotizacion, conexion: true };
+      this.otraPestana = { tipo: 'guardada', id: ya.id, numero: ya.numeroCotizacion, conexion: true, enviado: d.v, accion };
       // Se pinta ya: con la detección agrupada, un setTimeout llegaba antes que el aviso y este
       // quedaba fuera de la pantalla, sin foco: parecía que no había pasado nada (QA 44).
       this.cdr.detectChanges();
@@ -2820,7 +2834,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
    * con la mitad de los datos, QA 35). Ahora, si la otra pestaña la cambia o la guarda, esta deja
    * de escribir en el dispositivo y pregunta.
    */
-  otraPestana: { tipo: 'cambio' | 'guardada' | 'guardando'; id?: number; numero?: string; conexion?: boolean } | null = null;
+  otraPestana: { tipo: 'cambio' | 'guardada' | 'guardando'; id?: number; numero?: string; conexion?: boolean; enviado?: string; accion?: 'borrador' | 'pdf' | null } | null = null;
 
   private get claveGuardadaOtra(): string { return `${this.claveLocal}_guardada`; }
 
@@ -2887,14 +2901,30 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   /** «Seguir con esta» / «Guardar aquí otra»: esta pestaña vuelve a ser la que guarda en el dispositivo. */
   seguirConEsta(): void {
+    const accion = this.otraPestana?.accion;
     this.otraPestana = null;
     this.guardarBorradorLocal();
+    // Tras un corte, la pregunta salió al guardar: «Guardar aquí otra» sigue con ese guardado.
+    // Antes solo cerraba la pregunta y parecía guardada (QA 45).
+    if (accion === 'borrador') this.guardarBorrador();
+    else if (accion === 'pdf') this.generarPdf();
   }
 
   /** «Ver DEMO-0003»: la que guardó la otra pestaña. */
-  verGuardadaEnOtra(): void {
+  async verGuardadaEnOtra(): Promise<void> {
     const id = this.otraPestana?.id;
     if (id == null) return;
+    if (this.cambioTrasCorte) {
+      const numero = this.otraPestana?.numero;
+      const ver = await this.confirm.pedir({
+        titulo: '¿Dejar lo que cambiaste después?',
+        texto: `${numero} se guardó antes de esos cambios. Si la abres, se pierden y tendrás que hacerlos de nuevo con «Editar».`,
+        confirmar: `Ver ${numero}`,
+        cancelar: 'Seguir aquí',
+        tono: 'aviso',
+      });
+      if (!ver || this.destruido) return;
+    }
     // Guardada antes del corte de red: su copia del dispositivo sigue aquí y ya no está «a medias».
     if (this.otraPestana?.conexion) this.olvidarBorradorLocal();
     this.guardado = true;
@@ -3444,7 +3474,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     return {
       titulo: '¿Salir sin guardar?',
       texto: this.edicionDudosa
-        ? `Se cortó la conexión al guardar ${this.numeroCotizacion}: puede que los cambios ya estén guardados. Si sales, revísala en la Agenda.`
+        ? `Se cortó la conexión al guardar ${this.numeroCotizacion}: puede que esos cambios ya estén guardados, pero si hiciste otros después, se perderán. Si sales, revísala en la Agenda.`
         : `Los cambios en ${this.numeroCotizacion} se perderán.`,
       confirmar: 'Salir sin guardar',
       cancelar: 'Seguir editando',

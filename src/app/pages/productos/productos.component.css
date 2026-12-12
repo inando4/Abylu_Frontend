@@ -109,7 +109,10 @@
 .chev-rot.open { transform: rotate(90deg); }
 .prod-row.inactiva { animation: fade-in 200ms ease-out backwards; }
 .prod-row.inactiva .prod-name { color: var(--ink-2); }
-.btn-reactivar { flex-shrink: 0; }
+/* Con letra grande «Reactivar» baja: al lado dejaba el nombre en una letra por línea (QA 45). */
+.prod-row.inactiva { flex-wrap: wrap; }
+.prod-row.inactiva .prod-text { flex: 1 1 4.5em; }
+.btn-reactivar { flex-shrink: 0; margin-left: auto; }
 
 /* ── Sheet de formulario ── */
 .sheet-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
