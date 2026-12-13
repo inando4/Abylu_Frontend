@@ -220,6 +220,7 @@
                 </div>
               </div>
               <button type="button" class="btn btn-tinted btn-sm btn-reactivar"
+                      [attr.data-testid]="'reactivar-' + p.id"
                       [attr.aria-label]="'Reactivar ' + p.nombre"
                       [disabled]="reactivandoId === p.id"
                       (click)="reactivar(p)">

@@ -107,7 +107,7 @@ export class DetalleCotizacionComponent implements OnInit {
     this.pedido = nuevoEstado;
     const origen = typeof document !== 'undefined' ? document.activeElement : null;
     if (!yaConfirmado && (nuevoEstado === 'ACEPTADA' || nuevoEstado === 'RECHAZADA')) {
-      const { ok, actual } = await confirmarRespuestaVigente(this.confirm, this.cotizacion, nuevoEstado,
+      const { ok, actual } = await confirmarRespuestaVigente(this.confirm, { ...this.cotizacion, pdfViejo: this.pdfViejo }, nuevoEstado,
         this.cotizacionService.buscarPorId(this.cotizacion.id), () => this.cambiandoEstado = true);
       if (actual && this.cotizacion?.id === actual.id) this.cotizacion = actual;
       if (!ok || !this.cotizacion) { this.cambiandoEstado = false; return; }

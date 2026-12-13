@@ -136,7 +136,7 @@
         @if (otraPestana.tipo === 'guardando') {
           <span>Esta cotización se está guardando en otra pestaña. Espera a que termine: aquí verás el resultado.</span>
         } @else if (otraPestana.tipo === 'guardada') {
-          <span>{{ otraPestana.conexion ? 'Antes de cortarse la conexión ya se había guardado' : 'En otra pestaña ya se guardó' }} esta cotización como {{ otraPestana.numero }}. Si también la guardas aquí, quedarán dos.</span>
+          <span>{{ otraPestana.conexion ? 'Antes de cortarse la conexión ya se había guardado' : 'En otra pestaña ya se guardó' }} esta cotización como {{ otraPestana.numero }}{{ cambioTrasCorte ? ', sin lo que cambiaste después' : '' }}. Si también la guardas aquí, quedarán dos.</span>
           <div class="banner-acciones">
             <button type="button" class="btn btn-tinted btn-sm" (click)="verGuardadaEnOtra()">Ver {{ otraPestana.numero }}</button>
             <button type="button" class="btn btn-gray btn-sm" (click)="seguirConEsta()">Guardar aquí otra</button>
@@ -427,6 +427,8 @@
                   } @else {
                     <button type="button" class="it-price"
                             [attr.aria-expanded]="estaAbierto(item)"
+                            [attr.aria-invalid]="(!estaAbierto(item) && campoConError(item, 'precioUnitarioManual')) || null"
+                            [attr.aria-describedby]="!estaAbierto(item) && campoConError(item, 'precioUnitarioManual') ? 'err-item-' + i : null"
                             [attr.aria-label]="(unitarioAprox(item) ? '≈ ' : '') + 'S/ ' + ((+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2') + ' c/u. Ajustar precio de ' + nombreItem(item)"
                             (click)="toggleAbierto(item, $event)" (keydown.escape)="cerrarAjuste($event)">
                       {{ unitarioAprox(item) ? '≈ ' : '' }}S/&nbsp;{{ (+item.get('precioUnitarioManual')?.value || 0) | number:'1.2-2' }} c/u
@@ -865,6 +867,8 @@
             Llegaste al máximo de {{ maxFilasPdf }}
           } @else if (errorCatalogo && items.length === 0) {
             El catálogo no cargó: no hay productos para agregar
+          } @else if (items.length === 0 && productosVisibles.length === 0) {
+            Aún no agregas productos
           } @else {
             @if (items.length === 0) {<span class="solo-tactil">Toca</span><span class="solo-raton">Haz clic en</span> un producto para agregarlo} @else {{{ items.length === 1 ? '1 en la cotización' : items.length + ' en la cotización' }}}
           }
@@ -920,7 +924,7 @@
                   ? 'Se guardarán los cambios sin descargar el PDF.'
                   : 'Se guardará la cotización como borrador, sin descargar el PDF.' }}
             } @else if (modoEdicion) {
-              Se guardarán los cambios de <span class="sin-corte">{{ numeroCotizacion }}</span>, se descargará el PDF{{ editandoEnviada ? '.' : ' y quedará como enviada.' }}
+              Se guardarán los cambios de <span class="sin-corte">{{ numeroCotizacion }}</span>{{ editandoEnviada ? ' y se descargará el PDF.' : ', se descargará el PDF y quedará como enviada.' }}
             } @else {
               Se creará la cotización, se descargará el PDF y quedará como enviada.
             }

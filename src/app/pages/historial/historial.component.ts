@@ -813,7 +813,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
     this.pedidos.set(c.id, { que: estado, numero: c.numeroCotizacion });
     const origen = this.browser ? document.activeElement : null;
     if (!yaConfirmado && (estado === 'ACEPTADA' || estado === 'RECHAZADA')) {
-      const { ok, actual } = await confirmarRespuestaVigente(this.confirm, c, estado, this.cotizacionService.buscarPorId(c.id),
+      const { ok, actual } = await confirmarRespuestaVigente(this.confirm, { ...c, pdfViejo: this.pdfViejo(c) }, estado, this.cotizacionService.buscarPorId(c.id),
         () => this.ocupados.set(c.id, 'Guardando…'));
       if (actual) this.aplicarCambio(actual);
       if (!ok) { this.ocupados.delete(c.id); fila?.cerrar(); return; }
