@@ -20,6 +20,8 @@ import { CotizacionResponse, CotizacionSummaryResponse, EstadoCotizacion } from 
 import { siguePaso } from '../../shared/ui/texto';
 
 type Filtro = 'TODAS' | EstadoCotizacion;
+/** Por fecha del evento (agenda) o por fecha de creación, la última primero. */
+type Orden = 'evento' | 'recientes';
 
 interface GrupoDia {
   iso: string;
@@ -62,6 +64,7 @@ const TAM_BUSQUEDA = 1000;
  * - Arriba, lo que pide acción: las ENVIADA esperando respuesta.
  * - Tira de semana con los días que tienen eventos; tocar un día filtra la lista.
  * - Lista agrupada por día del evento: Próximos (más cercano primero) y Pasados.
+ * - «Más recientes»: las mismas cotizaciones por día de creación, sin calendario ni pendientes.
  * - Móvil: swipe en las filas (o «⋯») para marcar la respuesta o bajar el PDF.
  * - Desktop: split view, la lista a la izquierda y la cotización a la derecha.
  *
@@ -116,6 +119,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
   /** Lo que se ve en el buscador. */
   textoBusqueda = '';
   filtro: Filtro = 'TODAS';
+  orden: Orden = 'evento';
   diaSeleccionado: string | null = null;
   semanaInicio = inicioSemana(hoy());
   pasadosAbiertos = false;
@@ -141,6 +145,8 @@ export class HistorialComponent implements OnInit, OnDestroy {
   pendientes: CotizacionSummaryResponse[] = [];
   proximos: GrupoDia[] = [];
   pasados: GrupoDia[] = [];
+  /** Solo en «Más recientes»: agrupadas por el día en que se crearon. */
+  recientes: GrupoDia[] = [];
   cantidadPasados = 0;
   semana: DiaSemana[] = [];
   conteo: Record<Filtro, number> = { TODAS: 0, BORRADOR: 0, ENVIADA: 0, ACEPTADA: 0, RECHAZADA: 0 };
@@ -413,6 +419,23 @@ export class HistorialComponent implements OnInit, OnDestroy {
     this.anunciarLista();
   }
 
+  elegirOrden(o: Orden): void {
+    if (this.orden === o) return;
+    this.orden = o;
+    // En «Más recientes» no hay calendario: un día elegido seguiría filtrando sin verse.
+    if (o === 'recientes') this.diaSeleccionado = null;
+    this.recalcular();
+    // En escritorio, la vista previa pasa a la primera de la lista (la de antes podía quedar lejos).
+    if (this.esDesktop) this.seleccionarPorDefecto();
+    if (this.sinCargar) { this.anunciarLista(); return; }
+    this.anunciar(`${o === 'recientes' ? 'Últimas creadas primero' : 'Por fecha del evento'}: ${this.cuantas(this.conteo[this.filtro]).toLowerCase()}.`);
+  }
+
+  /** Las tarjetas de «Pendientes de respuesta» van arriba, salvo si algo acota o reordena la lista. */
+  get conPendientes(): boolean {
+    return this.pendientes.length > 0 && this.filtro === 'TODAS' && !this.diaSeleccionado && this.orden === 'evento';
+  }
+
   /** Tocar un día filtra la agenda a ese día; volver a tocarlo lo quita. */
   elegirDia(iso: string): void {
     this.diaSeleccionado = this.diaSeleccionado === iso ? null : iso;
@@ -564,7 +587,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (!this.browser) return;
     try {
       sessionStorage.setItem(CLAVE_ESTADO, JSON.stringify({
-        texto: this.textoBusqueda, filtro: this.filtro, dia: this.diaSeleccionado,
+        texto: this.textoBusqueda, filtro: this.filtro, orden: this.orden, dia: this.diaSeleccionado,
         semana: isoLocal(this.semanaInicio), guardado: isoLocal(hoy()),
       }));
     } catch { /* sin almacenamiento: la agenda arranca limpia */ }
@@ -576,6 +599,7 @@ export class HistorialComponent implements OnInit, OnDestroy {
       const e = JSON.parse(sessionStorage.getItem(CLAVE_ESTADO) ?? 'null');
       if (!e) return;
       if (this.filtros.some(f => f.id === e.filtro)) this.filtro = e.filtro;
+      if (e.orden === 'recientes') this.orden = 'recientes';
       if (typeof e.texto === 'string' && e.texto) {
         this.textoBusqueda = e.texto;
         this.telefonoBusqueda = normalizarTelefono(e.texto);
@@ -609,9 +633,10 @@ export class HistorialComponent implements OnInit, OnDestroy {
 
   /** Lo que la lista muestra ahora mismo, en orden (riel de pendientes incluido). */
   private get visibles(): CotizacionSummaryResponse[] {
-    const riel = this.filtro === 'TODAS' && !this.diaSeleccionado ? this.pendientes.slice(0, 4) : [];
+    const riel = this.conPendientes ? this.pendientes.slice(0, 4) : [];
     return [
       ...riel,
+      ...this.recientes.flatMap(g => g.items),
       ...this.proximos.flatMap(g => g.items),
       ...(this.verPasados ? this.pasados.flatMap(g => g.items) : []),
     ];
@@ -666,10 +691,14 @@ export class HistorialComponent implements OnInit, OnDestroy {
     if (this.diaSeleccionado) lista = lista.filter(c => (c.fechaEvento || '').startsWith(this.diaSeleccionado!));
 
     // Las que ya están arriba en «Pendientes de respuesta» no se repiten en la lista.
-    if (this.filtro === 'TODAS' && !this.diaSeleccionado) {
+    if (this.conPendientes) {
       const enRiel = new Set(this.pendientes.slice(0, 4).map(c => c.id));
       lista = lista.filter(c => !enRiel.has(c.id));
     }
+
+    const porCreacion = this.orden === 'recientes';
+    this.recientes = porCreacion ? this.agrupar(lista, -1, 'fechaCreacion') : [];
+    if (porCreacion) lista = [];
 
     const futuras = lista.filter(c => { const d = parseFecha(c.fechaEvento); return !d || diasEntre(hoyD, d) >= 0; });
     const viejas = lista.filter(c => { const d = parseFecha(c.fechaEvento); return !!d && diasEntre(hoyD, d) < 0; });
@@ -688,10 +717,10 @@ export class HistorialComponent implements OnInit, OnDestroy {
     return this.pasadosAbiertos || this.filtrando || this.proximos.length === 0;
   }
 
-  private agrupar(lista: CotizacionSummaryResponse[], orden: 1 | -1): GrupoDia[] {
+  private agrupar(lista: CotizacionSummaryResponse[], orden: 1 | -1, fecha: 'fechaEvento' | 'fechaCreacion' = 'fechaEvento'): GrupoDia[] {
     const mapa = new Map<string, CotizacionSummaryResponse[]>();
     lista.forEach(c => {
-      const k = (c.fechaEvento || '').slice(0, 10);
+      const k = (c[fecha] || '').slice(0, 10);
       mapa.set(k, [...(mapa.get(k) ?? []), c]);
     });
     return [...mapa.entries()]
