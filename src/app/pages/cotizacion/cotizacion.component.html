@@ -88,7 +88,7 @@
     <div class="group no-cargo" role="alert" data-testid="error-carga-edicion">
       <div class="empty">
         <h1 class="empty-title">No se pudo abrir la cotización para editarla</h1>
-        <span class="empty-sub">{{ cargaSinRed ? 'No hay conexión: revisa tu red y vuelve a intentarlo.' : 'Puede que ya no exista o que el servidor haya fallado.' }} No se creará ninguna cotización nueva.</span>
+        <span class="empty-sub">{{ cargaSinRed ? 'No hay conexión: revisa tu red y vuelve a intentarlo.' : 'Puede que ya no exista o que el servidor haya fallado.' }} No se creará ninguna cotización nueva.{{ cambiosEnEspera ? ' Los cambios que no guardaste siguen en este dispositivo: vuelven si se logra abrir.' : '' }}</span>
         <div class="no-cargo-acc">
           <button type="button" class="btn btn-tinted btn-sm" (click)="reintentarCargaEdicion(); vigilarFoco($event.currentTarget)">Reintentar</button>
           <a routerLink="/historial" class="btn btn-gray btn-sm">Ir a la agenda</a>
@@ -118,8 +118,13 @@
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
         </svg>
-        <span class="restore-txt">Seguimos con la cotización que dejaste a medias.</span>
-        <button type="button" class="restore-btn" (click)="empezarDeCero()">Empezar de cero</button>
+        @if (modoEdicion) {
+          <span class="restore-txt">Recuperamos los cambios que no guardaste: revísalos y guarda.</span>
+          <button type="button" class="restore-btn" (click)="descartarEdicion()">Descartar cambios</button>
+        } @else {
+          <span class="restore-txt">Seguimos con la cotización que dejaste a medias.</span>
+          <button type="button" class="restore-btn" (click)="empezarDeCero()">Empezar de cero</button>
+        }
       </div>
     }
     @if (envioInterrumpido) {
