@@ -61,9 +61,17 @@
             <span class="ag-total num"><span class="cur">S/</span>{{ c.total | number:'1.2-2' }}</span>
           </span>
           <span class="ag-l2">
-            <span class="ag-meta">{{ tel(c.clienteTelefono) }}@if (c.lugarEvento) { · {{ c.lugarEvento }}}</span>
+            <!-- En «Más recientes» el grupo es el día en que se creó: la fila dice cuándo es el evento. -->
+            @if (orden === 'recientes') {
+              <span class="ag-meta">Evento {{ corta(c.fechaEvento) }}</span>
+            } @else {
+              <span class="ag-meta">{{ tel(c.clienteTelefono) }}@if (c.lugarEvento) { · {{ c.lugarEvento }}}</span>
+            }
             <span class="st" [class]="'st st-' + c.estado.toLowerCase()">{{ ocupados.get(c.id) || etiqueta(c.estado) }}</span>
           </span>
+          @if (orden === 'recientes') {
+            <span class="ag-meta">{{ tel(c.clienteTelefono) }}@if (c.lugarEvento) { · {{ c.lugarEvento }}}</span>
+          }
         </span>
       </button>
       <button type="button" class="ag-more"
@@ -114,7 +122,21 @@
       }
     </div>
 
+    <div class="seg ag-orden" role="group" aria-label="Orden de la lista"
+         style="--n: 2" [style.--i]="orden === 'evento' ? 0 : 1">
+      <span class="seg-thumb" aria-hidden="true"></span>
+      <button type="button" class="seg-btn" data-testid="orden-evento"
+              [class.on]="orden === 'evento'"
+              [attr.aria-pressed]="orden === 'evento'"
+              (click)="elegirOrden('evento')">Por evento</button>
+      <button type="button" class="seg-btn" data-testid="orden-recientes"
+              [class.on]="orden === 'recientes'"
+              [attr.aria-pressed]="orden === 'recientes'"
+              (click)="elegirOrden('recientes')">Más recientes</button>
+    </div>
+
     <!-- ── Semana ── -->
+    @if (orden === 'evento') {
     <section class="week" aria-labelledby="week-title">
       <div class="week-head">
         <h2 class="week-title" id="week-title">{{ tituloSemana }}</h2>
@@ -150,6 +172,7 @@
         }
       </div>
     </section>
+    }
 
     @if (error) {
       <div class="error-banner" role="alert">
@@ -172,7 +195,7 @@
     @if ((!cargando || cotizaciones.length > 0) && !busquedaSinCargar) {
 
       <!-- ── Pendientes de respuesta ── -->
-      @if (pendientes.length > 0 && filtro === 'TODAS' && !diaSeleccionado) {
+      @if (conPendientes) {
         <section class="pend" aria-labelledby="pend-title">
           <div class="sec-head">
             <h2 id="pend-title">Pendientes de respuesta</h2>
@@ -232,6 +255,24 @@
         </div>
       }
 
+      <!-- ── Más recientes: por día de creación ── -->
+      @if (recientes.length > 0) {
+        <h2 class="ag-sec">Últimas creadas</h2>
+        @for (g of recientes; track g.iso) {
+          <section class="day" [attr.aria-label]="'Creadas: ' + g.etiqueta + ', ' + g.detalle">
+            <div class="day-head" [class.is-today]="g.esHoy">
+              <span class="day-lbl">{{ g.etiqueta }}</span>
+              <span class="day-sub">{{ g.detalle }}</span>
+            </div>
+            <div class="group">
+              @for (c of g.items; track c.id) {
+                <ng-container *ngTemplateOutlet="fila; context: { $implicit: c }" />
+              }
+            </div>
+          </section>
+        }
+      }
+
       <!-- ── Próximos ── -->
       @if (proximos.length > 0) {
         @if (!diaSeleccionado) {
@@ -285,7 +326,7 @@
       }
 
       <!-- ── Vacíos ── -->
-      @if (!error && proximos.length === 0 && cantidadPasados === 0 && !(pendientes.length > 0 && filtro === 'TODAS' && !diaSeleccionado)) {
+      @if (!error && proximos.length === 0 && cantidadPasados === 0 && recientes.length === 0 && !conPendientes) {
         <div class="group ag-empty">
           <div class="empty">
             <span class="empty-icon" aria-hidden="true">
