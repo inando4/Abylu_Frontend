@@ -95,6 +95,12 @@ interface EnvioNueva { clave: string; pdf: boolean; adoptante: CotizacionCompone
 let envioNueva: EnvioNueva | null = null;
 
 /**
+ * Cambios sin guardar de una edición, en el dispositivo: `base` es la cotización del servidor sobre la
+ * que se hicieron y `envio`, lo que se mandaría al guardarlos (para saber si ya están guardados).
+ */
+interface CopiaEdicion { t: number; base: string | null; envio: string; v: CotizacionFormValue }
+
+/**
  * Identifica esta pestaña (sessionStorage sobrevive a recargar, pero es de cada pestaña): la marca
  * de «guardándose» dice quién guarda, para distinguir «se recargó esta» de «la guarda otra» (QA 42).
  */
@@ -399,7 +405,11 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       setTimeout(() => this.preguntarPorBorrador(fecha, telefono));
     }
     const auto = this.cotizacionForm.valueChanges.pipe(debounceTime(400))
-      .subscribe(() => this.guardarBorradorLocal());
+      .subscribe(() => {
+        // Eligió «Salir sin guardar», pero la pantalla no cambió (sin red) y siguió editando.
+        if (this.modoEdicion && !this.saliendoSinGuardar) this.autoguardadoEnPausa = false;
+        this.guardarBorradorLocal();
+      });
     // Lo anunciado («Corrige 1 dato en rojo») ya se leyó: al seguir editando no queda un texto
     // oculto que contradiga la barra.
     const limpiarAnuncio = this.cotizacionForm.valueChanges.subscribe(() => { if (this.anuncio) this.anuncio = ''; this.revisarErrorSinPrecio(); });
@@ -449,6 +459,8 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   cargandoEdicion = false;
   /** El fallo al abrir la cotización fue de red (no respondió el servidor). */
   cargaSinRed = false;
+  /** No se pudo abrir y había cambios sin guardar de esta cotización: siguen en el dispositivo. */
+  cambiosEnEspera = false;
   /** Id de la URL de edición (existe aunque la cotización todavía no haya llegado). */
   idRuta: number | null = null;
 
@@ -475,8 +487,11 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         if (cotizacion.estado === 'ACEPTADA' || cotizacion.estado === 'RECHAZADA') {
           // Se llega por un enlace o la URL: se explica por qué no se abre el formulario.
           const estado = cotizacion.estado === 'ACEPTADA' ? 'aceptadas' : 'rechazadas';
+          const habia = !!this.leerEdicionLocal();
+          this.olvidarEdicionLocal();
           this.router.navigate(['/historial', id], { replaceUrl: true })
-            .then(() => this.toast.mostrar(`${cotizacion.numeroCotizacion} ya no se puede editar: las cotizaciones ${estado} quedan como están.`, 'info', 5000));
+            .then(() => this.toast.mostrar(`${cotizacion.numeroCotizacion} ya no se puede editar: las cotizaciones ${estado} quedan como están.`
+              + (habia ? ' Los cambios que no guardaste se descartaron.' : ''), 'info', habia ? 8000 : 5000));
           return;
         }
         // Guarda: si el backend aún no expone productoId en DetalleResponse,
@@ -494,6 +509,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         this.cargandoEdicion = false;
         this.errorCargaEdicion = true;
         this.cargaSinRed = e?.status === 0;
+        this.cambiosEnEspera = !!this.leerEdicionLocal();
         this.titulo.setTitle('No se pudo abrir la cotización · Abylu');
         this.cargando = false;
       }
@@ -502,6 +518,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   private precargarFormulario(cotizacion: CotizacionResponse): void {
     this.cotizacionId = cotizacion.id;
+    this.cotizacionCargada = cotizacion;
     this.huellaEdicion = this.huella(cotizacion);
     this.numeroCotizacion = cotizacion.numeroCotizacion;
     this.editandoEnviada = cotizacion.estado === 'ENVIADA';
@@ -531,7 +548,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     const marcar = (g: FormGroup) => Object.values(g.controls).forEach(c => { if (c.invalid) { c.markAsTouched(); c.markAsDirty(); } });
     marcar(this.cotizacionForm);
     this.items.controls.forEach(g => marcar(g as FormGroup));
-    this.recuperarEdicionLocal();
+    this.recuperarEdicionLocal(cotizacion);
   }
 
   /** Reconstruye un FormGroup de ítem desde una línea de DetalleResponse. */
@@ -1598,6 +1615,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
         return;
       }
       // Desde aquí es una cotización nueva: se crea (POST) en vez de reemplazar una que no existe.
+      this.olvidarBorradorLocal();
       this.cotizacionId = null;
       this.idRuta = null;
       this.numeroCotizacion = '';
@@ -2163,7 +2181,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       clienteTelefono: this.telefonoSinCambios(formValue.clienteTelefono) ? this.telefonoOriginal : normalizarTelefono(formValue.clienteTelefono),
       fechaEvento: formValue.fechaEvento,
       tipoEvento: formValue.tipoEvento || '',
-      lugarEvento: formValue.lugarEvento.trim(),
+      lugarEvento: (formValue.lugarEvento ?? '').trim(),
       notas: (formValue.notas || '').trim(),
       descuento: +formValue.descuento || 0,
       movilidad: centimos(Math.max(0, +formValue.movilidad || 0)),
@@ -3047,8 +3065,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   private guardarBorradorLocal(): void {
     // Guardando o ya guardada: un autoguardado que llegue tarde (debounce) no debe resucitar la
     // copia del dispositivo; si no, «Cotizar» la ofrecería otra vez y se guardaría duplicada.
-    if (!this.browser || this.modoEdicion || this.autoguardadoEnPausa || this.guardado
+    if (!this.browser || this.autoguardadoEnPausa || this.guardado
       || this.guardandoBorrador || this.cargando || this.otraPestana) return;
+    if (this.modoEdicion) { this.guardarEdicionLocal(); return; }
     const v = this.cotizacionForm.getRawValue();
     const vacio = !v.clienteTelefono && !v.lugarEvento && !v.fechaEvento && this.items.length === 0;
     const copia = JSON.stringify({ t: Date.now(), v, o: this.telefonoOriginal || undefined, dd: this.envioDudoso ?? undefined, dc: this.corteSinAvisar ? 1 : undefined });
@@ -3084,22 +3103,7 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       // Se guardó mientras se escribía (sin formato): se muestra como al salir del campo.
       this.onTelefonoBlur();
       (items ?? []).forEach(item => this.items.push(this.grupoItem(item as ValoresItem)));
-      // Lo que se había escrito mal vuelve con su error a la vista, como estaba antes de recargar
-      // (QA 34: volvían «12345» o «-5» sin borde rojo ni mensaje). Lo vacío sigue sin regañar.
-      const marcar = (c: AbstractControl | null, forzar = false) => {
-        if (!c || !(c.invalid || forzar)) return;
-        if (c.value == null || String(c.value).trim() === '') return;
-        c.markAsDirty(); c.markAsTouched();
-      };
-      Object.entries(this.cotizacionForm.controls).forEach(([n, c]) => { if (n !== 'items') marcar(c); });
-      if (this.cotizacionForm.hasError('descuentoMayor')) marcar(this.cotizacionForm.get('descuento'), true);
-      this.items.controls.forEach(g => Object.values((g as FormGroup).controls).forEach(c => marcar(c)));
-      this.items.controls.forEach(g => {
-        const r = g.getRawValue();
-        if (r.productoId != null && !r.esPersonalizado && !r.esIlimitado && !r.precioManual) {
-          this.sinEscalas.set(g, { cantidad: String(r.cantidad ?? ''), importe: importeDeFila(g) ?? 0, edicion: false });
-        }
-      });
+      this.revisarRecuperado();
       this.repasoRecuperado = { filas: new Map(this.items.controls.map(g => [g, importeDeFila(g)])), total: this.total,
         cantidades: new Map(this.items.controls.map(g => [g, String(g.getRawValue().cantidad ?? '')])) };
       // Se dejó otro día y la fecha ya pasó: se marca al recuperarla, no recién al guardar (QA 25).
@@ -3127,6 +3131,26 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     } catch {
       /* JSON corrupto: se ignora */
     }
+  }
+
+  /** Lo recuperado del dispositivo (una nueva o una edición) vuelve con sus errores y sus precios en duda. */
+  private revisarRecuperado(): void {
+    // Lo que se había escrito mal vuelve con su error a la vista, como estaba antes de recargar
+    // (QA 34: volvían «12345» o «-5» sin borde rojo ni mensaje). Lo vacío sigue sin regañar.
+    const marcar = (c: AbstractControl | null, forzar = false) => {
+      if (!c || !(c.invalid || forzar)) return;
+      if (c.value == null || String(c.value).trim() === '') return;
+      c.markAsDirty(); c.markAsTouched();
+    };
+    Object.entries(this.cotizacionForm.controls).forEach(([n, c]) => { if (n !== 'items') marcar(c); });
+    if (this.cotizacionForm.hasError('descuentoMayor')) marcar(this.cotizacionForm.get('descuento'), true);
+    this.items.controls.forEach(g => Object.values((g as FormGroup).controls).forEach(c => marcar(c)));
+    this.items.controls.forEach(g => {
+      const r = g.getRawValue();
+      if (r.productoId != null && !r.esPersonalizado && !r.esIlimitado && !r.precioManual) {
+        this.sinEscalas.set(g, { cantidad: String(r.cantidad ?? ''), importe: importeDeFila(g) ?? 0, edicion: false });
+      }
+    });
   }
 
   /** Salir de una cotización nueva a medias no la pierde: se avisa que quedó en este dispositivo. */
@@ -3196,9 +3220,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     clearTimeout(this.avisoEscalaTimer);
     this.altoBarra?.disconnect();
     if (this.browser) document.documentElement.style.removeProperty('--compose-h');
-    if (!this.browser || this.modoEdicion) return;
+    if (!this.browser) return;
     try {
-      sessionStorage.removeItem(this.claveLocal);
+      if (!this.modoEdicion) sessionStorage.removeItem(this.claveLocal);
       // Se salió del modo invitado: sus datos empiezan de cero (también lo que quedó a medias),
       // así que no se promete que quedó guardado (QA 25).
       if (this.eraInvitado && !this.auth.usuario()) return;
@@ -3206,8 +3230,11 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
       // dispositivo» de una que en ese momento se estaba guardando en el servidor, QA 35).
       // Lo mismo si «Guardar borrador» aún está comprobando (precios, si ya se guardó): al terminar
       // se guarda igual (QA 43).
-      if (localStorage.getItem(this.claveLocal) && !this.guardandoBorrador && !this.cargando && this.comprobandoPara !== 'borrador') {
-        this.toast.mostrar('Tu cotización a medias quedó guardada en este dispositivo', 'info', 3600);
+      const quedo = this.modoEdicion ? this.edicionEnDispositivo && this.hayCambiosSinGuardar : !!localStorage.getItem(this.claveLocal);
+      if (quedo && !this.guardandoBorrador && !this.cargando && this.comprobandoPara !== 'borrador') {
+        this.toast.mostrar(this.modoEdicion
+          ? `Tus cambios sin guardar en ${this.numeroCotizacion} quedaron en este dispositivo`
+          : 'Tu cotización a medias quedó guardada en este dispositivo', 'info', 3600);
       }
     } catch { /* sin almacenamiento */ }
   }
@@ -3282,7 +3309,14 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
 
   private vigilarSalida(p: Promise<boolean>): Promise<boolean> {
     this.salidaEnDuda = p;
-    p.then(salir => { if (this.salidaEnDuda === p) this.salidaEnDuda = null; if (salir) this.eligioSalir = true; });
+    p.then(salir => {
+      if (this.salidaEnDuda === p) this.salidaEnDuda = null;
+      if (!salir) return;
+      this.eligioSalir = true;
+      // Descartados: tampoco se quedan en el dispositivo, ni se vuelven a guardar al cerrarse.
+      this.autoguardadoEnPausa = true;
+      this.olvidarEdicionLocal();
+    });
     return p;
   }
 
@@ -3363,8 +3397,9 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
   private olvidarBorradorLocal(): void {
     this.borradorRecuperado = false;
     // La copia del dispositivo es la de la cotización nueva a medias: guardar una edición no la
-    // toca (borraba en silencio la nueva que se estaba armando, QA 41).
-    if (!this.browser || this.modoEdicion) return;
+    // toca (borraba en silencio la nueva que se estaba armando, QA 41). La edición tiene la suya.
+    if (this.modoEdicion) { this.olvidarEdicionLocal(); return; }
+    if (!this.browser) return;
     try { localStorage.removeItem(this.claveLocal); } catch { /* sin almacenamiento */ }
   }
 
@@ -3439,35 +3474,112 @@ export class CotizacionComponent implements OnInit, AfterViewInit, OnDestroy, Co
     });
   }
 
+  /** La cotización tal como llegó del servidor, para «Descartar cambios». */
+  private cotizacionCargada: CotizacionResponse | null = null;
+  /** La copia del dispositivo la escribió esta pantalla: si no, no la borra (puede ser de otra pestaña). */
+  private edicionEnDispositivo = false;
+
+  /** Una copia por cotización: no se mezcla con otra edición ni con la nueva a medias. */
   private get claveEdicion(): string {
-    return `${this.claveLocal}_edicion_${this.cotizacionId}`;
+    return `${this.claveLocal}_edicion_${this.idRuta}`;
   }
 
+  /** Igual que la nueva a medias, los cambios de una edición quedan en el dispositivo hasta guardarlos. */
   private guardarEdicionLocal(): void {
+    if (!this.hayCambiosSinGuardar) {
+      if (this.edicionEnDispositivo) this.olvidarEdicionLocal();
+      return;
+    }
     try {
-      localStorage.setItem(this.claveEdicion, JSON.stringify({ t: Date.now(), base: this.valorInicial, v: this.cotizacionForm.getRawValue() }));
+      // Las de otras cotizaciones que caducaron sin volver a abrirse no se quedan para siempre.
+      if (!this.edicionEnDispositivo) {
+        Object.keys(localStorage).filter(k => k.startsWith(`${this.claveLocal}_edicion_`) && !this.leerEdicionLocal(k))
+          .forEach(k => localStorage.removeItem(k));
+      }
+      const copia: CopiaEdicion = { t: Date.now(), base: this.huellaEdicion, envio: this.huellaEnvio(), v: this.cotizacionForm.getRawValue() };
+      localStorage.setItem(this.claveEdicion, JSON.stringify(copia));
+      this.edicionEnDispositivo = true;
     } catch { /* sin almacenamiento */ }
   }
 
-  /** Cambios de una edición que no se guardaron porque caducó la sesión: se reponen una vez. */
-  private recuperarEdicionLocal(): void {
-    if (!this.browser) return;
+  /** Cambios sin guardar de esta edición (null si no hay o caducaron, a los 3 días como la nueva). */
+  private leerEdicionLocal(clave = this.claveEdicion): CopiaEdicion | null {
+    if (!this.browser) return null;
     try {
-      const raw = localStorage.getItem(this.claveEdicion);
-      if (!raw) return;
-      localStorage.removeItem(this.claveEdicion);
-      const { t, base, v } = JSON.parse(raw) as { t: number; base: string; v: CotizacionFormValue & { items: Record<string, unknown>[] } };
-      if (!v || Date.now() - t > 86_400_000) return;
-      if (base !== this.valorInicial) {
-        this.toast.mostrar('No se recuperaron tus cambios sin guardar: la cotización cambió mientras tanto.', 'error', 7000);
-        return;
-      }
-      const { items, ...campos } = v;
-      this.cotizacionForm.patchValue(campos);
-      this.items.clear();
-      (items ?? []).forEach(item => this.items.push(this.grupoItem(item as ValoresItem)));
-      this.toast.mostrar('Recuperamos los cambios que no alcanzaste a guardar: revísalos y guarda.', 'info', 6000);
-    } catch { /* JSON corrupto: se ignora */ }
+      const d = JSON.parse(localStorage.getItem(clave) ?? 'null') as CopiaEdicion | null;
+      return d?.v && Date.now() - d.t <= 3 * 86_400_000 ? d : null;
+    } catch { return null; }
+  }
+
+  private olvidarEdicionLocal(): void {
+    this.edicionEnDispositivo = false;
+    if (!this.browser) return;
+    try { localStorage.removeItem(this.claveEdicion); } catch { /* sin almacenamiento */ }
+  }
+
+  /** Se recargó, se cerró la pestaña o caducó la sesión con cambios sin guardar: se reponen. */
+  private recuperarEdicionLocal(cotizacion: CotizacionResponse): void {
+    const copia = this.leerEdicionLocal();
+    if (!copia) return;
+    const cambio = copia.base !== this.huellaEdicion;
+    // Se recargó mientras se guardaban, o tras un corte: el servidor ya los tiene.
+    if (copia.envio === this.huellaEnvio()) {
+      this.olvidarEdicionLocal();
+      if (cambio) this.toast.mostrar(`Tus cambios en ${cotizacion.numeroCotizacion} ya estaban guardados`, 'ok', 4000);
+      return;
+    }
+    if (!cambio) { this.reponerEdicion(copia.v); return; }
+    this.confirm.pedir({
+      titulo: `${cotizacion.numeroCotizacion} cambió mientras la editabas`,
+      texto: `Tenías cambios sin guardar, pero después se guardó otra versión (ahora suma S/\u00a0${soles2(cotizacion.total)}). Si recuperas los tuyos y guardas, la reemplazan.`,
+      confirmar: 'Recuperar mis cambios',
+      cancelar: 'Seguir con la actual',
+      tono: 'aviso',
+    }).then(recuperar => {
+      if (this.destruido) return;
+      if (recuperar) this.reponerEdicion(copia.v);
+      else this.olvidarConDeshacer(copia.v);
+    });
+  }
+
+  private reponerEdicion({ items, ...campos }: CotizacionFormValue): void {
+    this.cotizacionForm.patchValue(campos);
+    this.onTelefonoBlur();
+    // Las filas sin tocar son las mismas que se cargaron: conservan lo que se sabe de su precio
+    // («Precio con el que se cotizó», «Mantener» de un ilimitado).
+    const cargadas = [...this.items.controls];
+    this.items.clear();
+    (items ?? []).forEach(item => {
+      const i = cargadas.findIndex(g => JSON.stringify(g.getRawValue()) === JSON.stringify(item));
+      this.items.push(i >= 0 ? cargadas.splice(i, 1)[0] : this.grupoItem(item as ValoresItem));
+    });
+    this.revisarRecuperado();
+    this.avisoPreciosRecuperados = '';
+    this.avisarIlimitadosConOtroPrecio(this.totalGuardado);
+    this.borradorRecuperado = true;
+    this.guardarEdicionLocal();
+  }
+
+  /** «Descartar cambios»: vuelve a lo que está guardado (con «Deshacer» unos segundos). */
+  descartarEdicion(): void {
+    if (!this.cotizacionCargada) return;
+    const antes = this.cotizacionForm.getRawValue();
+    this.olvidarBorradorLocal();
+    this.cotizacionForm.markAsPristine();
+    this.cotizacionForm.markAsUntouched();
+    this.error = '';
+    this.intentado = false;
+    this.avisarExcesoFilas = false;
+    this.avisoPreciosRecuperados = '';
+    this.precargarFormulario(this.cotizacionCargada);
+    if (this.browser) setTimeout(() => this.host.querySelector<HTMLElement>('.composer h1')?.focus({ preventScroll: true }));
+    this.olvidarConDeshacer(antes);
+  }
+
+  private olvidarConDeshacer(v: CotizacionFormValue): void {
+    this.olvidarEdicionLocal();
+    this.toast.mostrar(`Descartaste tus cambios en ${this.numeroCotizacion}`, 'info', 6000,
+      { etiqueta: 'Deshacer', ejecutar: () => this.reponerEdicion(v) });
   }
 
   private get opcionesSalida() {
